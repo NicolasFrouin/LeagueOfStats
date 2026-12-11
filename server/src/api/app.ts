@@ -3,6 +3,7 @@ import { asc } from "drizzle-orm";
 import { Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
 import { compress } from "hono/compress";
+import { HTTPException } from "hono/http-exception";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import type { Db } from "../db/client.ts";
@@ -130,6 +131,8 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   app.route("/api", api);
   app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "Not found" }, 404) : serveWeb(c.req.path)));
   app.onError((error, c) => {
+    // A 401 from basic auth must keep its WWW-Authenticate header, or the browser never asks for a login.
+    if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
     return c.json({ error: error.message }, 500);
   });
