@@ -1,0 +1,92 @@
+# LeagueOfStats
+
+A self-hosted League of Legends stats tracker for up to 5 accounts, in the spirit of
+[your_spotify](https://github.com/Yooooomi/your_spotify): it polls the Riot API, keeps every game
+locally, and shows your history as dashboards. For personal use, with a Riot Personal API Key.
+
+## Quick start
+
+```sh
+bun install
+
+# Look around with generated data (3 fake accounts, ~1,300 games), no key needed:
+bun run demo            # then open http://localhost:3000
+
+# Track real accounts:
+cp .env.example .env    # put your RIOT_API_KEY in it
+bun run dev             # UI on http://localhost:5173, API on :3000
+```
+
+Then add accounts in **Settings** with their Riot ID (`Name#TAG`). The server is detected
+automatically. History is fetched in the background; the Settings page shows the progress.
+
+For a long-running install, `bun run build && bun run start` serves everything on one port, or
+use Docker: `docker compose up -d` (data in `./data`, settings in `.env`).
+
+## The Riot API key
+
+Register a **personal** product on [developer.riotgames.com](https://developer.riotgames.com) to
+get a Personal API Key: it does not expire and allows 20 requests/second and 100 requests/2 minutes,
+which is plenty for 5 accounts. A development key works too, but expires every 24 hours; when it
+does, the app pauses, and you restart it with the new key.
+
+Backfilling history costs 2 requests per game (match + timeline), about 1,500 games an hour.
+
+## What it tracks
+
+| Source | Kept |
+| --- | --- |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, runes, lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
+| league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
+| champion-mastery-v4 | Mastery, once a day |
+| spectator-v5 | The game an account is in right now |
+| Data Dragon | Champion, item, rune and spell names and icons |
+
+Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
+LP per game is only shown when two snapshots bracket exactly that game; it is never guessed.
+
+## Pages
+
+- **Dashboard**: win rate, games and time played, KDA, streaks, games per day/week, rolling win
+  rate, LP, top champions, roles, when you play, recent matches, live game.
+- **Matches** and **match detail**: scoreboard, team gold lead, you against your lane opponent,
+  build order, skill order, objectives, kill map.
+- **Champions**: sortable stats per champion; each champion has its own page with lane matchups.
+- **Ranked**: rank per account, LP over time, LP per game.
+- **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate
+  after a win or a loss.
+- **Teammates**: who you play with and your win rate together, champions you meet.
+- **Map**: where you get kills and die.
+
+The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
+URL, so any view can be bookmarked.
+
+## How it works
+
+```
+shared/   types and constants used by both sides (queues, servers, rank ladder)
+server/   Bun + Hono + Drizzle on SQLite
+  src/riot/     Riot client with a per-host rate limiter, Data Dragon cache
+  src/sync/     the poll loop (live game, new games, rank, mastery) and the fetch worker (queue, backfill)
+  src/ingest/   raw JSON -> stats tables
+  src/api/      the JSON API the UI reads
+web/      React + Vite + Tailwind + Recharts
+```
+
+The raw match and timeline JSON is the source of truth. To compute something new from games you
+already have, change `server/src/ingest/extract.ts` and run `bun run --filter './server' reextract`.
+
+To change the database schema, edit `server/src/db/schema.ts` and run `bun run db:generate`;
+migrations apply when the server starts.
+
+## Scripts
+
+| Command | Does |
+| --- | --- |
+| `bun run dev` | API with reload + Vite UI |
+| `bun run demo` | Generates `data/demo.sqlite` and serves it (never touches your real database) |
+| `bun run build` / `bun run start` | Builds the UI, then serves UI + API on `PORT` |
+| `bun run test` | Server tests |
+| `bun run typecheck` | Types in every package |
+
+Configuration is in `.env.example`.
