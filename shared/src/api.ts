@@ -1,0 +1,250 @@
+import type { Platform } from "./riot.ts";
+
+export interface AccountDto {
+  puuid: string;
+  gameName: string;
+  tagLine: string;
+  platform: Platform;
+  profileIconId: number;
+  summonerLevel: number;
+  /** Fixed categorical color slot (1-5), assigned when the account is added and never reassigned. */
+  colorSlot: number;
+  addedAt: number;
+  lastSyncAt: number | null;
+  backfillDone: boolean;
+  matchesStored: number;
+  matchesPending: number;
+  lastError: string | null;
+}
+
+export interface AddAccountRequest {
+  riotId: string;
+  platform: Platform | "auto";
+}
+
+export interface StatusDto {
+  demo: boolean;
+  apiKeyConfigured: boolean;
+  /** null until the first call to Riot answers. */
+  apiKeyValid: boolean | null;
+  lastError: string | null;
+  queue: { pending: number; done: number; missing: number };
+  rateLimits: { host: string; used: number; limit: number; windowSeconds: number }[];
+  ddragonVersion: string | null;
+  pollIntervalSeconds: number;
+}
+
+export interface StaticDataDto {
+  version: string;
+  champions: Record<number, { key: string; name: string }>;
+  items: Record<number, { name: string; gold: number }>;
+  runes: Record<number, { name: string; icon: string }>;
+  spells: Record<number, { key: string; name: string }>;
+  queues: Record<number, string>;
+}
+
+/** One game of one tracked account. Everything the dashboards aggregate in the browser. */
+export interface GameRow {
+  matchId: string;
+  puuid: string;
+  start: number;
+  /** Seconds. */
+  duration: number;
+  queueId: number;
+  patch: string;
+  win: boolean;
+  remake: boolean;
+  teamId: number;
+  championId: number;
+  position: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  gold: number;
+  damage: number;
+  damageTaken: number;
+  vision: number;
+  wardsPlaced: number;
+  controlWards: number;
+  /** 0-1. */
+  kp: number;
+  /** Share of the team's damage to champions, 0-1. */
+  damageShare: number;
+  largestMultiKill: number;
+  pentaKills: number;
+  soloKills: number;
+  timeDead: number;
+  firstBlood: boolean;
+  /** Lane opponent: the enemy with the same position, when there is exactly one. */
+  opponentChampionId: number | null;
+  /** Differences against the lane opponent at 10 and 15 minutes; null without a timeline. */
+  goldDiff10: number | null;
+  csDiff10: number | null;
+  xpDiff10: number | null;
+  goldDiff15: number | null;
+  /** LP won or lost, when rank snapshots bracket exactly this game. */
+  lpDelta: number | null;
+}
+
+export interface MatchParticipantSummary {
+  puuid: string;
+  gameName: string;
+  tagLine: string;
+  championId: number;
+  teamId: number;
+}
+
+export interface MatchListItem extends GameRow {
+  champLevel: number;
+  items: number[];
+  spells: [number, number];
+  keystone: number;
+  subStyle: number;
+  participants: MatchParticipantSummary[];
+}
+
+export interface MatchListDto {
+  items: MatchListItem[];
+  total: number;
+}
+
+export interface ParticipantDetail {
+  participantId: number;
+  puuid: string;
+  gameName: string;
+  tagLine: string;
+  teamId: number;
+  win: boolean;
+  championId: number;
+  champLevel: number;
+  position: string;
+  kills: number;
+  deaths: number;
+  assists: number;
+  cs: number;
+  gold: number;
+  damage: number;
+  damageTaken: number;
+  vision: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWards: number;
+  kp: number;
+  items: number[];
+  spells: [number, number];
+  keystone: number;
+  primaryStyle: number;
+  subStyle: number;
+  runes: number[];
+  /** Set when this player is one of the tracked accounts. */
+  colorSlot: number | null;
+}
+
+export interface TeamDetail {
+  teamId: number;
+  win: boolean;
+  bans: number[];
+  objectives: Record<"baron" | "dragon" | "riftHerald" | "horde" | "atakhan" | "tower" | "inhibitor" | "champion", number>;
+}
+
+export interface TimelineDetail {
+  /** Team 100 gold minus team 200 gold, per minute. */
+  goldDiff: { minute: number; diff: number }[];
+  frames: Record<number, { minute: number; gold: number; cs: number; xp: number; level: number }[]>;
+  kills: { t: number; killer: number; victim: number; assists: number[]; x: number; y: number }[];
+  objectives: { t: number; type: string; subType: string | null; teamId: number }[];
+  /** Final purchases per participant, undos removed, consumables included. */
+  builds: Record<number, { t: number; itemId: number; sold: boolean }[]>;
+  /** Ability slot (1-4) for each level-up, in order. */
+  skills: Record<number, number[]>;
+}
+
+export interface MatchDetailDto {
+  matchId: string;
+  queueId: number;
+  gameMode: string;
+  start: number;
+  duration: number;
+  patch: string;
+  gameVersion: string;
+  remake: boolean;
+  teams: TeamDetail[];
+  participants: ParticipantDetail[];
+  timeline: TimelineDetail | null;
+  lpDeltas: Record<string, number>;
+}
+
+export interface RankEntryDto {
+  queueType: string;
+  tier: string;
+  division: string;
+  lp: number;
+  wins: number;
+  losses: number;
+  hotStreak: boolean;
+  takenAt: number;
+}
+
+export interface RankHistoryPoint {
+  t: number;
+  value: number;
+  tier: string;
+  division: string;
+  lp: number;
+  wins: number;
+  losses: number;
+}
+
+export interface RankedDto {
+  accounts: {
+    puuid: string;
+    current: RankEntryDto[];
+    history: Record<string, RankHistoryPoint[]>;
+  }[];
+}
+
+export interface MasteryDto {
+  puuid: string;
+  championId: number;
+  level: number;
+  points: number;
+  lastPlayTime: number;
+}
+
+export interface TeammatesDto {
+  duos: {
+    puuid: string;
+    gameName: string;
+    tagLine: string;
+    games: number;
+    wins: number;
+    lastPlayed: number;
+    tracked: boolean;
+  }[];
+  enemyChampions: { championId: number; games: number; wins: number }[];
+  allyChampions: { championId: number; games: number; wins: number }[];
+}
+
+export interface MapEventDto {
+  matchId: string;
+  puuid: string;
+  t: number;
+  x: number;
+  y: number;
+  kind: "kill" | "death";
+  championId: number;
+  win: boolean;
+}
+
+export interface LiveGameDto {
+  puuid: string;
+  gameId: number;
+  queueId: number;
+  gameMode: string;
+  /** Epoch ms; 0 while the game is still loading. */
+  gameStartTime: number;
+  championId: number;
+  participants: { puuid: string; riotId: string; championId: number; teamId: number }[];
+  bannedChampions: number[];
+}
