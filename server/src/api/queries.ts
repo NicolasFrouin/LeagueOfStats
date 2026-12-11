@@ -1,0 +1,306 @@
+import type {
+  GameRow,
+  MapEventDto,
+  MasteryDto,
+  MatchDetailDto,
+  MatchListDto,
+  MatchListItem,
+  ParticipantDetail,
+  RankedDto,
+  RankHistoryPoint,
+  TeammatesDto,
+} from "@los/shared";
+import type { Db } from "../db/client.ts";
+import { timelineDetail } from "../ingest/extract.ts";
+import { unpack } from "../ingest/store.ts";
+import { lpDeltas } from "../ranked.ts";
+import type { TimelineDto } from "../riot/types.ts";
+import { whereSql, type Filters } from "./filters.ts";
+
+type Row = Record<string, any>;
+
+const GAME_COLUMNS = `
+  p.match_id, p.puuid, m.game_start, m.game_duration, m.queue_id, m.patch, p.win, m.is_remake, p.team_id,
+  p.champion_id, p.position, p.kills, p.deaths, p.assists, p.cs, p.gold, p.damage, p.damage_taken, p.vision,
+  p.wards_placed, p.control_wards, p.kp, p.damage_share, p.largest_multi_kill, p.penta_kills, p.solo_kills,
+  p.time_dead, p.first_blood, o.champion_id AS opp_champion,
+  p.gold10 - o.gold10 AS gd10, p.cs10 - o.cs10 AS csd10, p.xp10 - o.xp10 AS xpd10, p.gold15 - o.gold15 AS gd15`;
+
+const GAME_FROM = `
+  FROM participants p
+  JOIN matches m ON m.match_id = p.match_id
+  LEFT JOIN participants o ON o.match_id = p.match_id AND o.participant_id = p.opponent_participant_id`;
+
+function toGameRow(r: Row, deltas: Map<string, number>): GameRow {
+  return {
+    matchId: r.match_id,
+    puuid: r.puuid,
+    start: r.game_start,
+    duration: r.game_duration,
+    queueId: r.queue_id,
+    patch: r.patch,
+    win: !!r.win,
+    remake: !!r.is_remake,
+    teamId: r.team_id,
+    championId: r.champion_id,
+    position: r.position,
+    kills: r.kills,
+    deaths: r.deaths,
+    assists: r.assists,
+    cs: r.cs,
+    gold: r.gold,
+    damage: r.damage,
+    damageTaken: r.damage_taken,
+    vision: r.vision,
+    wardsPlaced: r.wards_placed,
+    controlWards: r.control_wards,
+    kp: r.kp,
+    damageShare: r.damage_share,
+    largestMultiKill: r.largest_multi_kill,
+    pentaKills: r.penta_kills,
+    soloKills: r.solo_kills,
+    timeDead: r.time_dead,
+    firstBlood: !!r.first_blood,
+    opponentChampionId: r.opp_champion ?? null,
+    goldDiff10: r.gd10 ?? null,
+    csDiff10: r.csd10 ?? null,
+    xpDiff10: r.xpd10 ?? null,
+    goldDiff15: r.gd15 ?? null,
+    lpDelta: deltas.get(`${r.puuid}:${r.match_id}`) ?? null,
+  };
+}
+
+export function games(db: Db, f: Filters): GameRow[] {
+  const where = whereSql(f);
+  const rows = db.$client.query(`SELECT ${GAME_COLUMNS} ${GAME_FROM} WHERE ${where.sql} ORDER BY m.game_start DESC`).all(...where.params) as Row[];
+  const deltas = lpDeltas(db, f.puuids);
+  return rows.map((r) => toGameRow(r, deltas));
+}
+
+export function matchList(db: Db, f: Filters, limit: number, offset: number): MatchListDto {
+  const where = whereSql(f);
+  const total = (db.$client.query(`SELECT COUNT(*) AS n ${GAME_FROM} WHERE ${where.sql}`).get(...where.params) as Row).n as number;
+  const rows = db.$client
+    .query(
+      `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level
+       ${GAME_FROM} WHERE ${where.sql} ORDER BY m.game_start DESC LIMIT ? OFFSET ?`,
+    )
+    .all(...where.params, limit, offset) as Row[];
+
+  const ids = [...new Set(rows.map((r) => r.match_id as string))];
+  const others = ids.length
+    ? (db.$client
+        .query(
+          `SELECT match_id, puuid, game_name, tag_line, champion_id, team_id FROM participants
+           WHERE match_id IN (${ids.map(() => "?").join(",")}) ORDER BY participant_id`,
+        )
+        .all(...ids) as Row[])
+    : [];
+  const byMatch = Map.groupBy(others, (o) => o.match_id as string);
+  const deltas = lpDeltas(db, f.puuids);
+
+  const items: MatchListItem[] = rows.map((r) => ({
+    ...toGameRow(r, deltas),
+    champLevel: r.champ_level,
+    items: JSON.parse(r.items),
+    spells: [r.spell1, r.spell2],
+    keystone: r.keystone,
+    subStyle: r.sub_style,
+    participants: (byMatch.get(r.match_id) ?? []).map((o) => ({
+      puuid: o.puuid,
+      gameName: o.game_name,
+      tagLine: o.tag_line,
+      championId: o.champion_id,
+      teamId: o.team_id,
+    })),
+  }));
+  return { items, total };
+}
+
+export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, number>): MatchDetailDto | null {
+  const m = db.$client.query("SELECT * FROM matches WHERE match_id = ?").get(matchId) as Row | null;
+  if (!m) return null;
+  const ps = db.$client.query("SELECT * FROM participants WHERE match_id = ? ORDER BY participant_id").all(matchId) as Row[];
+  const ts = db.$client.query("SELECT * FROM teams WHERE match_id = ? ORDER BY team_id").all(matchId) as Row[];
+
+  const participants: ParticipantDetail[] = ps.map((p) => ({
+    participantId: p.participant_id,
+    puuid: p.puuid,
+    gameName: p.game_name,
+    tagLine: p.tag_line,
+    teamId: p.team_id,
+    win: !!p.win,
+    championId: p.champion_id,
+    champLevel: p.champ_level,
+    position: p.position,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    cs: p.cs,
+    gold: p.gold,
+    damage: p.damage,
+    damageTaken: p.damage_taken,
+    vision: p.vision,
+    wardsPlaced: p.wards_placed,
+    wardsKilled: p.wards_killed,
+    controlWards: p.control_wards,
+    kp: p.kp,
+    items: JSON.parse(p.items),
+    spells: [p.spell1, p.spell2],
+    keystone: p.keystone,
+    primaryStyle: p.primary_style,
+    subStyle: p.sub_style,
+    runes: JSON.parse(p.runes),
+    colorSlot: colorSlots.get(p.puuid) ?? null,
+  }));
+
+  const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));
+  const tracked = participants.filter((p) => p.colorSlot !== null).map((p) => p.puuid);
+  const deltas = lpDeltas(db, tracked);
+
+  return {
+    matchId,
+    queueId: m.queue_id,
+    gameMode: m.game_mode,
+    start: m.game_start,
+    duration: m.game_duration,
+    patch: m.patch,
+    gameVersion: m.game_version,
+    remake: !!m.is_remake,
+    teams: ts.map((t) => ({
+      teamId: t.team_id,
+      win: !!t.win,
+      bans: JSON.parse(t.bans),
+      objectives: {
+        baron: t.baron,
+        dragon: t.dragon,
+        riftHerald: t.rift_herald,
+        horde: t.horde,
+        atakhan: t.atakhan,
+        tower: t.tower,
+        inhibitor: t.inhibitor,
+        champion: t.champion,
+      },
+    })),
+    participants,
+    timeline: m.timeline_raw ? timelineDetail(unpack<TimelineDto>(m.timeline_raw), teamOf) : null,
+    lpDeltas: Object.fromEntries(tracked.flatMap((puuid) => {
+      const delta = deltas.get(`${puuid}:${matchId}`);
+      return delta === undefined ? [] : [[puuid, delta]];
+    })),
+  };
+}
+
+export function ranked(db: Db, puuids: string[]): RankedDto {
+  return {
+    accounts: puuids.map((puuid) => {
+      const rows = db.$client
+        .query("SELECT * FROM rank_snapshots WHERE puuid = ? ORDER BY taken_at, id")
+        .all(puuid) as Row[];
+      const history: Record<string, RankHistoryPoint[]> = {};
+      const latest = new Map<string, Row>();
+      for (const r of rows) {
+        (history[r.queue_type] ??= []).push({
+          t: r.taken_at,
+          value: r.value,
+          tier: r.tier,
+          division: r.division,
+          lp: r.lp,
+          wins: r.wins,
+          losses: r.losses,
+        });
+        latest.set(r.queue_type, r);
+      }
+      return {
+        puuid,
+        current: [...latest.values()].map((r) => ({
+          queueType: r.queue_type,
+          tier: r.tier,
+          division: r.division,
+          lp: r.lp,
+          wins: r.wins,
+          losses: r.losses,
+          hotStreak: !!r.hot_streak,
+          takenAt: r.taken_at,
+        })),
+        history,
+      };
+    }),
+  };
+}
+
+export function masteries(db: Db, puuids: string[]): MasteryDto[] {
+  if (!puuids.length) return [];
+  const rows = db.$client
+    .query(`SELECT * FROM mastery WHERE puuid IN (${puuids.map(() => "?").join(",")}) ORDER BY points DESC`)
+    .all(...puuids) as Row[];
+  return rows.map((r) => ({
+    puuid: r.puuid,
+    championId: r.champion_id,
+    level: r.level,
+    points: r.points,
+    lastPlayTime: r.last_play_time,
+  }));
+}
+
+export function teammates(db: Db, f: Filters, tracked: Set<string>): TeammatesDto {
+  const where = whereSql(f);
+  const base = `FROM participants p JOIN matches m ON m.match_id = p.match_id
+    JOIN participants o ON o.match_id = p.match_id AND o.participant_id != p.participant_id`;
+  const duos = db.$client
+    .query(
+      `SELECT o.puuid, o.game_name, o.tag_line, COUNT(*) AS games, SUM(p.win) AS wins, MAX(m.game_start) AS last
+       ${base} WHERE ${where.sql} AND o.team_id = p.team_id
+       GROUP BY o.puuid HAVING games >= 2 ORDER BY games DESC LIMIT 50`,
+    )
+    .all(...where.params) as Row[];
+  const champions = (sameTeam: boolean) =>
+    (
+      db.$client
+        .query(
+          `SELECT o.champion_id, COUNT(*) AS games, SUM(p.win) AS wins
+           ${base} WHERE ${where.sql} AND o.team_id ${sameTeam ? "=" : "!="} p.team_id
+           GROUP BY o.champion_id ORDER BY games DESC`,
+        )
+        .all(...where.params) as Row[]
+    ).map((r) => ({ championId: r.champion_id as number, games: r.games as number, wins: r.wins as number }));
+
+  return {
+    duos: duos.map((r) => ({
+      puuid: r.puuid,
+      gameName: r.game_name,
+      tagLine: r.tag_line,
+      games: r.games,
+      wins: r.wins,
+      lastPlayed: r.last,
+      tracked: tracked.has(r.puuid),
+    })),
+    enemyChampions: champions(false),
+    allyChampions: champions(true),
+  };
+}
+
+/** Kills and deaths of the tracked accounts on Summoner's Rift, newest first. */
+export function mapEvents(db: Db, f: Filters, limit = 4000): MapEventDto[] {
+  const where = whereSql(f);
+  const rows = db.$client
+    .query(
+      `SELECT k.match_id, p.puuid, k.t, k.x, k.y, p.champion_id, p.win,
+              CASE WHEN k.killer = p.participant_id THEN 'kill' ELSE 'death' END AS kind
+       FROM participants p JOIN matches m ON m.match_id = p.match_id
+       JOIN kill_events k ON k.match_id = p.match_id AND (k.killer = p.participant_id OR k.victim = p.participant_id)
+       WHERE ${where.sql} AND m.map_id = 11
+       ORDER BY m.game_start DESC, k.t LIMIT ?`,
+    )
+    .all(...where.params, limit) as Row[];
+  return rows.map((r) => ({
+    matchId: r.match_id,
+    puuid: r.puuid,
+    t: r.t,
+    x: r.x,
+    y: r.y,
+    kind: r.kind,
+    championId: r.champion_id,
+    win: !!r.win,
+  }));
+}
