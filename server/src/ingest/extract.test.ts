@@ -1,0 +1,79 @@
+import { describe, expect, test } from "bun:test";
+import { match, participant, timeline } from "../test/fixtures.ts";
+import { extract, timelineDetail } from "./extract.ts";
+
+describe("extract", () => {
+  test("keeps the game's key facts", () => {
+    const { match: m, participants, teams } = extract(match());
+    expect(m).toMatchObject({ matchId: "EUW1_1", queueId: 420, patch: "16.24", gameDuration: 1800, isRemake: false, gameStart: 1_700_000_060_000 });
+    expect(participants).toHaveLength(10);
+    expect(participants[0]).toMatchObject({ cs: 160, keystone: 8005, primaryStyle: 8000, subStyle: 8100, runes: [8005, 9111, 8139], items: [3006, 3031, 0, 0, 0, 0, 3340] });
+    expect(teams[0]).toMatchObject({ teamId: 100, win: true, dragon: 3, bans: [51] });
+  });
+
+  test("reads gameDuration as milliseconds for games before patch 11.20", () => {
+    const { match: m } = extract(match({ gameEndTimestamp: undefined, gameDuration: 1_800_000 }));
+    expect(m.gameDuration).toBe(1800);
+  });
+
+  test("flags remakes", () => {
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1, { gameEndedInEarlySurrender: true }));
+    expect(extract(match({ gameDuration: 200 }, players)).match.isRemake).toBe(true);
+  });
+
+  test("computes kill participation and damage share when challenges are missing", () => {
+    const { participants } = extract(match());
+    // Team of 5 players with 2 kills each: (2 + 4) / 10.
+    expect(participants[0].kp).toBeCloseTo(0.6);
+    expect(participants[0].damageShare).toBeCloseTo(0.2);
+  });
+
+  test("pairs each player with the enemy in the same position", () => {
+    const { participants } = extract(match());
+    expect(participants.find((p) => p.participantId === 3)?.opponentParticipantId).toBe(8);
+    expect(participants.find((p) => p.participantId === 10)?.opponentParticipantId).toBe(5);
+  });
+
+  test("has no lane opponent without positions (ARAM)", () => {
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1, { teamPosition: "", individualPosition: "Invalid" }));
+    const { participants } = extract(match({ queueId: 450 }, players));
+    expect(participants.every((p) => p.opponentParticipantId === null && p.position === "")).toBe(true);
+  });
+
+  test("takes gold, CS and XP at 10 and 15 minutes from the timeline", () => {
+    const { participants, kills } = extract(match(), timeline());
+    const p3 = participants.find((p) => p.participantId === 3)!;
+    expect(p3).toMatchObject({ gold10: 500 + 10 * 300, cs10: 70, xp10: 4000, gold15: 500 + 15 * 300 });
+    expect(kills).toEqual([{ matchId: "EUW1_1", t: 300_500, killer: 3, victim: 8, assists: [2], x: 7000, y: 7000 }]);
+  });
+
+  test("leaves timeline columns empty without a timeline", () => {
+    const { participants, kills } = extract(match());
+    expect(participants[0].gold10).toBeNull();
+    expect(kills).toEqual([]);
+  });
+});
+
+describe("timelineDetail", () => {
+  const teamOf = new Map(Array.from({ length: 10 }, (_, i) => [i + 1, i < 5 ? 100 : 200]));
+
+  test("team gold difference per minute", () => {
+    const detail = timelineDetail(timeline(), teamOf);
+    // At minute 10: team 100 earns (1+2+3+4+5)*100*10, team 200 (6+...+10)*100*10.
+    expect(detail.goldDiff[10]).toEqual({ minute: 10, diff: (15 - 40) * 1000 });
+  });
+
+  test("drops undone purchases and keeps skill order", () => {
+    const detail = timelineDetail(timeline(), teamOf);
+    expect(detail.builds[3]).toEqual([{ t: 301_000, itemId: 1055, sold: false }]);
+    expect(detail.skills[3]).toEqual([1]);
+  });
+
+  test("credits a destroyed building to the team that took it", () => {
+    const detail = timelineDetail(timeline(), teamOf);
+    expect(detail.objectives).toEqual([
+      { t: 305_000, type: "DRAGON", subType: "FIRE_DRAGON", teamId: 100 },
+      { t: 306_000, type: "TOWER_BUILDING", subType: null, teamId: 100 },
+    ]);
+  });
+});

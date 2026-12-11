@@ -1,0 +1,240 @@
+import type { TimelineDetail } from "@los/shared";
+import type { killEvents, matches, participants, teams } from "../db/schema.ts";
+import type { MatchDto, ParticipantDto, TimelineDto } from "../riot/types.ts";
+
+type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
+type ParticipantRow = typeof participants.$inferInsert;
+type TeamRow = typeof teams.$inferInsert;
+type KillRow = Omit<typeof killEvents.$inferInsert, "id">;
+
+export interface Extracted {
+  match: MatchRow;
+  participants: ParticipantRow[];
+  teams: TeamRow[];
+  kills: KillRow[];
+}
+
+/** A game that ended in a remake vote, or too short to count. */
+const REMAKE_MAX_SECONDS = 300;
+
+/** Before patch 11.20 gameDuration was in milliseconds; gameEndTimestamp appeared with the switch to seconds. */
+export function durationSeconds(info: MatchDto["info"]): number {
+  return info.gameEndTimestamp ? info.gameDuration : Math.round(info.gameDuration / 1000);
+}
+
+export function patchOf(gameVersion: string): string {
+  return gameVersion.split(".").slice(0, 2).join(".");
+}
+
+function positionOf(p: ParticipantDto): string {
+  const position = p.teamPosition || p.individualPosition || "";
+  return position === "Invalid" ? "" : position;
+}
+
+function frameAt(timeline: TimelineDto | undefined, minute: number) {
+  const frames = timeline?.info.frames;
+  if (!frames) return undefined;
+  const interval = timeline.info.frameInterval || 60_000;
+  return frames[Math.round((minute * 60_000) / interval)];
+}
+
+export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
+  const { info } = match;
+  const matchId = match.metadata.matchId;
+  const duration = durationSeconds(info);
+  const remake = info.participants.some((p) => p.gameEndedInEarlySurrender) || duration < REMAKE_MAX_SECONDS;
+
+  const teamKills = new Map<number, number>();
+  const teamDamage = new Map<number, number>();
+  for (const p of info.participants) {
+    teamKills.set(p.teamId, (teamKills.get(p.teamId) ?? 0) + p.kills);
+    teamDamage.set(p.teamId, (teamDamage.get(p.teamId) ?? 0) + p.totalDamageDealtToChampions);
+  }
+
+  const at10 = frameAt(timeline, 10);
+  const at15 = frameAt(timeline, 15);
+
+  const rows: ParticipantRow[] = info.participants.map((p) => {
+    const position = positionOf(p);
+    const opponents = position
+      ? info.participants.filter((o) => o.teamId !== p.teamId && positionOf(o) === position)
+      : [];
+    const f10 = at10?.participantFrames[String(p.participantId)];
+    const f15 = at15?.participantFrames[String(p.participantId)];
+    const primary = p.perks?.styles?.find((s) => s.description === "primaryStyle") ?? p.perks?.styles?.[0];
+    const sub = p.perks?.styles?.find((s) => s.description === "subStyle") ?? p.perks?.styles?.[1];
+    const kills = teamKills.get(p.teamId) ?? 0;
+    const damage = teamDamage.get(p.teamId) ?? 0;
+
+    return {
+      matchId,
+      participantId: p.participantId,
+      puuid: p.puuid,
+      gameName: p.riotIdGameName || p.summonerName || "",
+      tagLine: p.riotIdTagline ?? "",
+      teamId: p.teamId,
+      win: p.win,
+      championId: p.championId,
+      champLevel: p.champLevel,
+      position,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      cs: p.totalMinionsKilled + p.neutralMinionsKilled,
+      gold: p.goldEarned,
+      damage: p.totalDamageDealtToChampions,
+      damageTaken: p.totalDamageTaken,
+      vision: p.visionScore,
+      wardsPlaced: p.wardsPlaced,
+      wardsKilled: p.wardsKilled,
+      controlWards: p.challenges?.controlWardsPlaced ?? p.detectorWardsPlaced ?? 0,
+      kp: p.challenges?.killParticipation ?? (kills ? (p.kills + p.assists) / kills : 0),
+      damageShare: p.challenges?.teamDamagePercentage ?? (damage ? p.totalDamageDealtToChampions / damage : 0),
+      largestMultiKill: p.largestMultiKill,
+      pentaKills: p.pentaKills,
+      soloKills: p.challenges?.soloKills ?? 0,
+      timeDead: p.totalTimeSpentDead,
+      firstBlood: p.firstBloodKill,
+      items: [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5, p.item6],
+      spell1: p.summoner1Id,
+      spell2: p.summoner2Id,
+      keystone: primary?.selections?.[0]?.perk ?? 0,
+      primaryStyle: primary?.style ?? 0,
+      subStyle: sub?.style ?? 0,
+      runes: [...(primary?.selections ?? []), ...(sub?.selections ?? [])].map((s) => s.perk),
+      opponentParticipantId: opponents.length === 1 ? opponents[0].participantId : null,
+      gold10: f10?.totalGold ?? null,
+      cs10: f10 ? f10.minionsKilled + f10.jungleMinionsKilled : null,
+      xp10: f10?.xp ?? null,
+      gold15: f15?.totalGold ?? null,
+    };
+  });
+
+  const teamRows: TeamRow[] = info.teams.map((t) => ({
+    matchId,
+    teamId: t.teamId,
+    win: t.win,
+    bans: t.bans.map((b) => b.championId).filter((id) => id > 0),
+    baron: t.objectives.baron?.kills ?? 0,
+    dragon: t.objectives.dragon?.kills ?? 0,
+    riftHerald: t.objectives.riftHerald?.kills ?? 0,
+    horde: t.objectives.horde?.kills ?? 0,
+    atakhan: t.objectives.atakhan?.kills ?? 0,
+    tower: t.objectives.tower?.kills ?? 0,
+    inhibitor: t.objectives.inhibitor?.kills ?? 0,
+    champion: t.objectives.champion?.kills ?? 0,
+  }));
+
+  const kills: KillRow[] = [];
+  for (const frame of timeline?.info.frames ?? []) {
+    for (const e of frame.events) {
+      if (e.type !== "CHAMPION_KILL" || !e.position || !e.victimId) continue;
+      kills.push({
+        matchId,
+        t: e.timestamp,
+        killer: e.killerId ?? 0,
+        victim: e.victimId,
+        assists: e.assistingParticipantIds ?? [],
+        x: e.position.x,
+        y: e.position.y,
+      });
+    }
+  }
+
+  return {
+    match: {
+      matchId,
+      platformId: info.platformId,
+      queueId: info.queueId,
+      gameMode: info.gameMode,
+      mapId: info.mapId,
+      gameVersion: info.gameVersion,
+      patch: patchOf(info.gameVersion),
+      gameStart: info.gameStartTimestamp || info.gameCreation,
+      gameDuration: duration,
+      isRemake: remake,
+    },
+    participants: rows,
+    teams: teamRows,
+    kills,
+  };
+}
+
+/** The parts of a timeline the match page draws. Computed on request from the stored raw timeline. */
+export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number>): TimelineDetail {
+  const interval = timeline.info.frameInterval || 60_000;
+  const detail: TimelineDetail = { goldDiff: [], frames: {}, kills: [], objectives: [], builds: {}, skills: {} };
+
+  timeline.info.frames.forEach((frame, index) => {
+    const minute = Math.round((index * interval) / 60_000);
+    let diff = 0;
+    for (const pf of Object.values(frame.participantFrames)) {
+      const team = teamOf.get(pf.participantId);
+      diff += team === 100 ? pf.totalGold : -pf.totalGold;
+      (detail.frames[pf.participantId] ??= []).push({
+        minute,
+        gold: pf.totalGold,
+        cs: pf.minionsKilled + pf.jungleMinionsKilled,
+        xp: pf.xp,
+        level: pf.level,
+      });
+    }
+    detail.goldDiff.push({ minute, diff });
+
+    for (const e of frame.events) {
+      const pid = e.participantId ?? 0;
+      switch (e.type) {
+        case "CHAMPION_KILL":
+          if (e.position && e.victimId) {
+            detail.kills.push({
+              t: e.timestamp,
+              killer: e.killerId ?? 0,
+              victim: e.victimId,
+              assists: e.assistingParticipantIds ?? [],
+              x: e.position.x,
+              y: e.position.y,
+            });
+          }
+          break;
+        case "ELITE_MONSTER_KILL":
+          detail.objectives.push({
+            t: e.timestamp,
+            type: e.monsterType ?? "MONSTER",
+            subType: e.monsterSubType ?? null,
+            teamId: e.killerTeamId ?? teamOf.get(e.killerId ?? 0) ?? 0,
+          });
+          break;
+        case "BUILDING_KILL":
+          // teamId is the team that lost the building.
+          detail.objectives.push({
+            t: e.timestamp,
+            type: e.buildingType ?? "BUILDING",
+            subType: null,
+            teamId: e.teamId === 100 ? 200 : 100,
+          });
+          break;
+        case "ITEM_PURCHASED":
+          if (pid && e.itemId) (detail.builds[pid] ??= []).push({ t: e.timestamp, itemId: e.itemId, sold: false });
+          break;
+        case "ITEM_SOLD": {
+          const build = detail.builds[pid] ?? [];
+          const bought = build.findLast((b) => b.itemId === e.itemId && !b.sold);
+          if (bought) bought.sold = true;
+          break;
+        }
+        case "ITEM_UNDO": {
+          // Undoing a purchase: beforeId is the item that was bought, afterId 0.
+          if (!pid || !e.beforeId || e.afterId) break;
+          const build = detail.builds[pid] ?? [];
+          const index = build.findLastIndex((b) => b.itemId === e.beforeId);
+          if (index >= 0) build.splice(index, 1);
+          break;
+        }
+        case "SKILL_LEVEL_UP":
+          if (pid && e.skillSlot && e.levelUpType !== "EVOLVE") (detail.skills[pid] ??= []).push(e.skillSlot);
+          break;
+      }
+    }
+  });
+  return detail;
+}
