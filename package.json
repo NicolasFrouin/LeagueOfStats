@@ -1,0 +1,15 @@
+{
+  "name": "leagueofstats",
+  "private": true,
+  "type": "module",
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "dev": "bun run --filter './server' --filter './web' dev",
+    "build": "bun run --filter './web' build",
+    "start": "bun run --filter './server' start",
+    "demo": "bun run --filter './server' demo",
+    "db:generate": "bun run --filter './server' db:generate",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun test server"
+  }
+}
