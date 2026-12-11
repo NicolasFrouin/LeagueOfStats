@@ -1,0 +1,23 @@
+{
+  "name": "@los/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "demo": "DEMO=1 bun src/demo/generate.ts && DEMO=1 bun src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "reextract": "bun src/scripts/reextract.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@los/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^7.0.2"
+  }
+}

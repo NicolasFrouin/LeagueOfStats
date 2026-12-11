@@ -1,0 +1,182 @@
+import { blob, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+
+export const accounts = sqliteTable("accounts", {
+  puuid: text("puuid").primaryKey(),
+  gameName: text("game_name").notNull(),
+  tagLine: text("tag_line").notNull(),
+  platform: text("platform").notNull(),
+  profileIconId: integer("profile_icon_id").notNull().default(0),
+  summonerLevel: integer("summoner_level").notNull().default(0),
+  colorSlot: integer("color_slot").notNull(),
+  addedAt: integer("added_at").notNull(),
+  lastSyncAt: integer("last_sync_at"),
+  backfillCursor: integer("backfill_cursor").notNull().default(0),
+  backfillDone: integer("backfill_done", { mode: "boolean" }).notNull().default(false),
+  lastRankAt: integer("last_rank_at"),
+  lastMasteryAt: integer("last_mastery_at"),
+  lastError: text("last_error"),
+});
+
+/** Raw Riot JSON (gzipped) is the source of truth; every other match table is rebuilt from it by `bun run reextract`. */
+export const matches = sqliteTable(
+  "matches",
+  {
+    matchId: text("match_id").primaryKey(),
+    platformId: text("platform_id").notNull(),
+    queueId: integer("queue_id").notNull(),
+    gameMode: text("game_mode").notNull(),
+    mapId: integer("map_id").notNull(),
+    gameVersion: text("game_version").notNull(),
+    patch: text("patch").notNull(),
+    gameStart: integer("game_start").notNull(),
+    gameDuration: integer("game_duration").notNull(),
+    isRemake: integer("is_remake", { mode: "boolean" }).notNull(),
+    raw: blob("raw", { mode: "buffer" }).notNull(),
+    timelineRaw: blob("timeline_raw", { mode: "buffer" }),
+    fetchedAt: integer("fetched_at").notNull(),
+  },
+  (t) => [index("matches_start_idx").on(t.gameStart), index("matches_queue_idx").on(t.queueId)],
+);
+
+export const participants = sqliteTable(
+  "participants",
+  {
+    matchId: text("match_id").notNull(),
+    participantId: integer("participant_id").notNull(),
+    puuid: text("puuid").notNull(),
+    gameName: text("game_name").notNull(),
+    tagLine: text("tag_line").notNull(),
+    teamId: integer("team_id").notNull(),
+    win: integer("win", { mode: "boolean" }).notNull(),
+    championId: integer("champion_id").notNull(),
+    champLevel: integer("champ_level").notNull(),
+    position: text("position").notNull(),
+    kills: integer("kills").notNull(),
+    deaths: integer("deaths").notNull(),
+    assists: integer("assists").notNull(),
+    cs: integer("cs").notNull(),
+    gold: integer("gold").notNull(),
+    damage: integer("damage").notNull(),
+    damageTaken: integer("damage_taken").notNull(),
+    vision: integer("vision").notNull(),
+    wardsPlaced: integer("wards_placed").notNull(),
+    wardsKilled: integer("wards_killed").notNull(),
+    controlWards: integer("control_wards").notNull(),
+    kp: real("kp").notNull(),
+    damageShare: real("damage_share").notNull(),
+    largestMultiKill: integer("largest_multi_kill").notNull(),
+    pentaKills: integer("penta_kills").notNull(),
+    soloKills: integer("solo_kills").notNull(),
+    timeDead: integer("time_dead").notNull(),
+    firstBlood: integer("first_blood", { mode: "boolean" }).notNull(),
+    items: text("items", { mode: "json" }).$type<number[]>().notNull(),
+    spell1: integer("spell1").notNull(),
+    spell2: integer("spell2").notNull(),
+    keystone: integer("keystone").notNull(),
+    primaryStyle: integer("primary_style").notNull(),
+    subStyle: integer("sub_style").notNull(),
+    runes: text("runes", { mode: "json" }).$type<number[]>().notNull(),
+    opponentParticipantId: integer("opponent_participant_id"),
+    gold10: integer("gold10"),
+    cs10: integer("cs10"),
+    xp10: integer("xp10"),
+    gold15: integer("gold15"),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.participantId] }), index("participants_puuid_idx").on(t.puuid)],
+);
+
+export const teams = sqliteTable(
+  "teams",
+  {
+    matchId: text("match_id").notNull(),
+    teamId: integer("team_id").notNull(),
+    win: integer("win", { mode: "boolean" }).notNull(),
+    bans: text("bans", { mode: "json" }).$type<number[]>().notNull(),
+    baron: integer("baron").notNull(),
+    dragon: integer("dragon").notNull(),
+    riftHerald: integer("rift_herald").notNull(),
+    horde: integer("horde").notNull(),
+    atakhan: integer("atakhan").notNull(),
+    tower: integer("tower").notNull(),
+    inhibitor: integer("inhibitor").notNull(),
+    champion: integer("champion").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.teamId] })],
+);
+
+export const killEvents = sqliteTable(
+  "kill_events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    matchId: text("match_id").notNull(),
+    t: integer("t").notNull(),
+    killer: integer("killer").notNull(),
+    victim: integer("victim").notNull(),
+    assists: text("assists", { mode: "json" }).$type<number[]>().notNull(),
+    x: integer("x").notNull(),
+    y: integer("y").notNull(),
+  },
+  (t) => [index("kill_events_match_idx").on(t.matchId)],
+);
+
+/** Match ids waiting to be fetched. Priority 0 = new games found by polling, 1 = history backfill. */
+export const matchQueue = sqliteTable(
+  "match_queue",
+  {
+    matchId: text("match_id").primaryKey(),
+    discoveredBy: text("discovered_by").notNull(),
+    priority: integer("priority").notNull(),
+    status: text("status", { enum: ["pending", "done", "missing", "error"] }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    discoveredAt: integer("discovered_at").notNull(),
+    lastError: text("last_error"),
+  },
+  (t) => [index("match_queue_status_idx").on(t.status, t.priority)],
+);
+
+/** Rank is only ever "current" in the API: history exists from the snapshots this app takes. */
+export const rankSnapshots = sqliteTable(
+  "rank_snapshots",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    puuid: text("puuid").notNull(),
+    queueType: text("queue_type").notNull(),
+    tier: text("tier").notNull(),
+    division: text("division").notNull(),
+    lp: integer("lp").notNull(),
+    wins: integer("wins").notNull(),
+    losses: integer("losses").notNull(),
+    hotStreak: integer("hot_streak", { mode: "boolean" }).notNull(),
+    value: integer("value").notNull(),
+    takenAt: integer("taken_at").notNull(),
+    /** The game this snapshot follows, when it was taken right after ingesting that game. */
+    lastMatchId: text("last_match_id"),
+  },
+  (t) => [index("rank_snapshots_puuid_idx").on(t.puuid, t.queueType, t.takenAt)],
+);
+
+export const mastery = sqliteTable(
+  "mastery",
+  {
+    puuid: text("puuid").notNull(),
+    championId: integer("champion_id").notNull(),
+    level: integer("level").notNull(),
+    points: integer("points").notNull(),
+    lastPlayTime: integer("last_play_time").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.puuid, t.championId] })],
+);
+
+export const masterySnapshots = sqliteTable(
+  "mastery_snapshots",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    puuid: text("puuid").notNull(),
+    championId: integer("champion_id").notNull(),
+    level: integer("level").notNull(),
+    points: integer("points").notNull(),
+    takenAt: integer("taken_at").notNull(),
+  },
+  (t) => [index("mastery_snapshots_idx").on(t.puuid, t.championId, t.takenAt)],
+);
