@@ -1,0 +1,166 @@
+import clsx from "clsx";
+import { Check, Minus, X } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return <section className={clsx("rounded-xl border border-line bg-surface", className)}>{children}</section>;
+}
+
+export function CardHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-2">
+      <div className="min-w-0">
+        <h2 className="text-sm font-semibold text-ink">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-xs text-ink-2">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+    </header>
+  );
+}
+
+export function StatTile({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" }) {
+  return (
+    <Card className="px-4 py-3">
+      <div className="text-xs text-ink-2">{label}</div>
+      <div className={clsx("mt-1 text-2xl font-semibold", tone === "good" && "text-good-text", tone === "bad" && "text-bad-text")}>{value}</div>
+      {sub && <div className="mt-0.5 truncate text-xs text-ink-2">{sub}</div>}
+    </Card>
+  );
+}
+
+export function Button({ className, variant = "default", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "default" | "primary" | "ghost" | "danger" }) {
+  return (
+    <button
+      {...props}
+      className={clsx(
+        "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
+        variant === "default" && "border border-line bg-surface-2 text-ink hover:bg-surface-3",
+        variant === "primary" && "bg-accent text-white hover:brightness-110",
+        variant === "ghost" && "text-ink-2 hover:bg-surface-2 hover:text-ink",
+        variant === "danger" && "text-bad-text hover:bg-bad-soft",
+        className,
+      )}
+    />
+  );
+}
+
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      {...props}
+      className={clsx(
+        "h-8 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent",
+        className,
+      )}
+    >
+      {children}
+    </select>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: ReactNode }[];
+  onChange: (value: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex h-8 items-center rounded-lg border border-line bg-surface p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          role="radio"
+          aria-checked={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={clsx(
+            "h-full rounded-md px-2.5 text-xs font-medium whitespace-nowrap transition",
+            o.value === value ? "bg-surface-3 text-ink" : "text-ink-2 hover:text-ink",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Badge({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={clsx("inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs text-ink-2", className)}>{children}</span>;
+}
+
+/** Status is never color alone: an icon and a word ride with it. */
+export function Result({ win, remake, short }: { win: boolean; remake?: boolean; short?: boolean }) {
+  if (remake)
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-2">
+        <Minus size={14} strokeWidth={2.5} />
+        {short ? "R" : "Remake"}
+      </span>
+    );
+  return (
+    <span className={clsx("inline-flex items-center gap-1 text-xs font-semibold", win ? "text-good-text" : "text-bad-text")}>
+      {win ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
+      {short ? (win ? "W" : "L") : win ? "Victory" : "Defeat"}
+    </span>
+  );
+}
+
+export function Delta({ value, suffix = "" }: { value: number | null; suffix?: string }) {
+  if (value === null || Number.isNaN(value)) return <span className="text-ink-3">–</span>;
+  const rounded = Math.round(value);
+  return (
+    <span className={clsx("tnum", rounded > 0 ? "text-good-text" : rounded < 0 ? "text-bad-text" : "text-ink-2")}>
+      {rounded > 0 ? "+" : rounded < 0 ? "−" : "±"}
+      {Math.abs(rounded).toLocaleString()}
+      {suffix}
+    </span>
+  );
+}
+
+export function AccountDot({ slot, size = 8 }: { slot: number | null | undefined; size?: number }) {
+  if (!slot) return null;
+  return <span aria-hidden className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: `var(--s${slot})` }} />;
+}
+
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="text-sm font-medium text-ink">{title}</div>
+      {children && <div className="mt-1 max-w-md text-sm text-ink-2">{children}</div>}
+    </div>
+  );
+}
+
+export function Spinner() {
+  return <div className="mx-auto my-10 size-6 animate-spin rounded-full border-2 border-surface-3 border-t-accent" />;
+}
+
+export function PageTitle({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-xl font-semibold text-ink">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-ink-2">{subtitle}</p>}
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+/** Win rate with a thin meter; the number carries the value, the bar only helps scanning. */
+export function WinRate({ wins, games }: { wins: number; games: number }) {
+  const ratio = games ? wins / games : 0;
+  return (
+    <div className="flex items-center gap-2">
+      <span className={clsx("tnum w-9 text-right", ratio >= 0.5 ? "text-ink" : "text-ink-2")}>{Math.round(ratio * 100)}%</span>
+      <span className="relative h-1 w-14 overflow-hidden rounded-full bg-surface-3">
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${ratio * 100}%`, background: ratio >= 0.5 ? "var(--good)" : "var(--bad)" }} />
+      </span>
+    </div>
+  );
+}

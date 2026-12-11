@@ -1,0 +1,84 @@
+import { isQueueGroup, POSITIONS, type Position, type QueueGroup } from "@los/shared";
+import { useCallback, useMemo } from "react";
+import { useSearchParams } from "react-router";
+
+export const RANGES = {
+  "7d": { label: "7 days", days: 7 },
+  "30d": { label: "30 days", days: 30 },
+  "90d": { label: "90 days", days: 90 },
+  "1y": { label: "1 year", days: 365 },
+  all: { label: "All time", days: null },
+} as const;
+export type RangeKey = keyof typeof RANGES;
+
+export interface UiFilters {
+  account: string | null;
+  queue: QueueGroup;
+  range: RangeKey;
+  champion: number | null;
+  role: Position | null;
+}
+
+const DEFAULT_RANGE: RangeKey = "90d";
+
+/** Start of the range, at local midnight so the value (and the query cache key) is stable all day. */
+export function rangeStart(range: RangeKey): number | null {
+  const days = RANGES[range].days;
+  if (days === null) return null;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  return start.getTime();
+}
+
+/** Filters live in the URL so every page, link and reload shows the same slice. */
+export function useFilters() {
+  const [params, setParams] = useSearchParams();
+
+  const filters: UiFilters = useMemo(() => {
+    const queue = params.get("queue") ?? "";
+    const range = params.get("range") ?? "";
+    const champion = Number(params.get("champion"));
+    const role = params.get("role") ?? "";
+    return {
+      account: params.get("account"),
+      queue: isQueueGroup(queue) ? queue : "all",
+      range: range in RANGES ? (range as RangeKey) : DEFAULT_RANGE,
+      champion: champion > 0 ? champion : null,
+      role: (POSITIONS as readonly string[]).includes(role) ? (role as Position) : null,
+    };
+  }, [params]);
+
+  const set = useCallback(
+    (patch: Partial<UiFilters>) => {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const [key, value] of Object.entries(patch)) {
+            const isDefault = value === null || value === "all" || (key === "range" && value === DEFAULT_RANGE);
+            if (isDefault) next.delete(key);
+            else next.set(key, String(value));
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setParams],
+  );
+
+  const apiQuery = useMemo(() => toApiQuery(filters), [filters]);
+  return { filters, set, apiQuery, search: params.toString() };
+}
+
+export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): string {
+  const merged = { ...f, ...overrides };
+  const q = new URLSearchParams();
+  if (merged.account) q.set("accounts", merged.account);
+  if (merged.queue !== "all") q.set("queue", merged.queue);
+  const from = rangeStart(merged.range);
+  if (from !== null) q.set("from", String(from));
+  if (merged.champion) q.set("champion", String(merged.champion));
+  if (merged.role) q.set("role", merged.role);
+  return q.toString();
+}

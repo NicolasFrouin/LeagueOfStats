@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+/* Light theme. Dark values are declared twice below: once for the OS setting, once for the in-app toggle. */
+:root {
+  color-scheme: light;
+  --page: #f6f6f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f3;
+  --surface-3: #e7e7e9;
+  --ink: #191919;
+  --ink-2: #666666;
+  --ink-3: #8c8c8c;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --accent: #257de0;
+  --accent-soft: rgba(37, 125, 224, 0.1);
+
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --s5: #ee7fac;
+  --s6: #008a17;
+  --s7: #6a4ce2;
+  --s8: #ec4647;
+
+  --good: #0aac23;
+  --good-text: #006c10;
+  --good-soft: rgba(10, 172, 35, 0.1);
+  --bad: #dc3c3d;
+  --bad-text: #b42d2e;
+  --bad-soft: rgba(220, 60, 61, 0.09);
+  --warning: #fbb315;
+
+  /* Sequential (one hue, near-zero recedes toward the surface) and diverging (red - gray - blue) anchors. */
+  --seq-lo: #e4f0fe;
+  --seq-hi: #0f4a96;
+  --div-neg: #ec4647;
+  --div-mid: #efefef;
+  --div-pos: #257de0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --surface-2: #222222;
+    --surface-3: #2c2c2c;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --ink-3: #747474;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #338ced;
+    --accent-soft: rgba(51, 140, 237, 0.16);
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --s5: #e24d8b;
+    --s6: #0aac23;
+    --s7: #9887ef;
+    --s8: #eb6263;
+    --good-text: #53c556;
+    --good-soft: rgba(10, 172, 35, 0.14);
+    --bad-text: #f07171;
+    --bad-soft: rgba(220, 60, 61, 0.14);
+    --seq-lo: #1c2633;
+    --seq-hi: #9dc8f7;
+    --div-neg: #eb6263;
+    --div-mid: #383838;
+    --div-pos: #338ced;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --surface-3: #2c2c2c;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --ink-3: #747474;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #338ced;
+  --accent-soft: rgba(51, 140, 237, 0.16);
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --s7: #9887ef;
+  --s8: #eb6263;
+  --good-text: #53c556;
+  --good-soft: rgba(10, 172, 35, 0.14);
+  --bad-text: #f07171;
+  --bad-soft: rgba(220, 60, 61, 0.14);
+  --seq-lo: #1c2633;
+  --seq-hi: #9dc8f7;
+  --div-neg: #eb6263;
+  --div-mid: #383838;
+  --div-pos: #338ced;
+}
+
+@theme inline {
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--border);
+  --color-grid: var(--grid);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-text: var(--bad-text);
+  --color-bad-soft: var(--bad-soft);
+  --color-s1: var(--s1);
+  --color-s2: var(--s2);
+  --color-s3: var(--s3);
+  --color-s4: var(--s4);
+  --color-s5: var(--s5);
+}
+
+html,
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recharts focus outline on the whole SVG is noise; marks keep their own focus styles. */
+.recharts-wrapper svg:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+.fade-stale {
+  transition: opacity 150ms;
+}
+.fade-stale[data-stale="true"] {
+  opacity: 0.55;
+}

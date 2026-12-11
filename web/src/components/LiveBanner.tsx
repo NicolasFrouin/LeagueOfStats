@@ -1,0 +1,59 @@
+import { useEffect, useState } from "react";
+import { useAccounts, useLive, useStatic } from "../lib/api.ts";
+import { championName, queueName } from "../lib/ddragon.ts";
+import { clock } from "../lib/format.ts";
+import { ChampionIcon } from "./icons.tsx";
+import { AccountDot } from "./ui.tsx";
+
+/** "Now playing": one strip per tracked account currently in a game (spectator-v5). */
+export function LiveBanner({ account }: { account: string | null }) {
+  const live = useLive();
+  const accounts = useAccounts();
+  const { data: statics } = useStatic();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const games = (live.data ?? []).filter((g) => !account || g.puuid === account);
+  if (!games.length) return null;
+
+  return (
+    <div className="mb-4 space-y-2">
+      {games.map((g) => {
+        const a = accounts.data?.find((x) => x.puuid === g.puuid);
+        const me = g.participants.find((p) => p.puuid === g.puuid);
+        return (
+          <div key={g.puuid} className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-surface px-4 py-3">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-good-text uppercase">
+              <span className="size-2 animate-pulse rounded-full bg-good" />
+              In game
+            </span>
+            <ChampionIcon id={g.championId} size={36} className="rounded-lg" />
+            <div>
+              <div className="flex items-center gap-1.5 text-sm font-semibold">
+                <AccountDot slot={a?.colorSlot} />
+                {a?.gameName ?? "Account"} · {championName(statics, g.championId)}
+              </div>
+              <div className="text-xs text-ink-2">
+                {queueName(statics, g.queueId)} · {g.gameStartTime ? clock((now - g.gameStartTime) / 1000) : "loading"}
+              </div>
+            </div>
+            <div className="ml-auto flex gap-4">
+              {[100, 200].map((team) => (
+                <div key={team} className="flex gap-0.5" title={team === me?.teamId ? "Your team" : "Enemy team"}>
+                  {g.participants
+                    .filter((p) => p.teamId === team)
+                    .map((p, i) => (
+                      <ChampionIcon key={`${p.championId}-${i}`} id={p.championId} size={24} className={p.puuid === g.puuid ? "ring-2 ring-accent" : ""} />
+                    ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
