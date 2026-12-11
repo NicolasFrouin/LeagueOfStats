@@ -1,9 +1,31 @@
+# Coolify: create an Application from this repository with the "Docker Compose" build pack.
+# Plain Docker works too: `docker compose up -d --build`, then reach the app through your own proxy.
 services:
   leagueofstats:
     build: .
     restart: unless-stopped
-    ports:
-      - "3000:3000"
-    env_file: .env
+    environment:
+      # Coolify routes the service's domain to port 3000. With a wildcard domain on the server it generates one;
+      # otherwise set it under the service's Domains, ending with :3000 (https://stats.example.com:3000).
+      - SERVICE_URL_LEAGUEOFSTATS_3000
+      # Required. Coolify will not deploy until it is set.
+      - RIOT_API_KEY=${RIOT_API_KEY:?Set RIOT_API_KEY}
+      # Coolify generates both on the first deploy (see Environment Variables): the app is never public.
+      # Leave them empty for no login, e.g. behind a VPN.
+      - BASIC_AUTH_USER=${SERVICE_USER_BASICAUTH}
+      - BASIC_AUTH_PASSWORD=${SERVICE_PASSWORD_BASICAUTH}
+      - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-120}
+      - BACKFILL=${BACKFILL:-true}
+      - BACKFILL_TIMELINES=${BACKFILL_TIMELINES:-true}
+      - DDRAGON_LOCALE=${DDRAGON_LOCALE:-en_US}
     volumes:
-      - ./data:/data
+      - leagueofstats-data:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  leagueofstats-data:

@@ -36,6 +36,7 @@ mkdirSync(dataDir, { recursive: true });
 export const env = {
   demo,
   riotApiKey: process.env.RIOT_API_KEY?.trim() ?? "",
+  host: process.env.HOST ?? "0.0.0.0",
   port: Number(process.env.PORT ?? 3000),
   pollIntervalSeconds: Math.max(30, Number(process.env.POLL_INTERVAL_SECONDS ?? 120)),
   backfill: bool(process.env.BACKFILL, true),

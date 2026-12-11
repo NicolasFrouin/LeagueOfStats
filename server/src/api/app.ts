@@ -28,13 +28,19 @@ interface Deps {
 
 export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeconds, basicAuth: auth, webDist }: Deps) {
   const app = new Hono();
-  if (auth) app.use("*", basicAuth(auth));
+  if (auth) {
+    const guard = basicAuth(auth);
+    // The container healthcheck has no credentials.
+    app.use("*", (c, next) => (c.req.path === "/api/health" ? next() : guard(c, next)));
+  }
   app.use("/api/*", compress());
 
   const listAccounts = () => db.select().from(accounts).orderBy(asc(accounts.addedAt)).all();
   const trackedPuuids = () => listAccounts().map((a) => a.puuid);
 
   const api = new Hono();
+
+  api.get("/health", (c) => c.json({ ok: true }));
 
   api.get("/status", (c) => {
     const counts = engine.queueCounts();

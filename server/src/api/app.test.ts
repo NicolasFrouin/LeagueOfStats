@@ -23,6 +23,12 @@ describe("basic auth", () => {
     expect(ui.headers.get("WWW-Authenticate")).toContain("Basic");
   });
 
+  test("lets the healthcheck through without credentials", async () => {
+    const response = await app(auth).request("/api/health");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+
   test("accepts the right credentials", async () => {
     const response = await app(auth).request("/api/accounts", { headers: { Authorization: `Basic ${btoa("me:secret")}` } });
     expect(response.status).toBe(200);

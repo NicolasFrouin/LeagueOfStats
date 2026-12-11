@@ -20,8 +20,35 @@ bun run dev             # UI on http://localhost:5173, API on :3000
 Then add accounts in **Settings** with their Riot ID (`Name#TAG`). The server is detected
 automatically. History is fetched in the background; the Settings page shows the progress.
 
-For a long-running install, `bun run build && bun run start` serves everything on one port, or
-use Docker: `docker compose up -d` (data in `./data`, settings in `.env`).
+For a long-running install on your machine, `bun run build && bun run start` serves everything on
+one port. To host it, see [Deploy on Coolify](#deploy-on-coolify).
+
+## Deploy on Coolify
+
+`docker-compose.yml` is written for Coolify's **Docker Compose** build pack.
+
+1. Push this repository to GitHub (a private repository is fine: connect it through Coolify's
+   GitHub App or a deploy key).
+2. In Coolify: **New resource → Application**, pick the repository and branch, set the build pack
+   to **Docker Compose** and the compose file to `/docker-compose.yml`.
+3. **Environment Variables**: set `RIOT_API_KEY` (Coolify will not deploy without it). The login
+   is generated on the first deploy: `SERVICE_USER_BASICAUTH` and `SERVICE_PASSWORD_BASICAUTH`
+   hold the username and password your browser will ask for. The other variables have defaults
+   (see `.env.example`).
+4. **Domain**: with a wildcard domain on the server, Coolify generates one. Otherwise, set it in the
+   `leagueofstats` service's **Domains** field, ending with the container port:
+   `https://stats.example.com:3000`.
+5. **Deploy**. The container turns healthy once `/api/health` answers; then open the domain, log
+   in, and add your accounts in **Settings**.
+
+The database lives in the `leagueofstats-data` volume (`/data/leagueofstats.sqlite`), which
+redeploys keep; back it up like any volume. SQLite means one container: don't scale the service
+to several replicas. A development key expires daily: paste the new one into `RIOT_API_KEY` and
+restart.
+
+The same file runs anywhere Docker Compose does (`docker compose up -d --build` with a `.env`
+next to it). It publishes no port: put your own reverse proxy in front, or add
+`ports: ["3000:3000"]` for a quick local try.
 
 ## The Riot API key
 

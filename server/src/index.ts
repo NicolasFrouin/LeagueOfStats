@@ -29,7 +29,7 @@ void staticData.get();
 if (env.demo) console.log("[demo] showing generated data; nothing is fetched from Riot.");
 else engine.start();
 
-const server = Bun.serve({ port: env.port, fetch: app.fetch, idleTimeout: 60 });
+const server = Bun.serve({ hostname: env.host, port: env.port, fetch: app.fetch, idleTimeout: 60 });
 console.log(`LeagueOfStats on http://localhost:${server.port} (database: ${env.dbPath})`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
