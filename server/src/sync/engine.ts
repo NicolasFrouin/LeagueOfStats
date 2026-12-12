@@ -31,7 +31,7 @@ function platformOfMatch(matchId: string): Platform | null {
   return isPlatform(prefix) ? prefix : null;
 }
 
-function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
+export function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
   const me = game.participants.find((p) => p.puuid === puuid);
   return {
     puuid,
@@ -42,11 +42,17 @@ function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
     championId: me?.championId ?? 0,
     participants: game.participants.map((p) => ({
       puuid: p.puuid ?? "",
-      riotId: p.riotId ?? (p.bot ? "Bot" : ""),
+      // A bot has no Riot ID: the scout names it.
+      riotId: p.bot ? "" : (p.riotId ?? ""),
       championId: p.championId,
       teamId: p.teamId,
+      spell1Id: p.spell1Id ?? 0,
+      spell2Id: p.spell2Id ?? 0,
+      runes: p.perks?.perkIds ?? [],
+      primaryStyle: p.perks?.perkStyle ?? 0,
+      subStyle: p.perks?.perkSubStyle ?? 0,
     })),
-    bannedChampions: game.bannedChampions.map((b) => b.championId).filter((id) => id > 0),
+    bans: game.bannedChampions.filter((b) => b.championId > 0).map((b) => ({ championId: b.championId, teamId: b.teamId })),
   };
 }
 

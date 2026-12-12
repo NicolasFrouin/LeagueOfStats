@@ -5,7 +5,7 @@ import { accounts, invites } from "../db/schema.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { RiotClient } from "../riot/client.ts";
 import { StaticData } from "../riot/ddragon.ts";
-import { SyncEngine } from "../sync/engine.ts";
+import { SyncEngine, toLiveGame } from "../sync/engine.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { createApp } from "./app.ts";
 
@@ -136,7 +136,7 @@ describe("signing in", () => {
 
 describe("members", () => {
   async function adminAndMember() {
-    const { db, app } = setup();
+    const { db, app, engine } = setup();
     withAccounts(db);
     await createFirstAdmin(db, { username: "nico", password: "correct horse" });
     const admin = (await signIn(app, "nico", "correct horse")).cookie;
@@ -145,8 +145,37 @@ describe("members", () => {
     expect(joined.response.status).toBe(201);
     const { user } = (await joined.response.json()) as { user: { id: number; username: string; role: string } };
     expect(user).toMatchObject({ username: "friend", role: "member" });
-    return { db, app, admin, member: joined.cookie, id: user.id };
+    return { db, app, engine, admin, member: joined.cookie, id: user.id };
   }
+
+  test("scout only the live games of accounts shared with them", async () => {
+    const { app, engine, admin, member } = await adminAndMember();
+    const game = (puuid: string) =>
+      toLiveGame(puuid, {
+        gameId: 1,
+        gameMode: "CLASSIC",
+        gameStartTime: 0,
+        gameLength: 0,
+        participants: [{ puuid, championId: 1, teamId: 100 }, { puuid: "puuid-2", championId: 2, teamId: 200 }],
+        bannedChampions: [],
+      });
+    engine.live.set("puuid-1", game("puuid-1"));
+    engine.live.set("other-1", game("other-1"));
+    const scout = (puuid: string, cookie: string) => app.request(`/api/live/${puuid}/scout`, { headers: { Cookie: cookie } });
+
+    const mine = await scout("puuid-1", member);
+    expect(mine.status).toBe(200);
+    const body = (await mine.json()) as { players: { puuid: string; ranks: unknown; together: { games: number } }[] };
+    // No Riot key here: the ranks are unknown, the local history still shows.
+    expect(body.players.map((p) => [p.puuid, p.ranks])).toEqual([["puuid-1", null], ["puuid-2", null]]);
+    // puuid-2 was in puuid-1's team in EUW1_1.
+    expect(body.players[1].together.games).toBe(1);
+
+    expect((await scout("other-1", member)).status).toBe(404);
+    expect((await scout("other-1", admin)).status).toBe(200);
+    engine.live.delete("puuid-1");
+    expect(await (await scout("puuid-1", member)).json()).toMatchObject({ code: "notInGame" });
+  });
 
   test("see only the accounts shared with them, everywhere", async () => {
     const { app, admin, member } = await adminAndMember();

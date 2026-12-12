@@ -17,6 +17,7 @@ import type {
   GameRow,
   ItemDetailsDto,
   LiveGameDto,
+  LiveScoutDto,
   MapEventDto,
   MasteryDto,
   MatchDetailDto,
@@ -92,6 +93,10 @@ export const useAccounts = () =>
 
 export const useLive = () =>
   useQuery({ queryKey: ["live"], queryFn: () => api<LiveGameDto[]>("/live"), refetchInterval: 30_000 });
+
+/** Ranks and mastery are cached on the server; once a minute is enough to notice the game ended. */
+export const useLiveScout = (puuid: string) =>
+  useQuery({ queryKey: ["live-scout", puuid], queryFn: () => api<LiveScoutDto>(`/live/${encodeURIComponent(puuid)}/scout`), refetchInterval: 60_000, retry: false });
 
 /** Data that depends on the filter bar keeps showing the previous result while the next one loads. */
 const filtered = { placeholderData: keepPreviousData, staleTime: 30_000, refetchInterval: 120_000 } as const;

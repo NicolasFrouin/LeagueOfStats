@@ -43,7 +43,16 @@ export interface CurrentGameInfo {
   gameQueueConfigId?: number;
   gameStartTime: number;
   gameLength: number;
-  participants: { puuid: string | null; riotId?: string; championId: number; teamId: number; bot?: boolean }[];
+  participants: {
+    puuid: string | null;
+    riotId?: string;
+    championId: number;
+    teamId: number;
+    bot?: boolean;
+    spell1Id?: number;
+    spell2Id?: number;
+    perks?: { perkIds: number[]; perkStyle: number; perkSubStyle: number };
+  }[];
   bannedChampions: { championId: number; teamId: number; pickTurn: number }[];
 }
 

@@ -73,7 +73,7 @@ export function Layout() {
   const { signOut } = useAuth();
   const [theme, setTheme] = useTheme();
   const liveSet = new Set((live.data ?? []).map((g) => g.puuid));
-  const showFilters = !pathname.startsWith("/settings") && !/^\/matches\/./.test(pathname);
+  const showFilters = !pathname.startsWith("/settings") && !/^\/(matches|live)\/./.test(pathname);
   const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
   const ThemeIcon = theme === "system" ? Monitor : theme === "light" ? Sun : Moon;
 
@@ -111,25 +111,27 @@ export function Layout() {
             {t.nav.allAccounts}
           </button>
           {accounts.data?.map((a) => (
-            <button
-              key={a.puuid}
-              onClick={() => set({ account: a.puuid })}
-              className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", filters.account === a.puuid ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
-            >
-              <span className="relative">
-                <ProfileIcon id={a.profileIconId} size={22} />
-                <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
-                  <AccountDot slot={a.colorSlot} size={8} />
+            <div key={a.puuid} className={clsx("flex items-center rounded-lg", filters.account === a.puuid ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
+              <button onClick={() => set({ account: a.puuid })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-sm">
+                <span className="relative">
+                  <ProfileIcon id={a.profileIconId} size={22} />
+                  <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
+                    <AccountDot slot={a.colorSlot} size={8} />
+                  </span>
                 </span>
-              </span>
-              <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
+                <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
+              </button>
               {liveSet.has(a.puuid) && (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-good-text uppercase">
+                <NavLink
+                  to={{ pathname: `/live/${a.puuid}`, search }}
+                  title={t.live.scout}
+                  className="mr-1.5 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase hover:bg-good-soft"
+                >
                   <span className="size-1.5 animate-pulse rounded-full bg-good" />
                   {t.nav.live}
-                </span>
+                </NavLink>
               )}
-            </button>
+            </div>
           ))}
         </div>
 

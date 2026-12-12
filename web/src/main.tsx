@@ -13,6 +13,7 @@ import { ChampionDetail } from "./pages/ChampionDetail.tsx";
 import { Champions } from "./pages/Champions.tsx";
 import { Dashboard } from "./pages/Dashboard.tsx";
 import { Items } from "./pages/Items.tsx";
+import { LiveScout } from "./pages/LiveScout.tsx";
 import { Recap } from "./pages/Recap.tsx";
 import { Runes } from "./pages/Runes.tsx";
 import { MapPage } from "./pages/MapPage.tsx";
@@ -58,6 +59,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="items" element={<Items />} />
                 <Route path="runes" element={<Runes />} />
                 <Route path="recap" element={<Recap />} />
+                <Route path="live/:puuid" element={<LiveScout />} />
                 <Route path="map" element={<MapPage />} />
                 <Route path="settings" element={<Settings />} />
               </Route>

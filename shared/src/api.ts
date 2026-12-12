@@ -46,7 +46,8 @@ export type ErrorCode =
   | "wrongPassword"
   | "cannotDeleteSelf"
   | "userNotFound"
-  | "inviteInvalid";
+  | "inviteInvalid"
+  | "notInGame";
 
 export interface ApiErrorBody {
   /** English message, for logs and anything that does not know the code. */
@@ -355,6 +356,20 @@ export interface MapEventDto {
   win: boolean;
 }
 
+export interface LiveParticipantDto {
+  /** Empty for bots and for the players Riot hides (their Riot ID still shows). */
+  puuid: string;
+  riotId: string;
+  championId: number;
+  teamId: number;
+  spell1Id: number;
+  spell2Id: number;
+  /** Keystone first, as spectator-v5 lists them; Riot now sends the keystone alone. */
+  runes: number[];
+  primaryStyle: number;
+  subStyle: number;
+}
+
 export interface LiveGameDto {
   puuid: string;
   gameId: number;
@@ -363,6 +378,40 @@ export interface LiveGameDto {
   /** Epoch ms; 0 while the game is still loading. */
   gameStartTime: number;
   championId: number;
-  participants: { puuid: string; riotId: string; championId: number; teamId: number }[];
-  bannedChampions: number[];
+  participants: LiveParticipantDto[];
+  bans: { championId: number; teamId: number }[];
+}
+
+export interface LiveRankDto {
+  queueType: string;
+  tier: string;
+  division: string;
+  lp: number;
+  wins: number;
+  losses: number;
+}
+
+/** Games one of your accounts shared with a player, and how they went for you. */
+export interface ScoutHistory {
+  games: number;
+  wins: number;
+  last: number | null;
+}
+
+export interface LiveScoutPlayerDto extends LiveParticipantDto {
+  /** One of your accounts. */
+  tracked: boolean;
+  /** Ranked entries (Solo/Duo, Flex); null when Riot could not be asked. */
+  ranks: LiveRankDto[] | null;
+  /** Mastery on the champion picked; points 0 means never played; null when Riot could not be asked. */
+  mastery: { level: number; points: number; lastPlayTime: number } | null;
+  together: ScoutHistory;
+  against: ScoutHistory;
+  /** The scouted account's record on this champion: its own games for itself, with it for allies, against it for enemies. */
+  champion: { games: number; wins: number };
+}
+
+export interface LiveScoutDto {
+  game: LiveGameDto;
+  players: LiveScoutPlayerDto[];
 }

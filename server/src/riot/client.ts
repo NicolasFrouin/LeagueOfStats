@@ -144,6 +144,11 @@ export class RiotClient {
   }
 
   /** null when the player is not in a game. */
+  /** null when the player never played the champion. */
+  async championMastery(platform: Platform, puuid: string, championId: number) {
+    return this.request<ChampionMasteryDto>(platform, `/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}/by-champion/${championId}`, { allow404: true });
+  }
+
   async activeGame(platform: Platform, puuid: string) {
     return this.request<CurrentGameInfo>(platform, `/lol/spectator/v5/active-games/by-summoner/${puuid}`, { allow404: true });
   }

@@ -49,6 +49,8 @@ import {
 } from "../auth/users.ts";
 import type { Db } from "../db/client.ts";
 import { accounts } from "../db/schema.ts";
+import { demoLookup } from "../demo/live.ts";
+import { Scout } from "../live/scout.ts";
 import { RiotApiError, RiotAuthError } from "../riot/client.ts";
 import type { RiotClient } from "../riot/client.ts";
 import type { StaticData } from "../riot/ddragon.ts";
@@ -88,6 +90,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   const failuresByAddress = new Throttle(30, WINDOW);
 
   const listAccounts = () => db.select().from(accounts).orderBy(asc(accounts.addedAt)).all();
+  const scout = new Scout(db, demo ? demoLookup : riot);
   const visible = (c: Context<Env>) => visiblePuuids(db, c.get("user"));
 
   const https = (c: Context<Env>) =>
@@ -344,6 +347,16 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   api.get("/live", (c) => {
     const seen = new Set(visible(c));
     return c.json([...engine.live.values()].filter((game) => seen.has(game.puuid)));
+  });
+
+  /** Ranks, mastery and shared history for the ten players of one of your accounts' live game. */
+  api.get("/live/:puuid/scout", async (c) => {
+    const puuid = c.req.param("puuid") ?? "";
+    const seen = visible(c);
+    const game = seen.includes(puuid) ? engine.live.get(puuid) : undefined;
+    const account = listAccounts().find((a) => a.puuid === puuid);
+    if (!game || !account) return c.json(refused("This account is not in a game right now.", "notInGame"), 404);
+    return c.json(await scout.scout(game, account.platform as Platform, seen));
   });
 
   api.get("/games", (c) => c.json(q.games(db, parseFilters(c.req.query(), visible(c)))));

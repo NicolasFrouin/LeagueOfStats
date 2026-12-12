@@ -1,6 +1,7 @@
 import { createApp } from "./api/app.ts";
 import { createFirstAdmin, userCount } from "./auth/users.ts";
 import { openDb } from "./db/client.ts";
+import { demoLiveGame } from "./demo/live.ts";
 import { upgradeExtracted } from "./ingest/upgrade.ts";
 import { env } from "./env.ts";
 import { RiotClient } from "./riot/client.ts";
@@ -40,8 +41,16 @@ const app = createApp({
 });
 
 void staticData.get();
-if (env.demo) console.log("[demo] showing generated data; nothing is fetched from Riot.");
-else engine.start();
+if (env.demo) {
+  console.log("[demo] showing generated data; nothing is fetched from Riot.");
+  // The first account is always in a made-up game, so the live banner and the scout have something to show.
+  const tick = () => {
+    const game = demoLiveGame(db);
+    if (game) engine.live.set(game.puuid, game);
+  };
+  tick();
+  setInterval(tick, 60_000);
+} else engine.start();
 
 const server = Bun.serve({ hostname: env.host, port: env.port, fetch: app.fetch, idleTimeout: 60 });
 console.log(`LeagueOfStats on http://localhost:${server.port} (database: ${env.dbPath})`);
