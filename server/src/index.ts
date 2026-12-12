@@ -7,7 +7,7 @@ import { SyncEngine } from "./sync/engine.ts";
 
 const db = openDb(env.dbPath);
 const riot = new RiotClient(env.demo ? "" : env.riotApiKey);
-const staticData = new StaticData(env.dataDir, env.ddragonLocale);
+const staticData = new StaticData(env.dataDir);
 const engine = new SyncEngine(db, riot, {
   pollIntervalSeconds: env.pollIntervalSeconds,
   backfill: env.backfill,

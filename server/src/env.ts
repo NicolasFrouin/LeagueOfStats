@@ -41,7 +41,6 @@ export const env = {
   pollIntervalSeconds: Math.max(30, Number(process.env.POLL_INTERVAL_SECONDS ?? 120)),
   backfill: bool(process.env.BACKFILL, true),
   backfillTimelines: bool(process.env.BACKFILL_TIMELINES, true),
-  ddragonLocale: process.env.DDRAGON_LOCALE ?? "en_US",
   basicAuthUser: process.env.BASIC_AUTH_USER ?? "",
   basicAuthPassword: process.env.BASIC_AUTH_PASSWORD ?? "",
   dataDir,

@@ -1,11 +1,12 @@
-import { Card, EmptyState, PageTitle, Spinner, Button } from "../components/ui.tsx";
+import { Button, Card, EmptyState, PageTitle, Spinner } from "../components/ui.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
+import { useT } from "../i18n/index.tsx";
 import { useAccounts, useMatchList } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
-import { int } from "../lib/format.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
 export function Matches() {
+  const t = useT();
   const { apiQuery, search } = useFilters();
   const accounts = useAccounts();
   const list = useMatchList(apiQuery);
@@ -16,12 +17,12 @@ export function Matches() {
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
   return (
     <div>
-      <PageTitle title="Matches" subtitle={list.data ? `${int(total)} games in this slice` : undefined} />
+      <PageTitle title={t.matches.title} subtitle={list.data ? t.matches.subtitle(total) : undefined} />
       {list.isLoading ? (
         <Spinner />
       ) : !items.length ? (
         <Card>
-          <EmptyState title="No games in this slice">Try a longer date range or another queue.</EmptyState>
+          <EmptyState title={t.common.noGamesInSlice}>{t.common.tryAnotherRange}</EmptyState>
         </Card>
       ) : (
         <div className="fade-stale space-y-1.5" data-stale={list.isPlaceholderData}>
@@ -31,7 +32,7 @@ export function Matches() {
           {list.hasNextPage && (
             <div className="pt-2 text-center">
               <Button onClick={() => list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                {list.isFetchingNextPage ? "Loading…" : `Load more (${int(total - items.length)} left)`}
+                {list.isFetchingNextPage ? t.common.loading : t.matches.loadMore(total - items.length)}
               </Button>
             </div>
           )}

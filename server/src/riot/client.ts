@@ -21,7 +21,15 @@ export class RiotApiError extends Error {
 }
 
 /** The key is missing, expired or revoked: stop calling until it is replaced. */
-export class RiotAuthError extends RiotApiError {}
+export class RiotAuthError extends RiotApiError {
+  constructor(
+    message: string,
+    status: number,
+    readonly code: "keyMissing" | "keyRejected",
+  ) {
+    super(message, status);
+  }
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,7 +45,7 @@ export class RiotClient {
   }
 
   private async request<T>(host: string, path: string, { allow404 = false } = {}): Promise<T | null> {
-    if (!this.configured) throw new RiotAuthError("RIOT_API_KEY is not set", 401);
+    if (!this.configured) throw new RiotAuthError("RIOT_API_KEY is not set", 401, "keyMissing");
     for (let attempt = 0; ; attempt++) {
       await this.limiter.acquire(host);
       let response: Response;
@@ -64,7 +72,7 @@ export class RiotClient {
       }
       if (response.status === 401 || response.status === 403) {
         this.keyValid = false;
-        throw new RiotAuthError(`Riot rejected the API key (${response.status}). Development keys expire every 24h.`, response.status);
+        throw new RiotAuthError(`Riot rejected the API key (${response.status}). Development keys expire every 24h.`, response.status, "keyRejected");
       }
       if (response.status === 429) {
         const retryAfter = Number(response.headers.get("Retry-After") ?? 5);

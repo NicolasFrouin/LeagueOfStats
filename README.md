@@ -88,6 +88,11 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
 URL, so any view can be bookmarked.
 
+The interface is in English by default, with French available from the sidebar. The choice is
+kept per browser, and also switches champion, item, rune and spell names to Riot's own French data.
+Translations live in `web/src/i18n/`: a new language is one more file with the same keys as
+`en.tsx`, plus an entry in `LANGUAGES` (`shared/src/riot.ts`).
+
 ## How it works
 
 ```

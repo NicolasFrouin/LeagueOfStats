@@ -1,30 +1,20 @@
-import { POSITION_LABELS, type ParticipantDetail, type Position, type TeamDetail } from "@los/shared";
+import type { ParticipantDetail, Position, TeamDetail } from "@los/shared";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { ChartCard } from "../charts/kit.tsx";
+import { ChartCard, TooltipBox } from "../charts/kit.tsx";
 import { GoldDiffChart, LaneChart, MapPlot, mapTime, type MapPoint } from "../charts/match.tsx";
 import { ChampionIcon, ItemIcon, RuneIcon, SpellIcon } from "../components/icons.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
-import { TooltipBox } from "../charts/kit.tsx";
+import { useT } from "../i18n/index.tsx";
 import { useMatch, useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { useFilters } from "../lib/filters.ts";
 
-const OBJECTIVE_LABELS: Record<string, string> = {
-  DRAGON: "Dragon",
-  BARON_NASHOR: "Baron",
-  RIFTHERALD: "Rift Herald",
-  HORDE: "Void Grub",
-  ATAKHAN: "Atakhan",
-  ELDER_DRAGON: "Elder Dragon",
-  TOWER_BUILDING: "Tower",
-  INHIBITOR_BUILDING: "Inhibitor",
-};
-
 export function MatchDetail() {
+  const t = useT();
   const { matchId = "" } = useParams();
   const { search } = useFilters();
   const match = useMatch(matchId);
@@ -33,7 +23,7 @@ export function MatchDetail() {
   const [focusId, setFocusId] = useState<number | null>(null);
 
   if (match.isLoading) return <Spinner />;
-  if (!match.data) return <EmptyState title="Match not found">It may not be fetched yet.</EmptyState>;
+  if (!match.data) return <EmptyState title={t.match.notFound}>{t.match.notFoundBody}</EmptyState>;
 
   const m = match.data;
   const focus = m.participants.find((p) => p.participantId === focusId) ?? tracked[0] ?? m.participants[0];
@@ -46,18 +36,15 @@ export function MatchDetail() {
     const kind = k.killer === focus.participantId ? "kill" : k.victim === focus.participantId ? "death" : null;
     if (!kind) return [];
     const other = m.participants.find((p) => p.participantId === (kind === "kill" ? k.victim : k.killer));
+    const label =
+      kind === "kill" ? t.match.killed(other ? championName(statics, other.championId) : "?") : t.match.killedBy(other ? championName(statics, other.championId) : t.match.towerOrMonster);
     return [
       {
         key: String(i),
         x: k.x,
         y: k.y,
         kind,
-        tooltip: (
-          <TooltipBox
-            title={mapTime(k.t)}
-            rows={[{ key: "k", label: kind === "kill" ? `killed ${other ? championName(statics, other.championId) : "?"}` : `killed by ${other ? championName(statics, other.championId) : "a tower or monster"}`, value: kind === "kill" ? "Kill" : "Death" }]}
-          />
-        ),
+        tooltip: <TooltipBox title={mapTime(k.t)} rows={[{ key: "k", label, value: kind === "kill" ? t.common.kill : t.common.death }]} />,
       },
     ];
   });
@@ -65,7 +52,7 @@ export function MatchDetail() {
   return (
     <div className="space-y-4">
       <Link to={{ pathname: "/matches", search }} className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft size={15} /> Matches
+        <ArrowLeft size={15} /> {t.nav.matches}
       </Link>
 
       <Card className="px-5 py-4">
@@ -77,15 +64,15 @@ export function MatchDetail() {
               <Result win={focus.win} remake={m.remake} />
             </div>
             <div className="text-sm text-ink-2">
-              {queueName(statics, m.queueId)} · {dateTime(m.start)} · {clock(m.duration)} · patch {m.patch}
+              {queueName(t, statics, m.queueId)} · {dateTime(m.start)} · {clock(m.duration)} · {t.match.patch(m.patch)}
             </div>
           </div>
           <div className="ml-auto flex flex-wrap gap-6 text-sm">
-            <Fact label="KDA" value={`${focus.kills} / ${focus.deaths} / ${focus.assists}`} sub={`${kdaRatio(focus.kills, focus.deaths, focus.assists)} ratio`} />
-            <Fact label="CS" value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} per min`} />
-            <Fact label="Damage" value={compact(focus.damage)} sub={`${pct(focus.kp)} kill part.`} />
-            <Fact label="Vision" value={int(focus.vision)} sub={`${focus.controlWards} control wards`} />
-            {m.lpDeltas[focus.puuid] !== undefined && <Fact label="LP" value={<Delta value={m.lpDeltas[focus.puuid]} />} />}
+            <Fact label={t.common.kda} value={`${focus.kills} / ${focus.deaths} / ${focus.assists}`} sub={t.match.ratio(kdaRatio(focus.kills, focus.deaths, focus.assists))} />
+            <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
+            <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
+            <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+            {m.lpDeltas[focus.puuid] !== undefined && <Fact label={t.common.lp} value={<Delta value={m.lpDeltas[focus.puuid]} />} />}
           </div>
         </div>
         {tracked.length > 1 && (
@@ -112,7 +99,7 @@ export function MatchDetail() {
         </div>
       ) : (
         <Card>
-          <EmptyState title="No timeline for this game">Set BACKFILL_TIMELINES=true to fetch timelines for older games too.</EmptyState>
+          <EmptyState title={t.match.noTimeline}>{t.match.noTimelineBody}</EmptyState>
         </Card>
       )}
 
@@ -124,7 +111,7 @@ export function MatchDetail() {
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="space-y-4">
             <Card>
-              <CardHeader title={`${name(focus)}'s build`} subtitle="Purchases in order, undone buys removed; struck-through items were sold" />
+              <CardHeader title={t.match.build(name(focus))} subtitle={t.match.buildSubtitle} />
               <div className="flex flex-wrap gap-x-4 gap-y-3 px-4 pb-4">
                 {groupByMinute(timeline.builds[focus.participantId] ?? []).map(([minute, items]) => (
                   <div key={minute}>
@@ -144,10 +131,10 @@ export function MatchDetail() {
             <Objectives objectives={timeline.objectives} focusTeam={focus.teamId} />
           </div>
           {m.gameMode === "CLASSIC" ? (
-            <MapPlot points={mapPoints} title={`${name(focus)}'s kills and deaths`} />
+            <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} />
           ) : (
             <Card>
-              <EmptyState title="No map for this mode">Kill positions are drawn on Summoner's Rift only.</EmptyState>
+              <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
             </Card>
           )}
         </div>
@@ -176,6 +163,7 @@ function groupByMinute(builds: { t: number; itemId: number; sold: boolean }[]) {
 }
 
 function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: { team: TeamDetail; players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void; patch: string; duration: number; remake: boolean }) {
+  const t = useT();
   const { data: statics } = useStatic();
   const maxDamage = Math.max(1, ...players.map((p) => p.damage));
   const o = team.objectives;
@@ -183,14 +171,14 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-2.5 text-sm">
         <Result win={team.win} remake={remake} />
-        <span className="text-ink-2">{team.teamId === focus.teamId ? "Your team" : "Enemy team"}</span>
+        <span className="text-ink-2">{team.teamId === focus.teamId ? t.common.yourTeam : t.common.enemyTeam}</span>
         <span className="tnum text-ink-2">
-          {o.champion} kills · {o.tower} towers · {o.dragon} dragons · {o.baron} barons · {o.horde} grubs
-          {o.atakhan ? ` · Atakhan` : ""}
+          {t.match.teamSummary(o)}
+          {o.atakhan ? ` · ${t.objectives.ATAKHAN}` : ""}
         </span>
         {team.bans.length > 0 && (
           <span className="ml-auto flex items-center gap-1 text-xs text-ink-3">
-            Bans
+            {t.match.bans}
             {team.bans.map((id, i) => (
               <ChampionIcon key={`${id}-${i}`} id={id} size={18} className="grayscale" />
             ))}
@@ -201,13 +189,13 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
         <table className="w-full min-w-[860px] text-sm">
           <thead className="text-xs text-ink-2">
             <tr>
-              <th className="py-2 pl-4 text-left font-medium">Player</th>
-              <th className="text-right font-medium">KDA</th>
-              <th className="text-right font-medium">CS</th>
-              <th className="pl-6 text-left font-medium">Damage to champions</th>
-              <th className="text-right font-medium">Gold</th>
-              <th className="text-right font-medium">Vision</th>
-              <th className="pr-4 pl-4 text-left font-medium">Items</th>
+              <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
+              <th className="text-right font-medium">{t.common.kda}</th>
+              <th className="text-right font-medium">{t.common.cs}</th>
+              <th className="pl-6 text-left font-medium">{t.match.damageToChampions}</th>
+              <th className="text-right font-medium">{t.common.gold}</th>
+              <th className="text-right font-medium">{t.common.vision}</th>
+              <th className="pr-4 pl-4 text-left font-medium">{t.common.items}</th>
             </tr>
           </thead>
           <tbody className="tnum">
@@ -235,7 +223,7 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
                       </div>
                       <div className="text-xs text-ink-2">
                         {championName(statics, p.championId)}
-                        {p.position ? ` · ${POSITION_LABELS[p.position as Position] ?? p.position}` : ""}
+                        {p.position ? ` · ${t.positions[p.position as Position] ?? p.position}` : ""}
                       </div>
                     </div>
                   </div>
@@ -248,7 +236,10 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
                 </td>
                 <td className="text-right">
                   <div className="text-ink">{p.cs}</div>
-                  <div className="text-xs text-ink-2">{one(p.cs / (duration / 60))}/m</div>
+                  <div className="text-xs text-ink-2">
+                    {one(p.cs / (duration / 60))}
+                    {t.match.perMinShort}
+                  </div>
                 </td>
                 <td className="pl-6">
                   <div className="flex items-center gap-2">
@@ -277,10 +268,11 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
 }
 
 function SkillOrder({ skills }: { skills: number[] }) {
+  const t = useT();
   const keys = ["Q", "W", "E", "R"];
   return (
     <Card>
-      <CardHeader title="Skill order" subtitle="Ability leveled at each champion level" />
+      <CardHeader title={t.match.skillOrder} subtitle={t.match.skillOrderSubtitle} />
       <div className="overflow-x-auto px-4 pb-4">
         <div className="grid w-max gap-[3px]" style={{ gridTemplateColumns: `20px repeat(${Math.max(18, skills.length)}, 22px)` }}>
           {keys.map((key, slotIndex) => (
@@ -303,17 +295,20 @@ function SkillOrder({ skills }: { skills: number[] }) {
 }
 
 function Objectives({ objectives, focusTeam }: { objectives: { t: number; type: string; subType: string | null; teamId: number }[]; focusTeam: number }) {
+  const t = useT();
+  /** Dragons by their element ("Infernal Drake"), everything else by type; unknown types fall back to Riot's name. */
+  const label = (o: (typeof objectives)[number]) =>
+    (o.subType ? t.objectives[o.subType] : undefined) ?? t.objectives[o.type] ?? o.type.replace(/_/g, " ").toLowerCase();
   return (
-    <ChartCard title="Objectives" subtitle="Epic monsters and buildings, in order">
-      {!objectives.length && <EmptyState title="No objectives recorded" />}
+    <ChartCard title={t.match.objectives} subtitle={t.match.objectivesSubtitle}>
+      {!objectives.length && <EmptyState title={t.match.noObjectives} />}
       <ul className="max-h-72 space-y-0.5 overflow-y-auto px-2 text-sm">
         {objectives.map((o, i) => (
           <li key={i} className="flex items-center gap-3 rounded px-2 py-1">
             <span className="tnum w-10 text-xs text-ink-3">{clock(o.t / 1000)}</span>
             <span className="inline-block size-2 rounded-full" style={{ background: o.teamId === focusTeam ? "var(--div-pos)" : "var(--div-neg)" }} />
-            <span className="text-ink">{OBJECTIVE_LABELS[o.subType ?? ""] ?? OBJECTIVE_LABELS[o.type] ?? o.type.replace(/_/g, " ").toLowerCase()}</span>
-            {o.subType && o.type === "DRAGON" && <span className="text-xs text-ink-2">{o.subType.replace("_DRAGON", "").toLowerCase()}</span>}
-            <span className="ml-auto text-xs text-ink-2">{o.teamId === focusTeam ? "Your team" : "Enemy team"}</span>
+            <span className="text-ink">{label(o)}</span>
+            <span className="ml-auto text-xs text-ink-2">{o.teamId === focusTeam ? t.common.yourTeam : t.common.enemyTeam}</span>
           </li>
         ))}
       </ul>

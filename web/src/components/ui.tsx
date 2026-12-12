@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Check, Minus, X } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import { useT } from "../i18n/index.tsx";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   return <section className={clsx("rounded-xl border border-line bg-surface", className)}>{children}</section>;
@@ -95,17 +96,18 @@ export function Badge({ children, className }: { children: ReactNode; className?
 
 /** Status is never color alone: an icon and a word ride with it. */
 export function Result({ win, remake, short }: { win: boolean; remake?: boolean; short?: boolean }) {
+  const t = useT();
   if (remake)
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-2">
         <Minus size={14} strokeWidth={2.5} />
-        {short ? "R" : "Remake"}
+        {short ? t.common.remakeLetter : t.common.remake}
       </span>
     );
   return (
     <span className={clsx("inline-flex items-center gap-1 text-xs font-semibold", win ? "text-good-text" : "text-bad-text")}>
       {win ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
-      {short ? (win ? "W" : "L") : win ? "Victory" : "Defeat"}
+      {short ? (win ? t.common.winLetter : t.common.lossLetter) : win ? t.common.victory : t.common.defeat}
     </span>
   );
 }

@@ -30,16 +30,17 @@ export function accountRegion(platform: Platform): Exclude<Region, "sea"> {
   return region === "sea" ? "asia" : region;
 }
 
+/** Queue filters. Their names are translated in the UI. */
 export const QUEUE_GROUPS = {
-  all: { label: "All queues", queues: null },
-  ranked: { label: "Ranked", queues: [420, 440] },
-  solo: { label: "Ranked Solo/Duo", queues: [420] },
-  flex: { label: "Ranked Flex", queues: [440] },
-  normal: { label: "Normal", queues: [400, 430, 490] },
-  aram: { label: "ARAM", queues: [450, 100, 720, 2400] },
-  arena: { label: "Arena", queues: [1700, 1710] },
-  other: { label: "Other modes", queues: null },
-} as const satisfies Record<string, { label: string; queues: readonly number[] | null }>;
+  all: { queues: null },
+  ranked: { queues: [420, 440] },
+  solo: { queues: [420] },
+  flex: { queues: [440] },
+  normal: { queues: [400, 430, 490] },
+  aram: { queues: [450, 100, 720, 2400] },
+  arena: { queues: [1700, 1710] },
+  other: { queues: null },
+} as const satisfies Record<string, { queues: readonly number[] | null }>;
 
 export type QueueGroup = keyof typeof QUEUE_GROUPS;
 
@@ -62,14 +63,6 @@ export type RankedQueueType = (typeof RANKED_QUEUE_TYPES)[keyof typeof RANKED_QU
 export const POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 export type Position = (typeof POSITIONS)[number];
 
-export const POSITION_LABELS: Record<Position, string> = {
-  TOP: "Top",
-  JUNGLE: "Jungle",
-  MIDDLE: "Mid",
-  BOTTOM: "Bot",
-  UTILITY: "Support",
-};
-
 export const TIERS = [
   "IRON",
   "BRONZE",
@@ -84,7 +77,7 @@ export const TIERS = [
 ] as const;
 export type Tier = (typeof TIERS)[number];
 
-const DIVISIONS = ["IV", "III", "II", "I"] as const;
+export const DIVISIONS = ["IV", "III", "II", "I"] as const;
 const APEX_BASE = 7 * 400;
 
 /**
@@ -99,19 +92,16 @@ export function ladderValue(tier: string, division: string, lp: number): number 
   return tierIndex * 400 + divisionIndex * 100 + lp;
 }
 
-export function ladderLabel(value: number): string {
-  if (value >= APEX_BASE) return `Master+ ${Math.round(value - APEX_BASE)} LP`;
-  const tier = TIERS[Math.floor(value / 400)] ?? "IRON";
-  const division = DIVISIONS[Math.floor((value % 400) / 100)] ?? "IV";
-  return `${titleCase(tier)} ${division} ${Math.round(value % 100)} LP`;
+/** The rank a ladder value stands for. Master and above share one scale, so they read as Master here. */
+export function ladderParts(value: number): { tier: Tier; division: string | null; lp: number } {
+  if (value >= APEX_BASE) return { tier: "MASTER", division: null, lp: Math.round(value - APEX_BASE) };
+  const v = Math.max(0, value);
+  return { tier: TIERS[Math.floor(v / 400)], division: DIVISIONS[Math.floor((v % 400) / 100)], lp: Math.round(v % 100) };
 }
 
-export function rankLabel(tier: string, division: string): string {
-  return TIERS.indexOf(tier as Tier) >= 7 ? titleCase(tier) : `${titleCase(tier)} ${division}`;
-}
-
-export function titleCase(value: string): string {
-  return value.charAt(0) + value.slice(1).toLowerCase();
+/** Apex tiers have no divisions. */
+export function isApex(tier: string): boolean {
+  return TIERS.indexOf(tier as Tier) >= 7;
 }
 
 /** Tick values for a ladder axis: the start of each tier between min and max. */
@@ -122,3 +112,12 @@ export function tierTicks(min: number, max: number): number[] {
 }
 
 export const MAX_ACCOUNTS = 5;
+
+/** UI languages: the Data Dragon locale for game names, and the Intl locale for dates and numbers. */
+export const LANGUAGES = {
+  en: { label: "English", ddragon: "en_US", intl: "en-GB" },
+  fr: { label: "Français", ddragon: "fr_FR", intl: "fr-FR" },
+} as const;
+export type Language = keyof typeof LANGUAGES;
+export const DDRAGON_LOCALES: readonly string[] = Object.values(LANGUAGES).map((l) => l.ddragon);
+export const DEFAULT_DDRAGON_LOCALE = LANGUAGES.en.ddragon;

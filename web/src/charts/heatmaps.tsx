@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import { Segmented } from "../components/ui.tsx";
-import { date, int, pct, WEEKDAYS } from "../lib/format.ts";
+import { useT } from "../i18n/index.tsx";
+import { date, int, monthName, pct, weekdays } from "../lib/format.ts";
 import { ChartCard, diverging, sequential, TooltipBox, useHoverTip } from "./kit.tsx";
 
 type Cell = { games: number; wins: number };
 
 export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }) {
+  const t = useT();
+  const WEEKDAYS = weekdays();
   const [mode, setMode] = useState<"games" | "winRate">("games");
   const tip = useHoverTip();
   const max = Math.max(1, ...grid.flat().map((c) => c.games));
@@ -13,22 +16,22 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
 
   return (
     <ChartCard
-      title="When you play"
-      subtitle={mode === "games" ? "Games started, by weekday and hour (your local time)" : `Win rate where you played at least ${MIN_FOR_RATE} games`}
+      title={t.charts.whenTitle}
+      subtitle={mode === "games" ? t.charts.whenGames : t.charts.whenWinRate(MIN_FOR_RATE)}
       stale={stale}
       actions={
         <Segmented
-          label="Heatmap value"
+          label={t.charts.heatmapValue}
           value={mode}
           onChange={setMode}
           options={[
-            { value: "games", label: "Games" },
-            { value: "winRate", label: "Win rate" },
+            { value: "games", label: t.charts.games },
+            { value: "winRate", label: t.common.winRate },
           ]}
         />
       }
       table={{
-        columns: ["Day", ...Array.from({ length: 24 }, (_, h) => `${h}h`)],
+        columns: [t.common.day, ...Array.from({ length: 24 }, (_, h) => t.charts.hourColumn(h))],
         rows: grid.map((row, d) => [WEEKDAYS[d], ...row.map((c) => (mode === "games" ? c.games : c.games ? pct(c.wins / c.games) : "–"))]),
       }}
     >
@@ -47,9 +50,9 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
                     className="h-[18px] rounded-[3px] outline-none hover:ring-2 hover:ring-ink-2 focus-visible:ring-2 focus-visible:ring-accent"
                     style={{ background: bg }}
                     onPointerMove={(e) =>
-                      tip.show(e, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00–${h + 1}:00`} rows={[{ key: "g", label: "games", value: int(c.games) }, { key: "w", label: "win rate", value: c.games ? pct(c.wins / c.games) : "–" }]} />)
+                      tip.show(e, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00–${h + 1}:00`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }, { key: "w", label: t.charts.winRateLower, value: c.games ? pct(c.wins / c.games) : "–" }]} />)
                     }
-                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00`} rows={[{ key: "g", label: "games", value: int(c.games) }]} />)}
+                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }]} />)}
                     onPointerLeave={tip.hide}
                     onBlur={tip.hide}
                   />
@@ -72,22 +75,25 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
 }
 
 function ScaleLegend({ mode, max }: { mode: "games" | "winRate"; max: number }) {
+  const t = useT();
   const steps = [0, 0.25, 0.5, 0.75, 1];
   return (
     <div className="mt-3 flex items-center gap-2 text-[11px] text-ink-2">
-      <span>{mode === "games" ? "0" : "≤25%"}</span>
+      <span>{mode === "games" ? "0" : `≤${pct(0.25)}`}</span>
       <div className="flex gap-[2px]">
         {steps.map((s) => (
           <span key={s} className="h-2.5 w-6 rounded-[2px]" style={{ background: mode === "games" ? sequential(s === 0 ? 0.0001 : s) : diverging(0.25 + s * 0.5) }} />
         ))}
       </div>
-      <span>{mode === "games" ? `${max} games` : "≥75%"}</span>
+      <span>{mode === "games" ? t.charts.maxGames(max) : `≥${pct(0.75)}`}</span>
     </div>
   );
 }
 
 /** One year of days, GitHub-style, Monday first. */
 export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: number; wins: number; seconds: number }>; stale?: boolean }) {
+  const t = useT();
+  const WEEKDAYS = weekdays();
   const tip = useHoverTip();
   const { weeks, max, months } = useMemo(() => {
     const end = new Date();
@@ -101,7 +107,7 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
       const t = d.getTime();
       const day = days.get(t);
       weeks.at(-1)!.push({ t, games: day?.games ?? 0, wins: day?.wins ?? 0, seconds: day?.seconds ?? 0, future: d > end });
-      if (d.getDate() === 1) months.push({ index: weeks.length - 1, label: d.toLocaleString(undefined, { month: "short" }) });
+      if (d.getDate() === 1) months.push({ index: weeks.length - 1, label: monthName(d.getTime()) });
     }
     return { weeks, max: Math.max(1, ...[...days.values()].map((v) => v.games)), months };
   }, [days]);
@@ -109,11 +115,11 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
   const total = [...days.values()].reduce((s, d) => s + d.games, 0);
   return (
     <ChartCard
-      title="Games per day"
-      subtitle={`Last 12 months · ${int(total)} games`}
+      title={t.charts.calendarTitle}
+      subtitle={t.charts.calendarSubtitle(total)}
       stale={stale}
       table={{
-        columns: ["Day", "Games", "Wins"],
+        columns: [t.common.day, t.charts.games, t.charts.winsLegend],
         rows: [...days.entries()].sort((a, b) => b[0] - a[0]).map(([t, d]) => [date(t), d.games, d.wins]),
       }}
     >
@@ -142,9 +148,9 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
                     style={{ background: day.future ? "transparent" : sequential(day.games / max) }}
                     onPointerMove={(e) =>
                       !day.future &&
-                      tip.show(e, <TooltipBox title={date(day.t)} rows={[{ key: "g", label: "games", value: day.games }, { key: "w", label: "wins", value: day.wins }]} />)
+                      tip.show(e, <TooltipBox title={date(day.t)} rows={[{ key: "g", label: t.charts.gamesLower, value: day.games }, { key: "w", label: t.charts.winsLower, value: day.wins }]} />)
                     }
-                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={date(day.t)} rows={[{ key: "g", label: "games", value: day.games }]} />)}
+                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={date(day.t)} rows={[{ key: "g", label: t.charts.gamesLower, value: day.games }]} />)}
                     onPointerLeave={tip.hide}
                     onBlur={tip.hide}
                   />

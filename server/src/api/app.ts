@@ -1,4 +1,4 @@
-import { isPlatform, type AccountDto, type AddAccountRequest, type Platform, type StatusDto } from "@los/shared";
+import { isPlatform, type AccountDto, type AddAccountRequest, type ApiErrorBody, type Platform, type StatusDto } from "@los/shared";
 import { asc } from "drizzle-orm";
 import { Hono } from "hono";
 import { basicAuth } from "hono/basic-auth";
@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import type { Db } from "../db/client.ts";
 import { accounts } from "../db/schema.ts";
-import { RiotApiError } from "../riot/client.ts";
+import { RiotApiError, RiotAuthError } from "../riot/client.ts";
 import type { RiotClient } from "../riot/client.ts";
 import type { StaticData } from "../riot/ddragon.ts";
 import { UserError, type SyncEngine } from "../sync/engine.ts";
@@ -49,6 +49,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
       apiKeyConfigured: riot.configured,
       apiKeyValid: riot.keyValid,
       lastError: engine.lastError,
+      lastErrorCode: engine.lastErrorCode,
       queue: { pending: counts.pending, done: counts.done, missing: counts.missing + counts.error },
       rateLimits: riot.limiter.usage(),
       ddragonVersion: staticData.version,
@@ -58,7 +59,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   });
 
   api.get("/static", async (c) => {
-    const data = await staticData.get();
+    const data = await staticData.get(c.req.query("locale"));
     if (!data) return c.json({ error: "Data Dragon is unreachable and nothing is cached yet." }, 503);
     c.header("Cache-Control", "public, max-age=3600");
     return c.json(data);
@@ -84,15 +85,18 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   });
 
   api.post("/accounts", async (c) => {
-    if (demo) return c.json({ error: "Accounts cannot be added in demo mode." }, 400);
+    if (demo) return c.json({ error: "Accounts cannot be added in demo mode.", code: "demoReadOnly" } satisfies ApiErrorBody, 400);
     const body = (await c.req.json().catch(() => ({}))) as Partial<AddAccountRequest>;
     const platform = body.platform && (body.platform === "auto" || isPlatform(body.platform)) ? body.platform : "auto";
     try {
       const puuid = await engine.addAccount(String(body.riotId ?? ""), platform);
       return c.json({ puuid }, 201);
     } catch (error) {
-      if (error instanceof UserError) return c.json({ error: error.message }, 400);
-      if (error instanceof RiotApiError) return c.json({ error: error.message }, 502);
+      if (error instanceof UserError) return c.json({ error: error.message, code: error.code, params: error.params } satisfies ApiErrorBody, 400);
+      if (error instanceof RiotAuthError) return c.json({ error: error.message, code: error.code } satisfies ApiErrorBody, 502);
+      if (error instanceof RiotApiError) {
+        return c.json({ error: error.message, code: "riotError", params: { message: error.message } } satisfies ApiErrorBody, 502);
+      }
       throw error;
     }
   });

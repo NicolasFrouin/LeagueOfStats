@@ -1,4 +1,4 @@
-import { POSITION_LABELS, POSITIONS, type AccountDto, type GameRow } from "@los/shared";
+import { POSITIONS, type AccountDto, type GameRow, type Position } from "@los/shared";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { BarList } from "../charts/BarList.tsx";
@@ -9,40 +9,32 @@ import { ChampionLabel } from "../components/icons.tsx";
 import { LiveBanner } from "../components/LiveBanner.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/ui.tsx";
+import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useRanked, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { rangeStart, RANGES, useFilters } from "../lib/filters.ts";
+import { rangeStart, useFilters } from "../lib/filters.ts";
 import { hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
 
 export function NoAccounts() {
+  const t = useT();
   const status = useStatus();
+  const settings = (
+    <Link to="/settings" className="text-accent underline">
+      {t.nav.settings}
+    </Link>
+  );
   return (
     <Card>
-      <EmptyState title="No account tracked yet">
-        {status.data?.apiKeyConfigured === false ? (
-          <>
-            Add your Riot API key to <code>.env</code> (<code>RIOT_API_KEY=…</code>) and restart the server, then add up to 5 accounts in{" "}
-            <Link to="/settings" className="text-accent underline">
-              Settings
-            </Link>
-            . Want to look around first? Run <code>bun run demo</code>.
-          </>
-        ) : (
-          <>
-            Add up to 5 accounts in{" "}
-            <Link to="/settings" className="text-accent underline">
-              Settings
-            </Link>
-            . Their history is fetched in the background.
-          </>
-        )}
+      <EmptyState title={t.dashboard.noAccounts}>
+        {status.data?.apiKeyConfigured === false ? t.dashboard.noAccountsNoKey(settings) : t.dashboard.noAccountsBody(settings)}
       </EmptyState>
     </Card>
   );
 }
 
 export function Dashboard() {
+  const t = useT();
   const { filters, apiQuery, search } = useFilters();
   const accounts = useAccounts();
   const games = useGames(apiQuery);
@@ -70,6 +62,7 @@ export function Dashboard() {
 
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
   const s = view.summary;
+  const roleName = (key: string) => t.positions[key as Position] ?? key;
   const lpSeries = (ranked.data?.accounts ?? [])
     .map((r) => ({ account: byPuuid.get(r.puuid), points: r.history.RANKED_SOLO_5x5 ?? [] }))
     .filter((x): x is { account: AccountDto; points: NonNullable<typeof x.points> } => !!x.account && x.points.length > 1)
@@ -87,21 +80,21 @@ export function Dashboard() {
 
       {!rows.length ? (
         <Card>
-          <EmptyState title="No games in this slice">Try a longer date range or another queue. New accounts fill in as their history is fetched.</EmptyState>
+          <EmptyState title={t.common.noGamesInSlice}>{t.common.noGamesHint}</EmptyState>
         </Card>
       ) : (
         <>
           <div className="fade-stale grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-stale={stale}>
-            <StatTile label="Win rate" value={pct(s.winRate)} sub={`${int(s.wins)}W ${int(s.losses)}L`} tone={s.winRate >= 0.5 ? "good" : "bad"} />
-            <StatTile label="Games" value={int(s.games)} sub={RANGES[filters.range].label} />
-            <StatTile label="Time played" value={hours(s.seconds)} sub={`${int(s.seconds / 60 / Math.max(1, s.games))} min per game`} />
-            <StatTile label="KDA" value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
-            <StatTile label="CS per minute" value={one(s.csPerMin)} sub={`${int(s.goldPerMin)} gold / min`} />
+            <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
+            <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={t.filters.ranges[filters.range]} />
+            <StatTile label={t.dashboard.timePlayed} value={hours(s.seconds)} sub={t.dashboard.minPerGame(s.seconds / 60 / Math.max(1, s.games))} />
+            <StatTile label={t.common.kda} value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
+            <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.dashboard.goldPerMin(s.goldPerMin)} />
             <StatTile
-              label="Streak"
-              value={view.streaks.current > 0 ? `${view.streaks.current}W` : `${-view.streaks.current}L`}
+              label={t.dashboard.streak}
+              value={t.dashboard.streakValue(view.streaks.current)}
               tone={view.streaks.current > 0 ? "good" : "bad"}
-              sub={`Best ${view.streaks.longestWin}W · worst ${view.streaks.longestLoss}L`}
+              sub={t.dashboard.bestWorst(view.streaks.longestWin, view.streaks.longestLoss)}
             />
           </div>
 
@@ -110,10 +103,13 @@ export function Dashboard() {
               <GamesOverTimeChart buckets={view.buckets.buckets} unit={view.buckets.unit} stale={stale} />
             </div>
             <ChartCard
-              title="Roles"
-              subtitle="Games per position"
+              title={t.dashboard.roles}
+              subtitle={t.dashboard.rolesSubtitle}
               stale={stale}
-              table={{ columns: ["Role", "Games", "Win rate", "KDA"], rows: view.roles.map((r) => [POSITION_LABELS[r.key as keyof typeof POSITION_LABELS] ?? r.key, r.summary.games, pct(r.summary.winRate), one(r.summary.kda)]) }}
+              table={{
+                columns: [t.common.role, t.common.gamesTitle, t.common.winRate, t.common.kda],
+                rows: view.roles.map((r) => [roleName(r.key), r.summary.games, pct(r.summary.winRate), one(r.summary.kda)]),
+              }}
             >
               {view.roles.length ? (
                 <BarList
@@ -121,14 +117,14 @@ export function Dashboard() {
                     .filter((r) => !!r)
                     .map((r) => ({
                       key: r.key,
-                      label: POSITION_LABELS[r.key as keyof typeof POSITION_LABELS] ?? r.key,
+                      label: roleName(r.key),
                       value: r.summary.games,
                       display: int(r.summary.games),
-                      detail: `${pct(r.summary.winRate)} WR`,
+                      detail: t.dashboard.wrShort(pct(r.summary.winRate)),
                     }))}
                 />
               ) : (
-                <EmptyState title="No roles in these games">ARAM and Arena have no positions.</EmptyState>
+                <EmptyState title={t.dashboard.noRoles}>{t.dashboard.noRolesBody}</EmptyState>
               )}
             </ChartCard>
           </div>
@@ -136,21 +132,21 @@ export function Dashboard() {
           <div className="grid gap-4 xl:grid-cols-2">
             <WinRateTrendChart points={view.trend} window={20} stale={stale} />
             {lpSeries.length ? (
-              <LpChart series={lpSeries} height={230} title="Solo/Duo LP" stale={ranked.isPlaceholderData} />
+              <LpChart series={lpSeries} height={230} title={t.dashboard.soloLp} stale={ranked.isPlaceholderData} />
             ) : (
-              <ChartCard title="Solo/Duo LP">
-                <EmptyState title="No LP history yet">The rank is read after each ranked game; the line starts once two snapshots exist.</EmptyState>
+              <ChartCard title={t.dashboard.soloLp}>
+                <EmptyState title={t.dashboard.noLpYet}>{t.dashboard.noLpYetBody}</EmptyState>
               </ChartCard>
             )}
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
             <ChartCard
-              title="Top champions"
-              subtitle="By games played"
+              title={t.dashboard.topChampions}
+              subtitle={t.dashboard.byGamesPlayed}
               stale={stale}
               table={{
-                columns: ["Champion", "Games", "Win rate", "KDA", "CS/min"],
+                columns: [t.common.champion, t.common.gamesTitle, t.common.winRate, t.common.kda, t.dashboard.csPerMinShort],
                 rows: view.champions.map((c) => [championName(statics, c.key), c.summary.games, pct(c.summary.winRate), one(c.summary.kda), one(c.summary.csPerMin)]),
               }}
             >
@@ -160,7 +156,7 @@ export function Dashboard() {
                   label: <ChampionLabel id={c.key} size={22} />,
                   value: c.summary.games,
                   display: int(c.summary.games),
-                  detail: `${pct(c.summary.winRate)} · ${one(c.summary.kda)} KDA`,
+                  detail: t.dashboard.championDetail(pct(c.summary.winRate), one(c.summary.kda)),
                   to: `/champions/${c.key}?${search}`,
                 }))}
               />
@@ -170,10 +166,10 @@ export function Dashboard() {
 
           <Card>
             <CardHeader
-              title="Recent matches"
+              title={t.dashboard.recentMatches}
               actions={
                 <Link to={{ pathname: "/matches", search }} className="text-xs text-accent hover:underline">
-                  All matches →
+                  {t.dashboard.allMatches}
                 </Link>
               }
             />

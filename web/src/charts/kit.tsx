@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Table2, BarChart3 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Card, CardHeader } from "../components/ui.tsx";
+import { useT } from "../i18n/index.tsx";
 
 /** Shared Recharts chrome: hairline solid grid, recessive axes, ticks in the secondary ink. */
 export const axisTick = { fill: "var(--ink-2)", fontSize: 11 };
@@ -74,6 +75,7 @@ export function ChartCard({
   children: ReactNode;
 }) {
   const [showTable, setShowTable] = useState(false);
+  const t = useT();
   return (
     <Card className={clsx("flex flex-col", className)}>
       <CardHeader
@@ -86,8 +88,8 @@ export function ChartCard({
               <button
                 onClick={() => setShowTable((v) => !v)}
                 className="rounded-md p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink"
-                aria-label={showTable ? "Show chart" : "Show table"}
-                title={showTable ? "Show chart" : "Show table"}
+                aria-label={showTable ? t.common.showChart : t.common.showTable}
+                title={showTable ? t.common.showChart : t.common.showTable}
               >
                 {showTable ? <BarChart3 size={15} /> : <Table2 size={15} />}
               </button>

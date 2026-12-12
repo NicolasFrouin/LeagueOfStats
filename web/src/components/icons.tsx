@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { useState } from "react";
+import { useT } from "../i18n/index.tsx";
 import { useStatic } from "../lib/api.ts";
 import { championIcon, championName, itemIcon, latestItemIcon, profileIcon, runeIcon, spellIcon } from "../lib/ddragon.ts";
 
@@ -29,23 +30,27 @@ export function ChampionIcon({ id, size = 32, className }: { id: number; size?: 
 
 export function ItemIcon({ id, size = 22, patch }: { id: number; size?: number; patch?: string }) {
   const { data } = useStatic();
+  const t = useT();
   if (!id) return <span className="inline-block shrink-0 rounded bg-surface-2" style={{ width: size, height: size }} />;
-  return <Img src={itemIcon(data, id, patch)} fallbackSrc={latestItemIcon(data, id)} alt={data?.items[id]?.name ?? `Item ${id}`} size={size} rounded="rounded" />;
+  return <Img src={itemIcon(data, id, patch)} fallbackSrc={latestItemIcon(data, id)} alt={data?.items[id]?.name ?? t.icons.item(id)} size={size} rounded="rounded" />;
 }
 
 export function SpellIcon({ id, size = 18 }: { id: number; size?: number }) {
   const { data } = useStatic();
-  return <Img src={spellIcon(data, id)} alt={data?.spells[id]?.name ?? "Summoner spell"} size={size} rounded="rounded" />;
+  const t = useT();
+  return <Img src={spellIcon(data, id)} alt={data?.spells[id]?.name ?? t.icons.spell} size={size} rounded="rounded" />;
 }
 
 export function RuneIcon({ id, size = 18 }: { id: number; size?: number }) {
   const { data } = useStatic();
-  return <Img src={runeIcon(data, id)} alt={data?.runes[id]?.name ?? "Rune"} size={size} rounded="rounded-full" className="bg-transparent" />;
+  const t = useT();
+  return <Img src={runeIcon(data, id)} alt={data?.runes[id]?.name ?? t.icons.rune} size={size} rounded="rounded-full" className="bg-transparent" />;
 }
 
 export function ProfileIcon({ id, size = 28 }: { id: number; size?: number }) {
   const { data } = useStatic();
-  return <Img src={profileIcon(data, id)} alt="Profile icon" size={size} rounded="rounded-full" />;
+  const t = useT();
+  return <Img src={profileIcon(data, id)} alt={t.icons.profile} size={size} rounded="rounded-full" />;
 }
 
 export function ChampionLabel({ id, size = 24 }: { id: number; size?: number }) {

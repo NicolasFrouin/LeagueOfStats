@@ -1,4 +1,4 @@
-import type { StaticDataDto } from "@los/shared";
+import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -42,6 +42,7 @@ async function download(locale: string): Promise<StaticDataDto> {
     getJson<{ data: Record<string, DDragonItem> }>(`${base}/item.json`),
     getJson<DDragonRuneTree[]>(`${base}/runesReforged.json`),
     getJson<{ data: Record<string, DDragonSpell> }>(`${base}/summoner.json`),
+    // Riot publishes queue descriptions in English only; the UI translates the common ones.
     getJson<{ queueId: number; map: string; description: string | null }[]>(QUEUES_URL).catch(() => []),
   ]);
 
@@ -59,52 +60,67 @@ async function download(locale: string): Promise<StaticDataDto> {
   return data;
 }
 
-/** Champion, item, rune and spell names from Data Dragon, cached on disk and refreshed daily. */
+interface Entry {
+  data: StaticDataDto | null;
+  fetchedAt: number;
+  loading: Promise<StaticDataDto | null> | null;
+}
+
+/** Champion, item, rune and spell names from Data Dragon, one set per supported locale, cached on disk and refreshed daily. */
 export class StaticData {
-  private data: StaticDataDto | null = null;
-  private fetchedAt = 0;
-  private loading: Promise<StaticDataDto | null> | null = null;
+  private entries = new Map<string, Entry>();
   private dir: string;
 
-  constructor(
-    dataDir: string,
-    private locale: string,
-  ) {
+  constructor(dataDir: string) {
     this.dir = resolve(dataDir, "ddragon");
     mkdirSync(this.dir, { recursive: true });
-    this.data = this.readCache();
   }
 
-  private readCache(): StaticDataDto | null {
+  static isSupported(locale: string) {
+    return DDRAGON_LOCALES.includes(locale);
+  }
+
+  private entry(locale: string): Entry {
+    let entry = this.entries.get(locale);
+    if (!entry) {
+      entry = { data: this.readCache(locale), fetchedAt: 0, loading: null };
+      this.entries.set(locale, entry);
+    }
+    return entry;
+  }
+
+  private readCache(locale: string): StaticDataDto | null {
     const files = readdirSync(this.dir)
-      .filter((f) => f.endsWith(`-${this.locale}.json`))
+      .filter((f) => f.endsWith(`-${locale}.json`))
       .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     if (!files.length) return null;
     return JSON.parse(readFileSync(resolve(this.dir, files[0]), "utf8")) as StaticDataDto;
   }
 
   get version() {
-    return this.data?.version ?? null;
+    return this.entry(DEFAULT_DDRAGON_LOCALE).data?.version ?? null;
   }
 
-  async get(): Promise<StaticDataDto | null> {
-    if (this.data && Date.now() - this.fetchedAt < ONE_DAY) return this.data;
-    this.loading ??= download(this.locale)
+  async get(locale: string = DEFAULT_DDRAGON_LOCALE): Promise<StaticDataDto | null> {
+    if (!StaticData.isSupported(locale)) locale = DEFAULT_DDRAGON_LOCALE;
+    const entry = this.entry(locale);
+    if (entry.data && Date.now() - entry.fetchedAt < ONE_DAY) return entry.data;
+    entry.loading ??= download(locale)
       .then((fresh) => {
-        const file = resolve(this.dir, `${fresh.version}-${this.locale}.json`);
+        const file = resolve(this.dir, `${fresh.version}-${locale}.json`);
         if (!existsSync(file)) writeFileSync(file, JSON.stringify(fresh));
-        this.data = fresh;
-        this.fetchedAt = Date.now();
+        entry.data = fresh;
+        entry.fetchedAt = Date.now();
         return fresh;
       })
       .catch((error) => {
-        console.warn(`[ddragon] refresh failed, keeping cached data: ${error.message}`);
-        this.fetchedAt = Date.now() - ONE_DAY + 10 * 60 * 1000;
-        return this.data;
+        console.warn(`[ddragon] ${locale} refresh failed, keeping cached data: ${error.message}`);
+        entry.fetchedAt = Date.now() - ONE_DAY + 10 * 60 * 1000;
+        return entry.data;
       })
       .finally(() => {
-        this.loading = null;
+        entry.loading = null;
       });
-    return this.loading;
+    return entry.loading;
   }
 }

@@ -9,7 +9,7 @@ function app(basicAuth?: { username: string; password: string }) {
   const db = openDb(":memory:");
   const riot = new RiotClient("");
   const engine = new SyncEngine(db, riot, { pollIntervalSeconds: 60, backfill: false, backfillTimelines: false });
-  const staticData = new StaticData(`${import.meta.dir}/../../../data`, "en_US");
+  const staticData = new StaticData(`${import.meta.dir}/../../../data`);
   return createApp({ db, riot, engine, staticData, demo: false, pollIntervalSeconds: 60, basicAuth, webDist: "/nonexistent" });
 }
 
@@ -32,5 +32,19 @@ describe("basic auth", () => {
   test("accepts the right credentials", async () => {
     const response = await app(auth).request("/api/accounts", { headers: { Authorization: `Basic ${btoa("me:secret")}` } });
     expect(response.status).toBe(200);
+  });
+});
+
+describe("errors people see", () => {
+  test("come with a code the UI can translate", async () => {
+    const response = await app().request("/api/accounts", { method: "POST", body: JSON.stringify({ riotId: "no tag", platform: "euw1" }) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "invalidRiotId", error: expect.any(String) });
+  });
+
+  test("say when the key is missing", async () => {
+    const response = await app().request("/api/accounts", { method: "POST", body: JSON.stringify({ riotId: "Name#EUW", platform: "euw1" }) });
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ code: "keyMissing" });
   });
 });

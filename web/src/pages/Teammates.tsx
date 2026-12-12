@@ -2,12 +2,14 @@ import clsx from "clsx";
 import { useState } from "react";
 import { ChampionLabel } from "../components/icons.tsx";
 import { Badge, Card, CardHeader, EmptyState, PageTitle, Segmented, Spinner, WinRate } from "../components/ui.tsx";
+import { useT } from "../i18n/index.tsx";
 import { useAccounts, useTeammates } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
 import { timeAgo } from "../lib/format.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
 export function Teammates() {
+  const t = useT();
   const { apiQuery } = useFilters();
   const accounts = useAccounts();
   const data = useTeammates(apiQuery);
@@ -24,20 +26,20 @@ export function Teammates() {
 
   return (
     <div className="space-y-4">
-      <PageTitle title="Teammates" subtitle="Who you play with, and which champions you meet" />
+      <PageTitle title={t.teammates.title} subtitle={t.teammates.subtitle} />
       <div className="fade-stale grid gap-4 xl:grid-cols-2" data-stale={data.isPlaceholderData}>
         <Card>
-          <CardHeader title="Played with" subtitle="Players on your team in at least 2 games" />
+          <CardHeader title={t.teammates.playedWith} subtitle={t.teammates.playedWithSubtitle} />
           {!data.data.duos.length ? (
-            <EmptyState title="No repeat teammates in this slice" />
+            <EmptyState title={t.teammates.noRepeat} />
           ) : (
             <table className="w-full text-sm">
               <thead className="text-xs text-ink-2">
                 <tr>
-                  <th className="py-2 pl-4 text-left font-medium">Player</th>
-                  <th className="text-right font-medium">Games</th>
-                  <th className="text-right font-medium">Win rate together</th>
-                  <th className="pr-4 text-right font-medium">Last</th>
+                  <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
+                  <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                  <th className="text-right font-medium">{t.teammates.togetherWinRate}</th>
+                  <th className="pr-4 text-right font-medium">{t.teammates.last}</th>
                 </tr>
               </thead>
               <tbody className="tnum">
@@ -46,7 +48,7 @@ export function Teammates() {
                     <td className="py-1.5 pl-4">
                       <span className="text-ink">{d.gameName}</span>
                       <span className="text-ink-3">#{d.tagLine}</span>
-                      {d.tracked && <Badge className="ml-2">tracked</Badge>}
+                      {d.tracked && <Badge className="ml-2">{t.teammates.tracked}</Badge>}
                     </td>
                     <td className="text-right text-ink">{d.games}</td>
                     <td>
@@ -64,27 +66,27 @@ export function Teammates() {
 
         <Card>
           <CardHeader
-            title="Champions you meet"
-            subtitle={order === "games" ? "Your win rate in games with them" : "At least 5 games"}
+            title={t.teammates.meet}
+            subtitle={order === "games" ? t.teammates.meetSubtitleMost : t.teammates.meetSubtitleMin}
             actions={
               <>
                 <Segmented
-                  label="Side"
+                  label={t.teammates.side}
                   value={side}
                   onChange={setSide}
                   options={[
-                    { value: "enemy", label: "Against" },
-                    { value: "ally", label: "With" },
+                    { value: "enemy", label: t.teammates.against },
+                    { value: "ally", label: t.teammates.with },
                   ]}
                 />
                 <Segmented
-                  label="Order"
+                  label={t.teammates.order}
                   value={order}
                   onChange={setOrder}
                   options={[
-                    { value: "games", label: "Most" },
-                    { value: "best", label: "Best" },
-                    { value: "worst", label: "Worst" },
+                    { value: "games", label: t.teammates.most },
+                    { value: "best", label: t.teammates.best },
+                    { value: "worst", label: t.teammates.worst },
                   ]}
                 />
               </>
@@ -93,9 +95,9 @@ export function Teammates() {
           <table className="w-full text-sm">
             <thead className="text-xs text-ink-2">
               <tr>
-                <th className="py-2 pl-4 text-left font-medium">Champion</th>
-                <th className="text-right font-medium">Games</th>
-                <th className="pr-4 text-right font-medium">Your win rate</th>
+                <th className="py-2 pl-4 text-left font-medium">{t.common.champion}</th>
+                <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                <th className="pr-4 text-right font-medium">{t.teammates.yourWinRate}</th>
               </tr>
             </thead>
             <tbody className="tnum">

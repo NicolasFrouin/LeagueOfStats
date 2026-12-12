@@ -128,7 +128,7 @@ async function main() {
   if (!env.demo) throw new Error("Run the generator with DEMO=1 so it writes data/demo.sqlite, never your real database.");
   for (const suffix of ["", "-wal", "-shm"]) rmSync(env.dbPath + suffix, { force: true });
   const db = openDb(env.dbPath);
-  const statics = await new StaticData(env.dataDir, env.ddragonLocale).get();
+  const statics = await new StaticData(env.dataDir).get();
   if (!statics) throw new Error("The demo needs Data Dragon once (champion and item ids): check your connection.");
 
   const championIdByKey = new Map(Object.entries(statics.champions).map(([id, c]) => [c.key, Number(id)]));

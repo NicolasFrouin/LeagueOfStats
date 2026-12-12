@@ -17,7 +17,6 @@ services:
       - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-120}
       - BACKFILL=${BACKFILL:-true}
       - BACKFILL_TIMELINES=${BACKFILL_TIMELINES:-true}
-      - DDRAGON_LOCALE=${DDRAGON_LOCALE:-en_US}
     volumes:
       - leagueofstats-data:/data
     healthcheck:

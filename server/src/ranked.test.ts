@@ -1,4 +1,4 @@
-import { ladderLabel, ladderValue } from "@los/shared";
+import { ladderParts, ladderValue } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import { openDb } from "./db/client.ts";
 import { storeMatch } from "./ingest/store.ts";
@@ -27,7 +27,8 @@ describe("ladder", () => {
     expect(ladderValue("GOLD", "II", 54)).toBe(3 * 400 + 200 + 54);
     expect(ladderValue("PLATINUM", "IV", 0) - ladderValue("GOLD", "I", 90)).toBe(10);
     expect(ladderValue("MASTER", "I", 120)).toBe(2800 + 120);
-    expect(ladderLabel(ladderValue("EMERALD", "III", 75))).toBe("Emerald III 75 LP");
+    expect(ladderParts(ladderValue("EMERALD", "III", 75))).toEqual({ tier: "EMERALD", division: "III", lp: 75 });
+    expect(ladderParts(ladderValue("GRANDMASTER", "I", 340))).toEqual({ tier: "MASTER", division: null, lp: 340 });
   });
 });
 

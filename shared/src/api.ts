@@ -22,12 +22,33 @@ export interface AddAccountRequest {
   platform: Platform | "auto";
 }
 
+/** Errors the UI shows to people come as codes, so they can be translated. */
+export type ErrorCode =
+  | "invalidRiotId"
+  | "tooManyAccounts"
+  | "accountNotFound"
+  | "alreadyTracked"
+  | "serverNotDetected"
+  | "noLeagueAccount"
+  | "demoReadOnly"
+  | "keyMissing"
+  | "keyRejected"
+  | "riotError";
+
+export interface ApiErrorBody {
+  /** English message, for logs and anything that does not know the code. */
+  error: string;
+  code?: ErrorCode;
+  params?: Record<string, string | number>;
+}
+
 export interface StatusDto {
   demo: boolean;
   apiKeyConfigured: boolean;
   /** null until the first call to Riot answers. */
   apiKeyValid: boolean | null;
   lastError: string | null;
+  lastErrorCode: ErrorCode | null;
   queue: { pending: number; done: number; missing: number };
   rateLimits: { host: string; used: number; limit: number; windowSeconds: number }[];
   ddragonVersion: string | null;

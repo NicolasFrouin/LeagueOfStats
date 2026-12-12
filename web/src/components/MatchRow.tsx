@@ -1,6 +1,7 @@
-import { POSITION_LABELS, type AccountDto, type MatchListItem, type Position } from "@los/shared";
+import type { AccountDto, MatchListItem, Position } from "@los/shared";
 import clsx from "clsx";
 import { Link } from "react-router";
+import { useT } from "../i18n/index.tsx";
 import { useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { clock, dateTime, kdaRatio, one, pct, timeAgo } from "../lib/format.ts";
@@ -8,6 +9,7 @@ import { ChampionIcon, ItemIcon, RuneIcon, SpellIcon } from "./icons.tsx";
 import { AccountDot, Delta, Result } from "./ui.tsx";
 
 export function MatchRow({ match: m, account, search }: { match: MatchListItem; account?: AccountDto; search: string }) {
+  const t = useT();
   const { data: statics } = useStatic();
   const minutes = m.duration / 60;
   const teams = [100, 200].map((t) => m.participants.filter((p) => p.teamId === t));
@@ -21,7 +23,7 @@ export function MatchRow({ match: m, account, search }: { match: MatchListItem; 
 
       <div className="w-24 shrink-0">
         <Result win={m.win} remake={m.remake} />
-        <div className="mt-0.5 truncate text-xs text-ink">{queueName(statics, m.queueId)}</div>
+        <div className="mt-0.5 truncate text-xs text-ink">{queueName(t, statics, m.queueId)}</div>
         <div className="text-xs text-ink-3" title={dateTime(m.start)}>
           {timeAgo(m.start)} · {clock(m.duration)}
         </div>
@@ -45,18 +47,14 @@ export function MatchRow({ match: m, account, search }: { match: MatchListItem; 
           {m.kills} / <span className="text-bad-text">{m.deaths}</span> / {m.assists}
         </div>
         <div className="text-xs text-ink-2">
-          {kdaRatio(m.kills, m.deaths, m.assists)} KDA · {pct(m.kp)} KP
+          {t.matches.kdaShort(kdaRatio(m.kills, m.deaths, m.assists), pct(m.kp))}
         </div>
       </div>
 
       <div className="hidden w-24 shrink-0 text-xs text-ink-2 sm:block">
-        <div>
-          <span className="tnum text-ink">{m.cs}</span> CS ({one(m.cs / minutes)})
-        </div>
-        <div>
-          <span className="tnum text-ink">{m.vision}</span> vision
-        </div>
-        {m.position && <div>{POSITION_LABELS[m.position as Position] ?? m.position}</div>}
+        <div>{t.matches.csLine(String(m.cs), one(m.cs / minutes))}</div>
+        <div>{t.matches.visionLine(String(m.vision))}</div>
+        {m.position && <div>{t.positions[m.position as Position] ?? m.position}</div>}
       </div>
 
       <div className="hidden shrink-0 gap-0.5 md:flex">
@@ -65,7 +63,7 @@ export function MatchRow({ match: m, account, search }: { match: MatchListItem; 
         ))}
       </div>
 
-      <div className="w-16 shrink-0 text-right text-sm">{m.lpDelta !== null ? <Delta value={m.lpDelta} suffix=" LP" /> : null}</div>
+      <div className="w-16 shrink-0 text-right text-sm">{m.lpDelta !== null ? <Delta value={m.lpDelta} suffix={t.common.lpSuffix} /> : null}</div>
 
       <div className="ml-auto hidden min-w-0 gap-3 xl:flex">
         {teams.map((team, i) => (

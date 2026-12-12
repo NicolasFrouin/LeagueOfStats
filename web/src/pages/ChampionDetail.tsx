@@ -8,6 +8,7 @@ import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
+import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMapEvents, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { rangeStart, toApiQuery, useFilters } from "../lib/filters.ts";
@@ -15,6 +16,7 @@ import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets } from "../lib/stats.ts";
 
 export function ChampionDetail() {
+  const t = useT();
   const id = Number(useParams().championId);
   const { filters, search } = useFilters();
   const query = toApiQuery(filters, { champion: id });
@@ -44,34 +46,38 @@ export function ChampionDetail() {
   return (
     <div className="space-y-4">
       <Link to={{ pathname: "/champions", search }} className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
-        <ArrowLeft size={15} /> Champions
+        <ArrowLeft size={15} /> {t.champion.back}
       </Link>
       <div className="flex items-center gap-4">
         <ChampionIcon id={id} size={56} className="rounded-xl" />
         <div>
           <h1 className="text-xl font-semibold">{championName(statics, id)}</h1>
           <p className="text-sm text-ink-2">
-            {points.length ? `Mastery ${compact(points.reduce((n, m) => n + m.points, 0))} points · level ${Math.max(...points.map((m) => m.level))}` : "No mastery data"}
+            {points.length ? t.champion.mastery(compact(points.reduce((n, m) => n + m.points, 0)), Math.max(...points.map((m) => m.level))) : t.champion.noMastery}
           </p>
         </div>
         <Link to={{ pathname: "/", search: new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), champion: String(id) }).toString() }} className="ml-auto text-sm text-accent hover:underline">
-          Filter the whole app on {championName(statics, id)} →
+          {t.champion.filterApp(championName(statics, id))}
         </Link>
       </div>
 
       {!rows.length ? (
         <Card>
-          <EmptyState title="No games on this champion in this slice" />
+          <EmptyState title={t.champion.noGames} />
         </Card>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            <StatTile label="Win rate" value={pct(s.winRate)} sub={`${s.wins}W ${s.losses}L`} tone={s.winRate >= 0.5 ? "good" : "bad"} />
-            <StatTile label="Games" value={int(s.games)} sub={hours(s.seconds)} />
-            <StatTile label="KDA" value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
-            <StatTile label="CS per minute" value={one(s.csPerMin)} sub={`${int(s.damagePerMin)} damage / min`} />
-            <StatTile label="Kill participation" value={pct(s.kp)} sub={`${pct(s.damageShare)} of team damage`} />
-            <StatTile label="Gold @10 vs lane" value={<Delta value={s.goldDiff10} />} sub={s.csDiff10 !== null ? `${s.csDiff10 > 0 ? "+" : ""}${one(s.csDiff10)} CS @10` : "No timelines"} />
+            <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
+            <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
+            <StatTile label={t.common.kda} value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
+            <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
+            <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
+            <StatTile
+              label={t.champion.goldAt10}
+              value={<Delta value={s.goldDiff10} />}
+              sub={s.csDiff10 !== null ? t.champion.csAt10(`${s.csDiff10 > 0 ? "+" : ""}${one(s.csDiff10)}`) : t.champion.noTimelines}
+            />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-2">
@@ -81,19 +87,19 @@ export function ChampionDetail() {
 
           <div className="grid gap-4 xl:grid-cols-2">
             <ChartCard
-              title="Lane matchups"
-              subtitle="Against the enemy in the same position"
-              table={{ columns: ["Opponent", "Games", "Win rate", "GD@10"], rows: view.matchups.map((m) => [championName(statics, m.key), m.summary.games, pct(m.summary.winRate), m.summary.goldDiff10 === null ? "–" : int(m.summary.goldDiff10)]) }}
+              title={t.champion.matchups}
+              subtitle={t.champion.matchupsSubtitle}
+              table={{ columns: [t.common.opponent, t.common.gamesTitle, t.common.winRate, t.champion.gd10], rows: view.matchups.map((m) => [championName(statics, m.key), m.summary.games, pct(m.summary.winRate), m.summary.goldDiff10 === null ? "–" : int(m.summary.goldDiff10)]) }}
             >
               {view.matchups.length ? (
                 <div className="max-h-96 overflow-y-auto px-2">
                   <table className="w-full text-sm">
                     <thead className="sticky top-0 bg-surface text-xs text-ink-2">
                       <tr>
-                        <th className="py-1.5 pl-2 text-left font-medium">Opponent</th>
-                        <th className="text-right font-medium">Games</th>
-                        <th className="text-right font-medium">Win rate</th>
-                        <th className="pr-2 text-right font-medium">GD@10</th>
+                        <th className="py-1.5 pl-2 text-left font-medium">{t.common.opponent}</th>
+                        <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                        <th className="text-right font-medium">{t.common.winRate}</th>
+                        <th className="pr-2 text-right font-medium">{t.champion.gd10}</th>
                       </tr>
                     </thead>
                     <tbody className="tnum">
@@ -117,7 +123,7 @@ export function ChampionDetail() {
                   </table>
                 </div>
               ) : (
-                <EmptyState title="No lane opponents">Matchups need games with assigned positions.</EmptyState>
+                <EmptyState title={t.champion.noMatchups}>{t.champion.noMatchupsBody}</EmptyState>
               )}
             </ChartCard>
             <MapPlot
@@ -127,13 +133,13 @@ export function ChampionDetail() {
                 x: e.x,
                 y: e.y,
                 kind: e.kind,
-                tooltip: <TooltipBox title={mapTime(e.t)} rows={[{ key: "k", label: e.win ? "game won" : "game lost", value: e.kind === "kill" ? "Kill" : "Death" }]} />,
+                tooltip: <TooltipBox title={mapTime(e.t)} rows={[{ key: "k", label: e.win ? t.common.gameWon : t.common.gameLost, value: e.kind === "kill" ? t.common.kill : t.common.death }]} />,
               }))}
             />
           </div>
 
           <Card>
-            <CardHeader title={`Recent games on ${championName(statics, id)}`} />
+            <CardHeader title={t.champion.recentGames(championName(statics, id))} />
             <div className="space-y-1.5 px-3 pb-3">
               {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={`${m.matchId}-${m.puuid}`} match={m} account={byPuuid.get(m.puuid)} search={search} />)}
             </div>

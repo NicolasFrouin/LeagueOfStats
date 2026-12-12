@@ -1,9 +1,10 @@
-import { rankLabel, type AccountDto } from "@los/shared";
+import type { AccountDto } from "@los/shared";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { LpChart } from "../charts/time.tsx";
 import { ChampionIcon } from "../components/icons.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Segmented, Spinner, StatTile } from "../components/ui.tsx";
+import { rankName, useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useRanked, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { rangeStart, toApiQuery, useFilters } from "../lib/filters.ts";
@@ -11,12 +12,13 @@ import { dateTime, int, one, pct, timeAgo } from "../lib/format.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
 const QUEUES = {
-  RANKED_SOLO_5x5: { label: "Solo/Duo", group: "solo" },
-  RANKED_FLEX_SR: { label: "Flex", group: "flex" },
+  RANKED_SOLO_5x5: { group: "solo" },
+  RANKED_FLEX_SR: { group: "flex" },
 } as const;
 type QueueType = keyof typeof QUEUES;
 
 export function Ranked() {
+  const t = useT();
   const { filters, search } = useFilters();
   const [queue, setQueue] = useState<QueueType>("RANKED_SOLO_5x5");
   const accounts = useAccounts();
@@ -25,6 +27,7 @@ export function Ranked() {
   const { data: statics } = useStatic();
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
   const from = rangeStart(filters.range) ?? 0;
+  const queueLabel = t.ranked.queues[queue];
 
   const withLp = useMemo(() => (games.data ?? []).filter((g) => g.lpDelta !== null), [games.data]);
   const gains = withLp.filter((g) => g.win).map((g) => g.lpDelta!);
@@ -43,9 +46,9 @@ export function Ranked() {
   return (
     <div className="space-y-4">
       <PageTitle
-        title="Ranked"
-        subtitle="Riot only gives the current rank: the history here starts when this app began tracking each account."
-        actions={<Segmented label="Queue" value={queue} onChange={setQueue} options={Object.entries(QUEUES).map(([value, q]) => ({ value: value as QueueType, label: q.label }))} />}
+        title={t.ranked.title}
+        subtitle={t.ranked.subtitle}
+        actions={<Segmented label={t.filters.queue} value={queue} onChange={setQueue} options={(Object.keys(QUEUES) as QueueType[]).map((value) => ({ value, label: t.ranked.queues[value] }))} />}
       />
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -62,14 +65,14 @@ export function Ranked() {
               {entry ? (
                 <>
                   <div className="mt-1 text-2xl font-semibold">
-                    {rankLabel(entry.tier, entry.division)} <span className="text-ink-2">· {entry.lp} LP</span>
+                    {rankName(t, entry.tier, entry.division)} <span className="text-ink-2">· {t.common.lpValue(entry.lp)}</span>
                   </div>
                   <div className="mt-0.5 text-xs text-ink-2">
-                    {entry.wins}W {entry.losses}L · {pct(entry.wins / Math.max(1, entry.wins + entry.losses))} · read {timeAgo(entry.takenAt)}
+                    {t.common.record(entry.wins, entry.losses)} · {pct(entry.wins / Math.max(1, entry.wins + entry.losses))} · {t.ranked.read(timeAgo(entry.takenAt))}
                   </div>
                 </>
               ) : (
-                <div className="mt-1 text-sm text-ink-3">Unranked in {QUEUES[queue].label}</div>
+                <div className="mt-1 text-sm text-ink-3">{t.ranked.unranked(queueLabel)}</div>
               )}
             </Card>
           );
@@ -77,35 +80,35 @@ export function Ranked() {
       </div>
 
       {series.length ? (
-        <LpChart series={series} title={`${QUEUES[queue].label} LP over time`} stale={ranked.isPlaceholderData} />
+        <LpChart series={series} title={t.ranked.lpOverTime(queueLabel)} stale={ranked.isPlaceholderData} />
       ) : (
         <Card>
-          <CardHeader title={`${QUEUES[queue].label} LP over time`} />
-          <EmptyState title="Not enough snapshots in this range">A point is added after every ranked game; play a couple or widen the date range.</EmptyState>
+          <CardHeader title={t.ranked.lpOverTime(queueLabel)} />
+          <EmptyState title={t.ranked.notEnough}>{t.ranked.notEnoughBody}</EmptyState>
         </Card>
       )}
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatTile label="Net LP" value={<Delta value={withLp.length ? net : null} />} sub={`${withLp.length} games with a known LP change`} />
-        <StatTile label="Average win" value={avg(gains) === null ? "–" : `+${one(avg(gains)!)}`} sub={`${gains.length} wins`} />
-        <StatTile label="Average loss" value={avg(losses) === null ? "–" : `−${one(Math.abs(avg(losses)!))}`} sub={`${losses.length} losses`} />
-        <StatTile label="Games" value={int(games.data?.length ?? 0)} sub={`${QUEUES[queue].label} in this range`} />
+        <StatTile label={t.ranked.netLp} value={<Delta value={withLp.length ? net : null} />} sub={t.ranked.knownChanges(withLp.length)} />
+        <StatTile label={t.ranked.averageWin} value={avg(gains) === null ? "–" : `+${one(avg(gains)!)}`} sub={t.common.wins(gains.length)} />
+        <StatTile label={t.ranked.averageLoss} value={avg(losses) === null ? "–" : `−${one(Math.abs(avg(losses)!))}`} sub={t.common.losses(losses.length)} />
+        <StatTile label={t.common.gamesTitle} value={int(games.data?.length ?? 0)} sub={t.ranked.inRange(queueLabel)} />
       </div>
 
       <Card>
-        <CardHeader title="LP per game" subtitle="Only games that two snapshots bracket exactly; others stay blank instead of guessing" />
+        <CardHeader title={t.ranked.perGame} subtitle={t.ranked.perGameSubtitle} />
         {!(games.data ?? []).length ? (
-          <EmptyState title="No ranked games in this range" />
+          <EmptyState title={t.ranked.noRankedGames} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="text-xs text-ink-2">
                 <tr>
-                  <th className="py-2 pl-4 text-left font-medium">Game</th>
-                  <th className="text-left font-medium">Result</th>
-                  <th className="text-left font-medium">Account</th>
-                  <th className="text-right font-medium">KDA</th>
-                  <th className="pr-4 text-right font-medium">LP</th>
+                  <th className="py-2 pl-4 text-left font-medium">{t.ranked.game}</th>
+                  <th className="text-left font-medium">{t.common.result}</th>
+                  <th className="text-left font-medium">{t.common.account}</th>
+                  <th className="text-right font-medium">{t.common.kda}</th>
+                  <th className="pr-4 text-right font-medium">{t.common.lp}</th>
                 </tr>
               </thead>
               <tbody className="tnum">

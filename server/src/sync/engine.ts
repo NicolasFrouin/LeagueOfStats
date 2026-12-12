@@ -1,4 +1,4 @@
-import { isPlatform, MAX_ACCOUNTS, RANKED_QUEUE_TYPES, type LiveGameDto, type Platform } from "@los/shared";
+import { isPlatform, MAX_ACCOUNTS, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { accounts, mastery, masterySnapshots, matches, matchQueue, participants } from "../db/schema.ts";
@@ -15,7 +15,16 @@ const MAX_ATTEMPTS = 3;
 
 type Account = typeof accounts.$inferSelect;
 
-export class UserError extends Error {}
+/** A problem with what the person asked for; the code lets the UI say it in their language. */
+export class UserError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    readonly params: Record<string, string | number> = {},
+  ) {
+    super(message);
+  }
+}
 
 function platformOfMatch(matchId: string): Platform | null {
   const prefix = matchId.split("_")[0]?.toLowerCase() ?? "";
@@ -49,6 +58,7 @@ function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
 export class SyncEngine {
   readonly live = new Map<string, LiveGameDto>();
   lastError: string | null = null;
+  lastErrorCode: ErrorCode | null = null;
   private pausedUntil = 0;
   private sleepers = new Set<() => void>();
   private stopped = false;
@@ -62,6 +72,7 @@ export class SyncEngine {
   start() {
     if (!this.riot.configured) {
       this.lastError = "RIOT_API_KEY is not set: add it to .env and restart.";
+      this.lastErrorCode = "keyMissing";
       console.warn(`[sync] ${this.lastError}`);
       return;
     }
@@ -100,10 +111,12 @@ export class SyncEngine {
     if (error instanceof RiotAuthError) {
       this.pausedUntil = Date.now() + AUTH_PAUSE_MS;
       this.lastError = message;
+      this.lastErrorCode = error.code;
     } else if (account) {
       this.db.update(accounts).set({ lastError: message }).where(eq(accounts.puuid, account.puuid)).run();
     } else {
       this.lastError = message;
+      this.lastErrorCode = null;
     }
     console.error(`[sync] ${account ? `${account.gameName}#${account.tagLine}: ` : ""}${message}`);
   }
@@ -147,6 +160,7 @@ export class SyncEngine {
 
     this.db.update(accounts).set({ lastSyncAt: now, lastError: null }).where(eq(accounts.puuid, account.puuid)).run();
     this.lastError = null;
+    this.lastErrorCode = null;
   }
 
   /**
@@ -298,21 +312,24 @@ export class SyncEngine {
 
   async addAccount(riotId: string, requested: Platform | "auto") {
     const [gameName, tagLine] = riotId.split("#").map((s) => s.trim());
-    if (!gameName || !tagLine) throw new UserError('Use the full Riot ID, like "Name#EUW".');
+    if (!gameName || !tagLine) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
     const count = this.db.select({ n: sql<number>`count(*)` }).from(accounts).get()?.n ?? 0;
-    if (count >= MAX_ACCOUNTS) throw new UserError(`You can track up to ${MAX_ACCOUNTS} accounts.`);
+    if (count >= MAX_ACCOUNTS) throw new UserError("tooManyAccounts", `You can track up to ${MAX_ACCOUNTS} accounts.`, { max: MAX_ACCOUNTS });
 
     const lookupPlatform: Platform = requested === "auto" ? "euw1" : requested;
     const riotAccount = await this.riot.accountByRiotId(lookupPlatform, gameName, tagLine);
-    if (!riotAccount) throw new UserError(`No Riot account named ${gameName}#${tagLine}.`);
+    if (!riotAccount) throw new UserError("accountNotFound", `No Riot account named ${gameName}#${tagLine}.`, { riotId: `${gameName}#${tagLine}` });
     if (this.db.select().from(accounts).where(eq(accounts.puuid, riotAccount.puuid)).get()) {
-      throw new UserError("This account is already tracked.");
+      throw new UserError("alreadyTracked", "This account is already tracked.");
     }
 
     const platform = requested === "auto" ? await this.riot.activePlatform(riotAccount.puuid) : requested;
-    if (!platform) throw new UserError("Could not detect the server: pick it in the list.");
+    if (!platform) throw new UserError("serverNotDetected", "Could not detect the server: pick it in the list.");
     const summoner = await this.riot.summoner(platform, riotAccount.puuid);
-    if (!summoner) throw new UserError(`${gameName}#${tagLine} has no League account on ${platform.toUpperCase()}.`);
+    if (!summoner) throw new UserError("noLeagueAccount", `${gameName}#${tagLine} has no League account on ${platform.toUpperCase()}.`, {
+        riotId: `${gameName}#${tagLine}`,
+        server: PLATFORMS[platform].label,
+      });
 
     const used = new Set(this.db.select({ slot: accounts.colorSlot }).from(accounts).all().map((r) => r.slot));
     const colorSlot = [1, 2, 3, 4, 5].find((slot) => !used.has(slot)) ?? 1;

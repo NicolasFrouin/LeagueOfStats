@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { ChampionLabel } from "../components/icons.tsx";
 import { Card, Delta, EmptyState, PageTitle, Spinner, WinRate } from "../components/ui.tsx";
+import { useT, type Messages } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMastery, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
@@ -13,22 +14,12 @@ import { NoAccounts } from "./Dashboard.tsx";
 
 type SortKey = "games" | "winRate" | "kda" | "csPerMin" | "damagePerMin" | "goldPerMin" | "kp" | "visionPerMin" | "goldDiff10" | "mastery" | "lastPlayed";
 
-const COLUMNS: { key: SortKey; label: string; title?: string }[] = [
-  { key: "games", label: "Games" },
-  { key: "winRate", label: "Win rate" },
-  { key: "kda", label: "KDA" },
-  { key: "csPerMin", label: "CS/m" },
-  { key: "damagePerMin", label: "Dmg/m", title: "Damage to champions per minute" },
-  { key: "goldPerMin", label: "Gold/m" },
-  { key: "kp", label: "KP", title: "Kill participation" },
-  { key: "visionPerMin", label: "Vis/m", title: "Vision score per minute" },
-  { key: "goldDiff10", label: "GD@10", title: "Gold difference with the lane opponent at 10 minutes" },
-  { key: "mastery", label: "Mastery" },
-  { key: "lastPlayed", label: "Last played" },
-];
+const COLUMNS: SortKey[] = ["games", "winRate", "kda", "csPerMin", "damagePerMin", "goldPerMin", "kp", "visionPerMin", "goldDiff10", "mastery", "lastPlayed"];
+const columnLabel = (t: Messages, key: SortKey) => t.champions.columns[key];
 
 export function Champions() {
-  const { apiQuery, search, filters } = useFilters();
+  const t = useT();
+  const { apiQuery, search } = useFilters();
   const accounts = useAccounts();
   const games = useGames(apiQuery);
   const mastery = useMastery(apiQuery);
@@ -53,32 +44,32 @@ export function Champions() {
   return (
     <div>
       <PageTitle
-        title="Champions"
-        subtitle={`${rows.length} champions played${filters.champion ? "" : ""}`}
+        title={t.champions.title}
+        subtitle={t.champions.subtitle(rows.length)}
         actions={
           <label className="flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm">
             <Search size={14} className="text-ink-3" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search a champion" className="w-40 bg-transparent outline-none placeholder:text-ink-3" />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.champions.search} className="w-40 bg-transparent outline-none placeholder:text-ink-3" />
           </label>
         }
       />
       <Card className="overflow-hidden">
         {!rows.length ? (
-          <EmptyState title="No champions in this slice" />
+          <EmptyState title={t.champions.empty} />
         ) : (
           <div className="fade-stale overflow-x-auto" data-stale={games.isPlaceholderData}>
             <table className="w-full min-w-[980px] text-sm">
               <thead className="text-xs text-ink-2">
                 <tr className="border-b border-line">
-                  <th className="py-2.5 pl-4 text-left font-medium">Champion</th>
-                  {COLUMNS.map((c) => (
-                    <th key={c.key} className="px-2 text-right font-medium" title={c.title}>
+                  <th className="py-2.5 pl-4 text-left font-medium">{t.common.champion}</th>
+                  {COLUMNS.map((key) => (
+                    <th key={key} className="px-2 text-right font-medium" title={t.champions.columnTitles[key]}>
                       <button
-                        onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : true }))}
-                        className={clsx("inline-flex items-center gap-0.5 hover:text-ink", sort.key === c.key && "text-ink")}
+                        onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
+                        className={clsx("inline-flex items-center gap-0.5 hover:text-ink", sort.key === key && "text-ink")}
                       >
-                        {c.label}
-                        {sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+                        {columnLabel(t, key)}
+                        {sort.key === key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                       </button>
                     </th>
                   ))}
@@ -92,9 +83,7 @@ export function Champions() {
                     </td>
                     <td className="px-2 text-right text-ink">
                       {int(s.games)}
-                      <div className="text-[11px] text-ink-3">
-                        {s.wins}W {s.losses}L
-                      </div>
+                      <div className="text-[11px] text-ink-3">{t.common.record(s.wins, s.losses)}</div>
                     </td>
                     <td className="px-2">
                       <div className="flex justify-end">

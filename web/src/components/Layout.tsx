@@ -1,8 +1,9 @@
-import { POSITION_LABELS, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
+import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Language, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, Crown, LayoutDashboard, ListOrdered, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
+import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
+import { useI18n, useT, type Messages } from "../i18n/index.tsx";
 import { useAccounts, useLive, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
@@ -10,14 +11,14 @@ import { ChampionIcon, ProfileIcon } from "./icons.tsx";
 import { AccountDot, Segmented, Select } from "./ui.tsx";
 
 const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/matches", label: "Matches", icon: ListOrdered },
-  { to: "/champions", label: "Champions", icon: Swords },
-  { to: "/ranked", label: "Ranked", icon: Crown },
-  { to: "/activity", label: "Activity", icon: Activity },
-  { to: "/teammates", label: "Teammates", icon: Users },
-  { to: "/map", label: "Map", icon: MapIcon },
-];
+  { to: "/", key: "dashboard", icon: LayoutDashboard },
+  { to: "/matches", key: "matches", icon: ListOrdered },
+  { to: "/champions", key: "champions", icon: Swords },
+  { to: "/ranked", key: "ranked", icon: Crown },
+  { to: "/activity", key: "activity", icon: Activity },
+  { to: "/teammates", key: "teammates", icon: Users },
+  { to: "/map", key: "map", icon: MapIcon },
+] as const satisfies { to: string; key: keyof Messages["nav"]; icon: unknown }[];
 
 type Theme = "system" | "light" | "dark";
 
@@ -44,6 +45,7 @@ function useTheme() {
 }
 
 export function Layout() {
+  const { t, language, setLanguage } = useI18n();
   const { pathname } = useLocation();
   const { search, filters, set } = useFilters();
   const accounts = useAccounts();
@@ -61,10 +63,10 @@ export function Layout() {
         <div className="mb-5 flex items-center gap-2 px-2">
           <BarChart3 size={20} className="text-accent" />
           <span className="text-[15px] font-semibold tracking-tight">LeagueOfStats</span>
-          {status.data?.demo && <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold text-ink-2 uppercase">Demo</span>}
+          {status.data?.demo && <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold text-ink-2 uppercase">{t.nav.demo}</span>}
         </div>
         <nav className="space-y-0.5">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {NAV.map(({ to, key, icon: Icon }) => (
             <NavLink
               key={to}
               to={{ pathname: to, search }}
@@ -74,19 +76,19 @@ export function Layout() {
               }
             >
               <Icon size={16} />
-              {label}
+              {t.nav[key]}
             </NavLink>
           ))}
         </nav>
 
-        <div className="mt-6 mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">Accounts</div>
+        <div className="mt-6 mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{t.nav.accounts}</div>
         <div className="space-y-0.5">
           <button
             onClick={() => set({ account: null })}
             className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", !filters.account ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
           >
             <Users size={16} />
-            All accounts
+            {t.nav.allAccounts}
           </button>
           {accounts.data?.map((a) => (
             <button
@@ -104,7 +106,7 @@ export function Layout() {
               {liveSet.has(a.puuid) && (
                 <span className="flex items-center gap-1 text-[10px] font-semibold text-good-text uppercase">
                   <span className="size-1.5 animate-pulse rounded-full bg-good" />
-                  Live
+                  {t.nav.live}
                 </span>
               )}
             </button>
@@ -117,12 +119,23 @@ export function Layout() {
             className={({ isActive }) => clsx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm", isActive ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}
           >
             <Settings size={16} />
-            Settings
-            {status.data && !status.data.demo && status.data.queue.pending > 0 && <span className="tnum ml-auto text-xs text-ink-3">{status.data.queue.pending} to fetch</span>}
+            {t.nav.settings}
+            {status.data && !status.data.demo && status.data.queue.pending > 0 && <span className="tnum ml-auto text-xs text-ink-3">{t.nav.toFetch(status.data.queue.pending)}</span>}
           </NavLink>
+          <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
+            <Languages size={16} />
+            <span className="sr-only">{t.language.label}</span>
+            <select value={language} onChange={(e) => setLanguage(e.target.value as Language)} className="flex-1 cursor-pointer bg-transparent outline-none" aria-label={t.language.label}>
+              {Object.entries(LANGUAGES).map(([code, l]) => (
+                <option key={code} value={code}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button onClick={() => setTheme(nextTheme[theme])} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
             <ThemeIcon size={16} />
-            Theme: {theme}
+            {t.theme.label(t.theme[theme])}
           </button>
         </div>
       </aside>
@@ -139,9 +152,10 @@ export function Layout() {
 }
 
 function MobileNav({ search }: { search: string }) {
+  const { t, language, setLanguage } = useI18n();
   return (
-    <nav className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:hidden">
-      {[...NAV, { to: "/settings", label: "Settings", icon: Settings }].map(({ to, label, icon: Icon }) => (
+    <nav className="flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:hidden">
+      {[...NAV, { to: "/settings", key: "settings", icon: Settings } as const].map(({ to, key, icon: Icon }) => (
         <NavLink
           key={to}
           to={{ pathname: to, search }}
@@ -149,15 +163,28 @@ function MobileNav({ search }: { search: string }) {
           className={({ isActive }) => clsx("flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm", isActive ? "bg-accent-soft text-ink" : "text-ink-2")}
         >
           <Icon size={15} />
-          {label}
+          {t.nav[key]}
         </NavLink>
       ))}
+      <select
+        value={language}
+        onChange={(e) => setLanguage(e.target.value as Language)}
+        aria-label={t.language.label}
+        className="ml-auto shrink-0 rounded-lg bg-transparent px-2 py-1.5 text-sm text-ink-2 outline-none"
+      >
+        {Object.entries(LANGUAGES).map(([code]) => (
+          <option key={code} value={code}>
+            {code.toUpperCase()}
+          </option>
+        ))}
+      </select>
     </nav>
   );
 }
 
 /** One row of filters above everything they scope. Date range first. */
 function FilterBar() {
+  const t = useT();
   const { filters, set } = useFilters();
   const accounts = useAccounts();
   const { data: statics } = useStatic();
@@ -166,36 +193,36 @@ function FilterBar() {
     <div className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 md:px-6">
         <Segmented
-          label="Date range"
+          label={t.filters.dateRange}
           value={filters.range}
           onChange={(range: RangeKey) => set({ range })}
-          options={Object.entries(RANGES).map(([value, r]) => ({ value: value as RangeKey, label: r.label }))}
+          options={(Object.keys(RANGES) as RangeKey[]).map((value) => ({ value, label: t.filters.ranges[value] }))}
         />
-        <Select aria-label="Account" value={filters.account ?? ""} onChange={(e) => set({ account: e.target.value || null })}>
-          <option value="">All accounts</option>
+        <Select aria-label={t.filters.account} value={filters.account ?? ""} onChange={(e) => set({ account: e.target.value || null })}>
+          <option value="">{t.nav.allAccounts}</option>
           {accounts.data?.map((a) => (
             <option key={a.puuid} value={a.puuid}>
               {a.gameName}#{a.tagLine}
             </option>
           ))}
         </Select>
-        <Select aria-label="Queue" value={filters.queue} onChange={(e) => set({ queue: e.target.value as QueueGroup })}>
-          {Object.entries(QUEUE_GROUPS).map(([value, g]) => (
+        <Select aria-label={t.filters.queue} value={filters.queue} onChange={(e) => set({ queue: e.target.value as QueueGroup })}>
+          {(Object.keys(QUEUE_GROUPS) as QueueGroup[]).map((value) => (
             <option key={value} value={value}>
-              {g.label}
+              {t.queueGroups[value]}
             </option>
           ))}
         </Select>
-        <Select aria-label="Role" value={filters.role ?? ""} onChange={(e) => set({ role: (e.target.value || null) as Position | null })}>
-          <option value="">All roles</option>
+        <Select aria-label={t.filters.role} value={filters.role ?? ""} onChange={(e) => set({ role: (e.target.value || null) as Position | null })}>
+          <option value="">{t.filters.allRoles}</option>
           {POSITIONS.map((p) => (
             <option key={p} value={p}>
-              {POSITION_LABELS[p]}
+              {t.positions[p]}
             </option>
           ))}
         </Select>
         {filters.champion && (
-          <button onClick={() => set({ champion: null })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-accent-soft pr-2 pl-1 text-sm text-ink" title="Remove the champion filter">
+          <button onClick={() => set({ champion: null })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-accent-soft pr-2 pl-1 text-sm text-ink" title={t.filters.removeChampion}>
             <ChampionIcon id={filters.champion} size={22} />
             {championName(statics, filters.champion)}
             <X size={14} className="text-ink-2" />

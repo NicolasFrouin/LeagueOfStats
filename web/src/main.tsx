@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout.tsx";
+import { I18nProvider } from "./i18n/index.tsx";
 import "./index.css";
 import { Activity } from "./pages/Activity.tsx";
 import { ChampionDetail } from "./pages/ChampionDetail.tsx";
@@ -20,22 +21,24 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWind
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="matches" element={<Matches />} />
-            <Route path="matches/:matchId" element={<MatchDetail />} />
-            <Route path="champions" element={<Champions />} />
-            <Route path="champions/:championId" element={<ChampionDetail />} />
-            <Route path="ranked" element={<Ranked />} />
-            <Route path="activity" element={<Activity />} />
-            <Route path="teammates" element={<Teammates />} />
-            <Route path="map" element={<MapPage />} />
-            <Route path="settings" element={<Settings />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <I18nProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="matches" element={<Matches />} />
+              <Route path="matches/:matchId" element={<MatchDetail />} />
+              <Route path="champions" element={<Champions />} />
+              <Route path="champions/:championId" element={<ChampionDetail />} />
+              <Route path="ranked" element={<Ranked />} />
+              <Route path="activity" element={<Activity />} />
+              <Route path="teammates" element={<Teammates />} />
+              <Route path="map" element={<MapPage />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -2,12 +2,13 @@ import { isQueueGroup, POSITIONS, type Position, type QueueGroup } from "@los/sh
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
+/** Date ranges; their names are in the dictionaries (filters.ranges). */
 export const RANGES = {
-  "7d": { label: "7 days", days: 7 },
-  "30d": { label: "30 days", days: 30 },
-  "90d": { label: "90 days", days: 90 },
-  "1y": { label: "1 year", days: 365 },
-  all: { label: "All time", days: null },
+  "7d": { days: 7 },
+  "30d": { days: 30 },
+  "90d": { days: 90 },
+  "1y": { days: 365 },
+  all: { days: null },
 } as const;
 export type RangeKey = keyof typeof RANGES;
 

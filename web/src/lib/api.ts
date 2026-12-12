@@ -1,6 +1,8 @@
 import type {
   AccountDto,
   AddAccountRequest,
+  ApiErrorBody,
+  ErrorCode,
   GameRow,
   LiveGameDto,
   MapEventDto,
@@ -13,6 +15,18 @@ import type {
   TeammatesDto,
 } from "@los/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useI18n } from "../i18n/index.tsx";
+
+/** An error the server explained: `code` and `params` let the UI word it in the viewer's language. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: ErrorCode,
+    readonly params: Record<string, string | number> = {},
+  ) {
+    super(message);
+  }
+}
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
@@ -20,16 +34,24 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `${response.status} ${response.statusText}`);
+    const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+    throw new ApiError(body?.error ?? `${response.status} ${response.statusText}`, body?.code, body?.params);
   }
   return response.status === 204 || response.status === 202 ? (undefined as T) : ((await response.json()) as T);
 }
 
 const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
 
-export const useStatic = () =>
-  useQuery({ queryKey: ["static"], queryFn: () => api<StaticDataDto>("/static"), staleTime: Infinity, retry: 2 });
+/** Champion, item, rune and spell names in the viewer's language. */
+export function useStatic() {
+  const { ddragonLocale } = useI18n();
+  return useQuery({
+    queryKey: ["static", ddragonLocale],
+    queryFn: () => api<StaticDataDto>(`/static?locale=${ddragonLocale}`),
+    staleTime: Infinity,
+    retry: 2,
+  });
+}
 
 export const useStatus = (refetchInterval = 10_000) =>
   useQuery({ queryKey: ["status"], queryFn: () => api<StatusDto>("/status"), refetchInterval });

@@ -1,4 +1,5 @@
 import type { StaticDataDto } from "@los/shared";
+import type { Messages } from "../i18n/en.tsx";
 
 const CDN = "https://ddragon.leagueoflegends.com/cdn";
 
@@ -7,7 +8,7 @@ export const MAP_IMAGE = `${CDN}/6.8.1/img/map/map11.png`;
 export const MAP_BOUNDS = { minX: -120, minY: -120, maxX: 14870, maxY: 14980 };
 
 export function championName(data: StaticDataDto | undefined, id: number | null | undefined) {
-  if (!id) return "Unknown";
+  if (!id) return "?";
   return data?.champions[id]?.name ?? `#${id}`;
 }
 
@@ -41,16 +42,7 @@ export function profileIcon(data: StaticDataDto | undefined, id: number) {
   return data ? `${CDN}/${data.version}/img/profileicon/${id}.png` : null;
 }
 
-export function queueName(data: StaticDataDto | undefined, queueId: number) {
-  const known: Record<number, string> = {
-    420: "Ranked Solo",
-    440: "Ranked Flex",
-    400: "Normal Draft",
-    430: "Normal Blind",
-    490: "Quickplay",
-    450: "ARAM",
-    1700: "Arena",
-    700: "Clash",
-  };
-  return known[queueId] ?? data?.queues[queueId] ?? (queueId === 0 ? "Custom" : `Queue ${queueId}`);
+/** Common queues are translated; Riot describes the rest in English only. */
+export function queueName(t: Messages, data: StaticDataDto | undefined, queueId: number) {
+  return t.queues.names[queueId] ?? data?.queues[queueId] ?? t.queues.unknown(queueId);
 }
