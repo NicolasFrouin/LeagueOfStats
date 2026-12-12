@@ -619,6 +619,27 @@ export const en = {
     emptyBody: "Rune stats come from every mode but Arena.",
   },
 
+  progress: {
+    title: "Progress",
+    subtitle: (window: number) => `Mean of the last ${window} games, per account`,
+    metric: "Metric",
+    metrics: {
+      csPerMin: "CS per minute",
+      gd10: "Gold lead at 10 min",
+      damagePerMin: "Damage per minute",
+      visionPerMin: "Vision per minute",
+      deaths: "Deaths per game",
+      kp: "Kill participation",
+    } as Record<"csPerMin" | "gd10" | "damagePerMin" | "visionPerMin" | "deaths" | "kp", string>,
+    summary: (n: number, last: string, first: string) => `Last ${n} games: ${last} · first ${n}: ${first}`,
+    better: "better",
+    worse: "worse",
+    thisGame: "this game",
+    rolling: (window: number) => `Last ${window} games`,
+    rollingLower: (window: number) => `last ${window} games`,
+    notEnough: "No games with this metric in this slice",
+  },
+
   items: {
     title: "Items",
     subtitle: (games: number, timed: number) => `${count(games, "game", "games")} · ${int(timed)} with purchase times · Arena left out`,

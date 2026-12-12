@@ -619,6 +619,27 @@ export const fr: Messages = {
     emptyBody: "Les stats de runes viennent de tous les modes sauf l'Arène.",
   },
 
+  progress: {
+    title: "Progression",
+    subtitle: (window) => `Moyenne des ${window} dernières parties, par compte`,
+    metric: "Mesure",
+    metrics: {
+      csPerMin: "CS par minute",
+      gd10: "Avance en or à 10 min",
+      damagePerMin: "Dégâts par minute",
+      visionPerMin: "Vision par minute",
+      deaths: "Morts par partie",
+      kp: "Participation aux kills",
+    },
+    summary: (n, last, first) => `${n} dernières parties : ${last} · ${n} premières : ${first}`,
+    better: "mieux",
+    worse: "moins bien",
+    thisGame: "cette partie",
+    rolling: (window) => `${window} dernières parties`,
+    rollingLower: (window) => `${window} dernières parties`,
+    notEnough: "Aucune partie avec cette mesure sur cette sélection",
+  },
+
   items: {
     title: "Objets",
     subtitle: (games, timed) => `${count(games, "partie", "parties")} · ${int(timed)} avec les heures d'achat · Arène exclue`,

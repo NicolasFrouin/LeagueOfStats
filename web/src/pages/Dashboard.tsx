@@ -15,6 +15,7 @@ import { championName } from "../lib/ddragon.ts";
 import { rangeStart, useFilters } from "../lib/filters.ts";
 import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
+import { ProgressChart } from "../charts/progress.tsx";
 
 export function NoAccounts() {
   const t = useT();
@@ -149,6 +150,8 @@ export function Dashboard() {
               </ChartCard>
             )}
           </div>
+
+          <ProgressChart rows={rows} accounts={byPuuid} stale={stale} />
 
           <div className="grid gap-4 xl:grid-cols-2">
             <ChartCard
