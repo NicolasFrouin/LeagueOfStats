@@ -1,7 +1,20 @@
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, normalizeUsername, USERNAME_PATTERN, type ManagedUserDto, type Role, type UserDto } from "@los/shared";
-import { and, asc, count, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import {
+  INVITE_DAYS,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  normalizeUsername,
+  RESET_HOURS,
+  USERNAME_PATTERN,
+  type InviteDto,
+  type InviteInfoDto,
+  type InviteLinkDto,
+  type ManagedUserDto,
+  type Role,
+  type UserDto,
+} from "@los/shared";
+import { and, asc, count, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { accounts, sessions, userAccounts, users } from "../db/schema.ts";
+import { accounts, invites, sessions, userAccounts, users } from "../db/schema.ts";
 import { UserError } from "../sync/engine.ts";
 
 export const SESSION_DAYS = 30;
@@ -166,4 +179,98 @@ export function renameUser(db: Db, userId: number, rawUsername: string) {
 
 export function deleteUser(db: Db, userId: number) {
   db.delete(users).where(eq(users.id, userId)).run();
+}
+
+// --- One-time links ---
+
+const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
+
+type InviteRow = typeof invites.$inferSelect;
+
+function inviteDto(db: Db, row: InviteRow): InviteDto {
+  return {
+    id: row.id,
+    kind: row.kind,
+    username: row.userId ? (findUser(db, row.userId)?.username ?? null) : null,
+    puuids: JSON.parse(row.puuids) as string[],
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+  };
+}
+
+function dropExpiredLinks(db: Db) {
+  db.delete(invites).where(lt(invites.expiresAt, Date.now())).run();
+}
+
+/** An invitation for someone new, who will see `puuids`. */
+export function createInvite(db: Db, puuids: string[]): InviteLinkDto {
+  dropExpiredLinks(db);
+  const token = newToken();
+  const now = Date.now();
+  const known = puuids.length ? db.select({ puuid: accounts.puuid }).from(accounts).where(inArray(accounts.puuid, puuids)).all().map((r) => r.puuid) : [];
+  const row = db
+    .insert(invites)
+    .values({ tokenHash: sha256(token), kind: "invite", puuids: JSON.stringify([...new Set(known)]), createdAt: now, expiresAt: now + INVITE_DAYS * 24 * 60 * 60 * 1000 })
+    .returning()
+    .get();
+  return { invite: inviteDto(db, row), token };
+}
+
+/** A new password link for a member; it replaces any earlier one for them. */
+export function createResetLink(db: Db, userId: number): InviteLinkDto {
+  dropExpiredLinks(db);
+  db.delete(invites).where(and(eq(invites.userId, userId), eq(invites.kind, "reset"))).run();
+  const token = newToken();
+  const now = Date.now();
+  const row = db
+    .insert(invites)
+    .values({ tokenHash: sha256(token), kind: "reset", userId, createdAt: now, expiresAt: now + RESET_HOURS * 60 * 60 * 1000 })
+    .returning()
+    .get();
+  return { invite: inviteDto(db, row), token };
+}
+
+export function listInvites(db: Db): InviteDto[] {
+  dropExpiredLinks(db);
+  return db.select().from(invites).orderBy(asc(invites.createdAt)).all().map((row) => inviteDto(db, row));
+}
+
+export function deleteInvite(db: Db, id: number) {
+  db.delete(invites).where(eq(invites.id, id)).run();
+}
+
+function liveLink(db: Db, token: string): InviteRow | null {
+  if (!token || token.length > 100) return null;
+  return db.select().from(invites).where(and(eq(invites.tokenHash, sha256(token)), gt(invites.expiresAt, Date.now()))).get() ?? null;
+}
+
+export function linkInfo(db: Db, token: string): InviteInfoDto | null {
+  const row = liveLink(db, token);
+  return row ? { kind: row.kind, username: row.userId ? (findUser(db, row.userId)?.username ?? null) : null, expiresAt: row.expiresAt } : null;
+}
+
+/**
+ * Uses a link: an invitation creates the member, a reset sets the password and signs that person out everywhere.
+ * The link is claimed (deleted) with no await between the check and the write, so it works exactly once.
+ */
+export async function acceptLink(db: Db, token: string, input: { username?: string; password: string }): Promise<UserDto> {
+  const found = liveLink(db, token);
+  if (!found) throw new UserError("inviteInvalid", "This link has expired or was already used.");
+  const username = found.kind === "invite" ? checkUsername(input.username ?? "") : null;
+  const passwordHash = await hash(checkPassword(input.password));
+
+  if (username && db.select().from(users).where(eq(users.username, username)).get()) throw new UserError("usernameTaken", "This username is taken.");
+  const claimed = db.delete(invites).where(and(eq(invites.id, found.id), gt(invites.expiresAt, Date.now()))).returning().get();
+  if (!claimed) throw new UserError("inviteInvalid", "This link has expired or was already used.");
+
+  if (claimed.kind === "reset") {
+    const user = claimed.userId ? findUser(db, claimed.userId) : null;
+    if (!user) throw new UserError("inviteInvalid", "This link has expired or was already used.");
+    db.update(users).set({ passwordHash }).where(eq(users.id, user.id)).run();
+    deleteSessions(db, user.id);
+    return toDto(user);
+  }
+  const user = db.insert(users).values({ username: username!, passwordHash, role: "member", createdAt: Date.now() }).returning().get();
+  setShared(db, user.id, JSON.parse(claimed.puuids) as string[]);
+  return toDto(user);
 }

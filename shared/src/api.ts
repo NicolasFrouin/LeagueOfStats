@@ -44,7 +44,8 @@ export type ErrorCode =
   | "setupDone"
   | "wrongPassword"
   | "cannotDeleteSelf"
-  | "userNotFound";
+  | "userNotFound"
+  | "inviteInvalid";
 
 export interface ApiErrorBody {
   /** English message, for logs and anything that does not know the code. */

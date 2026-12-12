@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createFirstAdmin, createUser } from "../auth/users.ts";
 import { openDb } from "../db/client.ts";
-import { accounts } from "../db/schema.ts";
+import { accounts, invites } from "../db/schema.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { RiotClient } from "../riot/client.ts";
 import { StaticData } from "../riot/ddragon.ts";
@@ -38,6 +38,18 @@ const post = (body: unknown, cookie?: string, method = "POST") => ({
 
 async function signIn(app: ReturnType<typeof setup>["app"], username: string, password: string) {
   const response = await app.request("/api/auth/login", post({ username, password }));
+  return { response, cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "" };
+}
+
+/** The admin makes an invitation; returns its token. */
+async function invite(app: ReturnType<typeof setup>["app"], admin: string, puuids: string[]) {
+  const response = await app.request("/api/invites", post({ puuids }, admin));
+  expect(response.status).toBe(201);
+  return ((await response.json()) as { token: string }).token;
+}
+
+async function accept(app: ReturnType<typeof setup>["app"], token: string, body: { username?: string; password: string }) {
+  const response = await app.request(`/api/auth/invite/${token}`, post(body));
   return { response, cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "" };
 }
 
@@ -114,10 +126,10 @@ describe("signing in", () => {
     const { db, app } = setup();
     await createFirstAdmin(db, { username: "nico", password: "correct horse" });
     const { cookie } = await signIn(app, "nico", "correct horse");
-    const request = post({ username: "eve", password: "password1", puuids: [] }, cookie);
-    const response = await app.request("http://stats.example.com/api/users", { ...request, headers: { ...request.headers, Origin: "https://evil.example" } });
+    const request = post({ puuids: [] }, cookie);
+    const response = await app.request("http://stats.example.com/api/invites", { ...request, headers: { ...request.headers, Origin: "https://evil.example" } });
     expect(response.status).toBe(403);
-    const same = await app.request("http://stats.example.com/api/users", { ...request, headers: { ...request.headers, Origin: "http://stats.example.com" } });
+    const same = await app.request("http://stats.example.com/api/invites", { ...request, headers: { ...request.headers, Origin: "http://stats.example.com" } });
     expect(same.status).toBe(201);
   });
 });
@@ -128,11 +140,12 @@ describe("members", () => {
     withAccounts(db);
     await createFirstAdmin(db, { username: "nico", password: "correct horse" });
     const admin = (await signIn(app, "nico", "correct horse")).cookie;
-    const created = await app.request("/api/users", post({ username: "Friend", password: "friend pass", puuids: ["puuid-1"] }, admin));
-    expect(created.status).toBe(201);
-    const { id } = (await created.json()) as { id: number };
-    const member = (await signIn(app, "friend", "friend pass")).cookie;
-    return { db, app, admin, member, id };
+    const token = await invite(app, admin, ["puuid-1"]);
+    const joined = await accept(app, token, { username: "Friend", password: "friend pass" });
+    expect(joined.response.status).toBe(201);
+    const { user } = (await joined.response.json()) as { user: { id: number; username: string; role: string } };
+    expect(user).toMatchObject({ username: "friend", role: "member" });
+    return { db, app, admin, member: joined.cookie, id: user.id };
   }
 
   test("see only the accounts shared with them, everywhere", async () => {
@@ -159,17 +172,27 @@ describe("members", () => {
     expect((await app.request("/api/accounts/puuid-1", { method: "DELETE", headers: { Cookie: member } })).status).toBe(403);
     expect((await app.request("/api/users", { headers: { Cookie: member } })).status).toBe(403);
     expect((await app.request(`/api/users/${id}`, post({ puuids: ["other-1"] }, member, "PATCH"))).status).toBe(403);
+    expect((await app.request("/api/invites", post({ puuids: ["other-1"] }, member))).status).toBe(403);
+    expect((await app.request(`/api/users/${id}/reset-link`, post({}, member))).status).toBe(403);
   });
 
-  test("the admin changes what a member sees, and a password reset signs the member out", async () => {
+  test("the admin changes what a member sees", async () => {
     const { app, admin, member, id } = await adminAndMember();
     expect((await app.request(`/api/users/${id}`, post({ puuids: ["other-1"] }, admin, "PATCH"))).status).toBe(204);
     const list = (await (await app.request("/api/accounts", { headers: { Cookie: member } })).json()) as { puuid: string }[];
     expect(list.map((a) => a.puuid)).toEqual(["other-1"]);
+  });
 
-    expect((await app.request(`/api/users/${id}`, post({ password: "new friend pass" }, admin, "PATCH"))).status).toBe(204);
+  test("a reset link sets a new password and signs the member out everywhere", async () => {
+    const { app, admin, member, id } = await adminAndMember();
+    const link = await app.request(`/api/users/${id}/reset-link`, post({}, admin));
+    const { token } = (await link.json()) as { token: string };
+    expect(await (await app.request(`/api/auth/invite/${token}`)).json()).toMatchObject({ kind: "reset", username: "friend" });
+    const reset = await accept(app, token, { password: "new friend pass" });
+    expect(reset.response.status).toBe(201);
     expect((await app.request("/api/accounts", { headers: { Cookie: member } })).status).toBe(401);
-    expect((await signIn(app, "friend", "new friend pass")).response.status).toBe(200);
+    expect((await app.request("/api/accounts", { headers: { Cookie: reset.cookie } })).status).toBe(200);
+    expect((await signIn(app, "friend", "friend pass")).response.status).toBe(401);
   });
 
   test("removing a tracked account removes it from every member", async () => {
@@ -192,7 +215,7 @@ describe("members", () => {
     const self = users.find((u) => u.role === "admin")!;
     expect(await (await app.request(`/api/users/${self.id}`, { method: "DELETE", headers: { Cookie: admin } })).json()).toMatchObject({ code: "cannotDeleteSelf" });
     // Without the current password, a session alone cannot change the admin's password.
-    expect((await app.request(`/api/users/${self.id}`, post({ password: "taken over" }, admin, "PATCH"))).status).toBe(403);
+    expect((await app.request(`/api/users/${self.id}/reset-link`, post({}, admin))).status).toBe(403);
   });
 
   test("usernames and passwords are checked", async () => {
@@ -204,12 +227,59 @@ describe("members", () => {
   });
 });
 
+describe("invitation links", () => {
+  async function asAdmin() {
+    const { db, app } = setup();
+    withAccounts(db);
+    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+    return { db, app, admin: (await signIn(app, "nico", "correct horse")).cookie };
+  }
+
+  test("work once", async () => {
+    const { app, admin } = await asAdmin();
+    const token = await invite(app, admin, ["puuid-1"]);
+    expect(await (await app.request(`/api/auth/invite/${token}`)).json()).toMatchObject({ kind: "invite", username: null });
+    expect((await accept(app, token, { username: "first", password: "password1" })).response.status).toBe(201);
+    const again = await accept(app, token, { username: "second", password: "password2" });
+    expect(again.response.status).toBe(400);
+    expect(await again.response.json()).toMatchObject({ code: "inviteInvalid" });
+    expect((await app.request(`/api/auth/invite/${token}`)).status).toBe(404);
+  });
+
+  test("used twice at the same time, make one account", async () => {
+    const { app, admin } = await asAdmin();
+    const token = await invite(app, admin, []);
+    const results = await Promise.all([accept(app, token, { username: "one", password: "password1" }), accept(app, token, { username: "two", password: "password2" })]);
+    expect(results.map((r) => r.response.status).sort()).toEqual([201, 400]);
+  });
+
+  test("a taken username keeps the link usable", async () => {
+    const { app, admin } = await asAdmin();
+    const token = await invite(app, admin, []);
+    expect(await (await accept(app, token, { username: "nico", password: "password1" })).response.json()).toMatchObject({ code: "usernameTaken" });
+    expect((await accept(app, token, { username: "other", password: "password1" })).response.status).toBe(201);
+  });
+
+  test("expire, and can be revoked", async () => {
+    const { db, app, admin } = await asAdmin();
+    const expired = await invite(app, admin, []);
+    db.update(invites).set({ expiresAt: Date.now() - 1 }).run();
+    expect((await app.request(`/api/auth/invite/${expired}`)).status).toBe(404);
+    expect((await accept(app, expired, { username: "late", password: "password1" })).response.status).toBe(400);
+
+    const revoked = await invite(app, admin, []);
+    const [pending] = (await (await app.request("/api/invites", { headers: { Cookie: admin } })).json()) as { id: number }[];
+    expect((await app.request(`/api/invites/${pending.id}`, { method: "DELETE", headers: { Cookie: admin } })).status).toBe(204);
+    expect((await app.request(`/api/auth/invite/${revoked}`)).status).toBe(404);
+  });
+});
+
 describe("demo", () => {
   test("needs no sign-in and cannot be changed", async () => {
     const { app } = setup({ demo: true });
     expect(await (await app.request("/api/auth/me")).json()).toMatchObject({ user: { role: "admin" } });
     expect((await app.request("/api/accounts")).status).toBe(200);
-    expect(await (await app.request("/api/users", post({ username: "x1", password: "password1", puuids: [] }))).json()).toMatchObject({ code: "demoReadOnly" });
+    expect(await (await app.request("/api/invites", post({ puuids: [] }))).json()).toMatchObject({ code: "demoReadOnly" });
   });
 });
 

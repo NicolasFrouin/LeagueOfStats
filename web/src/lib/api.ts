@@ -1,6 +1,9 @@
 import type {
-  CreateUserRequest,
+  AcceptInviteRequest,
   Credentials,
+  InviteDto,
+  InviteInfoDto,
+  InviteLinkDto,
   ManagedUserDto,
   MeDto,
   UpdateOwnAccountRequest,
@@ -169,15 +172,42 @@ export function useAuth() {
 
 export const useUsers = (enabled: boolean) => useQuery({ queryKey: ["users"], queryFn: () => api<ManagedUserDto[]>("/users"), enabled });
 
+export const useInvites = (enabled: boolean) => useQuery({ queryKey: ["invites"], queryFn: () => api<InviteDto[]>("/invites"), enabled });
+
 export function useUserMutations() {
   const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: ["users"] });
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["users"] }), client.invalidateQueries({ queryKey: ["invites"] })]);
   return {
-    create: useMutation({ mutationFn: (body: CreateUserRequest) => api<void>("/users", { method: "POST", body: JSON.stringify(body) }), onSuccess: refresh }),
     update: useMutation({
       mutationFn: ({ id, ...body }: UpdateUserRequest & { id: number }) => api<void>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
       onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: number) => api<void>(`/users/${id}`, { method: "DELETE" }), onSuccess: refresh }),
+    invite: useMutation({ mutationFn: (puuids: string[]) => api<InviteLinkDto>("/invites", { method: "POST", body: JSON.stringify({ puuids }) }), onSuccess: refresh }),
+    resetLink: useMutation({ mutationFn: (id: number) => api<InviteLinkDto>(`/users/${id}/reset-link`, { method: "POST" }), onSuccess: refresh }),
+    revoke: useMutation({ mutationFn: (id: number) => api<void>(`/invites/${id}`, { method: "DELETE" }), onSuccess: refresh }),
   };
 }
+
+/** What a one-time link is for; null when it expired or was used. */
+export const useLinkInfo = (token: string) =>
+  useQuery({
+    queryKey: ["link", token],
+    queryFn: () => api<InviteInfoDto>(`/auth/invite/${encodeURIComponent(token)}`).catch((error) => (error instanceof ApiError && error.code === "inviteInvalid" ? null : Promise.reject(error))),
+    retry: false,
+  });
+
+export function useAcceptLink(token: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: AcceptInviteRequest) => api<MeDto>(`/auth/invite/${encodeURIComponent(token)}`, { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: (me) => {
+      // Leave the link's address: reloading it would only say it was used.
+      window.history.replaceState(null, "", "/");
+      switchUser(client, me);
+    },
+  });
+}
+
+/** The address to send for a link. */
+export const linkUrl = (token: string) => `${window.location.origin}/invite/${token}`;

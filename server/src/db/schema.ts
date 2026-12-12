@@ -230,3 +230,22 @@ export const userAccounts = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
 );
+
+/**
+ * One-time links the admin sends: an invitation creates a member who sees `puuids`; a reset sets a new password for
+ * `userId`. Only the SHA-256 of the link's token is kept, and a link is deleted once used.
+ */
+export const invites = sqliteTable(
+  "invites",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    tokenHash: text("token_hash").notNull().unique(),
+    kind: text("kind", { enum: ["invite", "reset"] }).notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+    /** JSON array of the accounts an invitation shares. */
+    puuids: text("puuids").notNull().default("[]"),
+    createdAt: integer("created_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("invites_user_idx").on(t.userId)],
+);

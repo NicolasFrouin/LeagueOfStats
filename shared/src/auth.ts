@@ -32,14 +32,46 @@ export interface Credentials {
   password: string;
 }
 
-export interface CreateUserRequest extends Credentials {
+/** The admin changes what a member sees. */
+export interface UpdateUserRequest {
   puuids: string[];
 }
 
-/** The admin resets a password or changes what a member sees. */
-export interface UpdateUserRequest {
-  password?: string;
-  puuids?: string[];
+/** How long a link works. */
+export const INVITE_DAYS = 7;
+export const RESET_HOURS = 24;
+
+export type LinkKind = "invite" | "reset";
+
+/** A link not used yet, as the admin sees it; the link itself is shown once, when it is made. */
+export interface InviteDto {
+  id: number;
+  kind: LinkKind;
+  /** Whose password a reset link changes. */
+  username: string | null;
+  /** The accounts an invitation shares. */
+  puuids: string[];
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface InviteLinkDto {
+  invite: InviteDto;
+  /** Goes in the link: /invite/<token>. Only its hash is stored. */
+  token: string;
+}
+
+/** What the person opening a link needs to know. */
+export interface InviteInfoDto {
+  kind: LinkKind;
+  username: string | null;
+  expiresAt: number;
+}
+
+/** Opening an invitation: username and password; a reset link: password only. */
+export interface AcceptInviteRequest {
+  username?: string;
+  password: string;
 }
 
 /** Anyone changes their own username or password, with their current password. */

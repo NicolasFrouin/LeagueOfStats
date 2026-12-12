@@ -1,12 +1,12 @@
-import { MAX_ACCOUNTS, MIN_PASSWORD_LENGTH, PLATFORMS, type AccountDto, type ErrorCode, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
+import { INVITE_DAYS, MAX_ACCOUNTS, PLATFORMS, RESET_HOURS, type AccountDto, type ErrorCode, type InviteLinkDto, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
 import clsx from "clsx";
-import { AlertTriangle, CheckCircle2, KeyRound, LogOut, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Link2, LogOut, RefreshCw, Trash2, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ProfileIcon } from "../components/icons.tsx";
 import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select } from "../components/ui.tsx";
 import { LanguageSelect } from "../components/Layout.tsx";
 import { useI18n, useT, type Messages } from "../i18n/index.tsx";
-import { ApiError, useAccountMutations, useAccounts, useAuth, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
+import { ApiError, linkUrl, useAccountMutations, useAccounts, useAuth, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
 import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
 
 /** The server's English message, unless it sent a code this language can word. */
@@ -229,28 +229,15 @@ function AccountChips({ accounts, selected, onToggle, disabled }: { accounts: Ac
 
 const toggle = (list: string[], puuid: string) => (list.includes(puuid) ? list.filter((p) => p !== puuid) : [...list, puuid]);
 
-/** The admin's list of people: who sees which account, password resets, deletion, and a form to add someone. */
+/** The admin's list of people: who sees which account, reset links, deletion, invitations and the links not used yet. */
 function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }) {
   const t = useT();
   const users = useUsers(true);
-  const { create, update, remove } = useUserMutations();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const invites = useInvites(true);
+  const { update, remove, invite, revoke } = useUserMutations();
   const [shared, setShared] = useState<string[]>([]);
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    create.mutate(
-      { username, password, puuids: shared },
-      {
-        onSuccess: () => {
-          setUsername("");
-          setPassword("");
-          setShared([]);
-        },
-      },
-    );
-  };
+  const [made, setMade] = useState<InviteLinkDto | null>(null);
+  const names = new Map(accounts.map((a) => [a.puuid, a.gameName]));
 
   return (
     <Card>
@@ -261,48 +248,94 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
         ))}
       </ul>
       {(update.error || remove.error) && <p className="px-4 pb-2 text-sm text-bad-text">{errorOf(t, update.error ?? remove.error)}</p>}
-      <form onSubmit={submit} className="space-y-3 border-t border-line px-4 py-4">
-        <div className="text-sm font-medium text-ink">{t.users.addTitle}</div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t.auth.username} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" autoCapitalize="none" />
-          <Field label={t.auth.password} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" hint={t.auth.passwordHint(MIN_PASSWORD_LENGTH)} />
+
+      <div className="space-y-3 border-t border-line px-4 py-4">
+        <div>
+          <div className="text-sm font-medium text-ink">{t.users.inviteTitle}</div>
+          <p className="mt-0.5 text-xs text-ink-2">{t.users.inviteBody}</p>
         </div>
         <div className="space-y-1.5">
           <div className="text-xs text-ink-2">{t.users.sees}</div>
           {accounts.length ? <AccountChips accounts={accounts} selected={shared} onToggle={(puuid) => setShared(toggle(shared, puuid))} /> : <p className="text-sm text-ink-3">{t.users.noAccounts}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary" type="submit" disabled={create.isPending || !username || !password}>
-            {create.isPending ? t.users.adding : t.users.add}
+          <Button
+            variant="primary"
+            disabled={invite.isPending}
+            onClick={() =>
+              invite.mutate(shared, {
+                onSuccess: (link) => {
+                  setMade(link);
+                  setShared([]);
+                },
+              })
+            }
+          >
+            <Link2 size={14} /> {invite.isPending ? t.users.making : t.users.makeLink}
           </Button>
-          {create.error && <span className="text-sm text-bad-text">{errorOf(t, create.error)}</span>}
+          {invite.error && <span className="text-sm text-bad-text">{errorOf(t, invite.error)}</span>}
         </div>
-      </form>
+        {made && <LinkBox link={made} />}
+      </div>
+
+      {!!invites.data?.length && (
+        <div className="border-t border-line px-4 py-3">
+          <div className="mb-1.5 text-xs text-ink-2">{t.users.pending}</div>
+          <ul className="space-y-1">
+            {invites.data.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span className="text-ink">{i.kind === "invite" ? t.users.pendingInvite : t.users.pendingReset(i.username ?? "?")}</span>
+                {i.kind === "invite" && (
+                  <span className="text-xs text-ink-2">
+                    {t.users.sees} {i.puuids.length ? i.puuids.map((p) => names.get(p) ?? "?").join(", ") : t.users.nothing}
+                  </span>
+                )}
+                <span className="text-xs text-ink-3">{t.users.expires(timeAgo(i.expiresAt))}</span>
+                <Button variant="ghost" className="ml-auto" onClick={() => revoke.mutate(i.id, { onSuccess: () => setMade((m) => (m?.invite.id === i.id ? null : m)) })}>
+                  {t.users.revoke}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Card>
+  );
+}
+
+/** A freshly made link, with a copy button: only its hash is kept, so it cannot be shown again later. */
+function LinkBox({ link }: { link: InviteLinkDto }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const url = linkUrl(link.token);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Without clipboard access (plain http), the link stays selectable in the field.
+    }
+  };
+  return (
+    <div className="space-y-1.5 rounded-lg bg-surface-2 px-3 py-2.5">
+      <div className="text-xs text-ink-2">{t.users.linkReady}</div>
+      <div className="flex gap-2">
+        <input readOnly value={url} onFocus={(e) => e.target.select()} className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent" />
+        <Button onClick={copy}>
+          {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t.users.copied : t.users.copy}
+        </Button>
+      </div>
+      <div className="text-xs text-ink-3">{link.invite.kind === "invite" ? t.users.inviteValid(INVITE_DAYS) : t.users.resetValid(RESET_HOURS)}</div>
+    </div>
   );
 }
 
 function UserRow({ user, me, accounts, onShare, onRemove }: { user: ManagedUserDto; me: UserDto; accounts: AccountDto[]; onShare: (puuids: string[]) => void; onRemove: () => void }) {
   const t = useT();
-  const { update } = useUserMutations();
-  const [resetting, setResetting] = useState(false);
-  const [password, setPassword] = useState("");
-  const [done, setDone] = useState(false);
+  const { resetLink } = useUserMutations();
+  const [made, setMade] = useState<InviteLinkDto | null>(null);
   const self = user.id === me.id;
-
-  const reset = (e: FormEvent) => {
-    e.preventDefault();
-    update.mutate(
-      { id: user.id, password },
-      {
-        onSuccess: () => {
-          setResetting(false);
-          setPassword("");
-          setDone(true);
-        },
-      },
-    );
-  };
 
   return (
     <li className="space-y-2 px-4 py-3">
@@ -313,8 +346,8 @@ function UserRow({ user, me, accounts, onShare, onRemove }: { user: ManagedUserD
         <span className="text-xs text-ink-3">{user.lastSeenAt ? t.users.lastSeen(timeAgo(user.lastSeenAt)) : t.users.neverSeen}</span>
         {!self && (
           <span className="ml-auto flex gap-1">
-            <Button variant="ghost" onClick={() => setResetting(!resetting)}>
-              <KeyRound size={14} /> {t.users.resetPassword}
+            <Button variant="ghost" disabled={resetLink.isPending} onClick={() => resetLink.mutate(user.id, { onSuccess: setMade })}>
+              <KeyRound size={14} /> {t.users.resetLink}
             </Button>
             <Button
               variant="danger"
@@ -334,27 +367,8 @@ function UserRow({ user, me, accounts, onShare, onRemove }: { user: ManagedUserD
       ) : (
         <p className="text-sm text-ink-3">{t.users.noAccounts}</p>
       )}
-      {resetting && (
-        <form onSubmit={reset} className="flex flex-wrap items-end gap-2">
-          <Field
-            label={t.users.newPasswordFor(user.username)}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
-            className="min-w-56 flex-1"
-            autoFocus
-          />
-          <Button variant="primary" type="submit" disabled={update.isPending || !password}>
-            {t.users.save}
-          </Button>
-          <Button variant="ghost" type="button" onClick={() => setResetting(false)}>
-            {t.users.cancel}
-          </Button>
-          {update.error && <span className="w-full text-sm text-bad-text">{errorOf(t, update.error)}</span>}
-        </form>
-      )}
-      {done && !resetting && <p className="text-sm text-good-text">{t.users.passwordReset}</p>}
+      {resetLink.error && <p className="text-sm text-bad-text">{errorOf(t, resetLink.error)}</p>}
+      {made && <LinkBox link={made} />}
     </li>
   );
 }

@@ -7,6 +7,7 @@ import { Spinner } from "./components/ui.tsx";
 import { I18nProvider } from "./i18n/index.tsx";
 import { switchUser, useMe, whenSignedOut } from "./lib/api.ts";
 import "./index.css";
+import { AcceptInvite } from "./pages/AcceptInvite.tsx";
 import { Activity } from "./pages/Activity.tsx";
 import { ChampionDetail } from "./pages/ChampionDetail.tsx";
 import { Champions } from "./pages/Champions.tsx";
@@ -25,9 +26,11 @@ whenSignedOut(() => {
   if (queryClient.getQueryData<{ user: unknown }>(["me"])?.user) switchUser(queryClient, { user: null, setupRequired: false });
 });
 
-/** Nothing of the app, not even its requests, until someone is signed in. */
+/** Nothing of the app, not even its requests, until someone is signed in. An invitation link opens its own page. */
 function SignedIn({ children }: { children: ReactNode }) {
   const me = useMe();
+  const link = window.location.pathname.match(/^\/invite\/([^/]+)$/);
+  if (link) return <AcceptInvite token={decodeURIComponent(link[1])} />;
   if (me.isPending) return <Spinner />;
   if (!me.data?.user) return <SignIn setup={!!me.data?.setupRequired} />;
   return children;

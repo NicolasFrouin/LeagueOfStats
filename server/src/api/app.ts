@@ -1,10 +1,10 @@
 import {
   isPlatform,
   normalizeUsername,
+  type AcceptInviteRequest,
   type AccountDto,
   type AddAccountRequest,
   type ApiErrorBody,
-  type CreateUserRequest,
   type Credentials,
   type MeDto,
   type Platform,
@@ -22,15 +22,20 @@ import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { Throttle } from "../auth/throttle.ts";
 import {
+  acceptLink,
   checkPassword,
   checkUsername,
   createFirstAdmin,
+  createInvite,
+  createResetLink,
   createSession,
-  createUser,
+  deleteInvite,
   deleteSession,
   deleteSessions,
   deleteUser,
   findUser,
+  linkInfo,
+  listInvites,
   listUsers,
   renameUser,
   SESSION_DAYS,
@@ -68,8 +73,9 @@ type Env = { Variables: { user: UserDto; token?: string } };
 const COOKIE = "los_session";
 /** Demo data is generated: no sign-in, and everything that would change it is refused. */
 const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin" };
-/** Reachable signed out: the healthcheck and signing in itself. */
+/** Reachable signed out: the healthcheck, signing in itself, and the one-time links. */
 const PUBLIC = new Set(["/health", "/auth/me", "/auth/login", "/auth/setup", "/auth/logout"]);
+const isPublic = (path: string) => PUBLIC.has(path) || /^\/auth\/invite\/[^/]+$/.test(path);
 const WINDOW = 15 * 60 * 1000;
 
 const refused = (error: string, code: ApiErrorBody["code"]): ApiErrorBody => ({ error, code });
@@ -125,7 +131,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
       c.set("user", DEMO_USER);
       return next();
     }
-    if (PUBLIC.has(c.req.path.replace(/^\/api/, ""))) return next();
+    if (isPublic(c.req.path.replace(/^\/api/, ""))) return next();
     const token = getCookie(c, COOKIE);
     const session = sessionUser(db, token);
     if (!session || !token) return c.json(refused("Sign in first.", "unauthenticated"), 401);
@@ -178,6 +184,20 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.body(null, 204);
   });
 
+  /** What a one-time link is for, before using it; an unknown, used or expired link is a 404. */
+  api.get("/auth/invite/:token", (c) => {
+    const info = linkInfo(db, c.req.param("token") ?? "");
+    return info ? c.json(info) : c.json(refused("This link has expired or was already used.", "inviteInvalid"), 404);
+  });
+
+  /** Uses a link (creates the account, or sets the new password) and signs in. */
+  api.post("/auth/invite/:token", writable, async (c) => {
+    const request = await body<AcceptInviteRequest>(c);
+    const user = await acceptLink(db, c.req.param("token") ?? "", { username: request.username, password: String(request.password ?? "") });
+    startSession(c, createSession(db, user.id));
+    return c.json({ user, setupRequired: false } satisfies MeDto, 201);
+  });
+
   /** Your own username or password; the current password is asked again, and a new one signs your other browsers out. */
   api.patch("/auth/account", writable, async (c) => {
     const me = c.get("user");
@@ -203,30 +223,32 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
 
   api.get("/users", admin, (c) => c.json(demo ? [] : listUsers(db)));
 
-  api.post("/users", admin, writable, async (c) => {
-    const request = await body<CreateUserRequest>(c);
-    const user = await createUser(db, {
-      username: String(request.username ?? ""),
-      password: String(request.password ?? ""),
-      role: "member",
-      puuids: Array.isArray(request.puuids) ? request.puuids.map(String) : [],
-    });
-    return c.json(user, 201);
-  });
-
+  /** Which accounts a member sees. Accounts are created by invitation only: the admin never knows a password. */
   api.patch("/users/:id", admin, writable, async (c) => {
     const target = findUser(db, Number(c.req.param("id")));
     if (!target) return c.json(refused("No such user.", "userNotFound"), 404);
     const request = await body<UpdateUserRequest>(c);
-    // Your own password goes through /auth/account, which asks for the current one: a stolen session cannot lock you out.
-    if (request.password !== undefined && target.id === c.get("user").id) {
-      return c.json(refused("Change your own password in Your account.", "forbidden"), 403);
-    }
     if (Array.isArray(request.puuids) && target.role === "member") setShared(db, target.id, request.puuids.map(String));
-    if (request.password !== undefined) {
-      await setPassword(db, target.id, String(request.password));
-      deleteSessions(db, target.id);
-    }
+    return c.body(null, 204);
+  });
+
+  /** A link that lets a member choose a new password. Not for yourself: Your account asks for the current one. */
+  api.post("/users/:id/reset-link", admin, writable, (c) => {
+    const target = findUser(db, Number(c.req.param("id")));
+    if (!target) return c.json(refused("No such user.", "userNotFound"), 404);
+    if (target.id === c.get("user").id) return c.json(refused("Change your own password in Your account.", "forbidden"), 403);
+    return c.json(createResetLink(db, target.id), 201);
+  });
+
+  api.get("/invites", admin, (c) => c.json(demo ? [] : listInvites(db)));
+
+  api.post("/invites", admin, writable, async (c) => {
+    const request = await body<UpdateUserRequest>(c);
+    return c.json(createInvite(db, Array.isArray(request.puuids) ? request.puuids.map(String) : []), 201);
+  });
+
+  api.delete("/invites/:id", admin, writable, (c) => {
+    deleteInvite(db, Number(c.req.param("id")));
     return c.body(null, 204);
   });
 

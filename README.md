@@ -99,12 +99,17 @@ still count each account's own line.
 Everyone signs in with a username and password. The first account is the **admin**: it is created
 from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start (on Coolify, the generated
 `SERVICE_USER_BASICAUTH` / `SERVICE_PASSWORD_BASICAUTH`), or, when those are empty, by the first
-person to open the app. Only the admin adds or removes League accounts and creates users; in
-**Settings › Users** it picks which League accounts each person sees. Everyone else sees only those
-accounts, on every page and in the API, and can change their own username and password.
+person to open the app. Only the admin adds or removes League accounts and invites people.
+
+People join by invitation: in **Settings › Users**, the admin picks which League accounts the person
+will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and
+chooses their own username and password, so the admin never knows it. A forgotten password works the
+same way, with a reset link valid 24 hours. The admin can change later which accounts each person
+sees. Everyone else sees only those accounts, on every page and in the API, and can change their own
+username and password.
 
 Passwords are hashed with Argon2id. A session is a random token in an HttpOnly, SameSite=Lax cookie
-(the database keeps only its SHA-256) that lasts 30 days from the last visit. Ten wrong passwords
+that lasts 30 days from the last visit; the database keeps only SHA-256 hashes of sessions and links. Ten wrong passwords
 for a username lock it for 15 minutes. A password change signs that person out of their other
 browsers. The demo needs no sign-in and cannot be changed.
 
