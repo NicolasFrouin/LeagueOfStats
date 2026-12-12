@@ -56,7 +56,8 @@ export function useFilters() {
         (prev) => {
           const next = new URLSearchParams(prev);
           for (const [key, value] of Object.entries(patch)) {
-            const isDefault = value === null || value === "all" || (key === "range" && value === DEFAULT_RANGE);
+            // Each filter has its own default: "all" for the queue, 90 days for the range (where "all" is a real choice).
+            const isDefault = value === null || (key === "range" ? value === DEFAULT_RANGE : value === "all");
             if (isDefault) next.delete(key);
             else next.set(key, String(value));
           }
