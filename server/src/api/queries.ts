@@ -2,6 +2,7 @@ import { PARTICIPANT_STAT_KEYS, type ParticipantStatKey } from "@los/shared";
 import type {
   GameRow,
   ItemGameDto,
+  RuneGameDto,
   MapEventDto,
   MasteryDto,
   MatchDetailDto,
@@ -184,6 +185,7 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
     primaryStyle: p.primary_style,
     subStyle: p.sub_style,
     runes: JSON.parse(p.runes),
+    shards: JSON.parse(p.shards ?? "[]"),
     roleBoundItem: p.role_bound_item ?? 0,
     questRole: (p.quest_role as QuestRole | null) ?? null,
     questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
@@ -368,6 +370,29 @@ export function itemGames(db: Db, f: Filters, keep: (itemId: number, t: number) 
     duration: r.game_duration,
     items: JSON.parse(r.items),
     buys: r.has_timeline ? (buys.get(`${r.match_id}:${r.participant_id}`) ?? []) : null,
+  }));
+}
+
+/** Runes of the tracked players' games, newest first; Arena has augments instead and is left out. */
+export function runeGames(db: Db, f: Filters): RuneGameDto[] {
+  const where = whereSql(f);
+  const rows = db.$client
+    .query(
+      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.keystone, p.primary_style, p.sub_style, p.runes, p.shards
+       FROM participants p JOIN matches m ON m.match_id = p.match_id
+       WHERE ${where.sql} AND m.game_mode != 'CHERRY' AND p.keystone > 0 ORDER BY m.game_start DESC`,
+    )
+    .all(...where.params) as Row[];
+  return rows.map((r) => ({
+    matchId: r.match_id,
+    puuid: r.puuid,
+    championId: r.champion_id,
+    win: !!r.win,
+    keystone: r.keystone,
+    primaryStyle: r.primary_style,
+    subStyle: r.sub_style,
+    runes: JSON.parse(r.runes),
+    shards: JSON.parse(r.shards ?? "[]"),
   }));
 }
 

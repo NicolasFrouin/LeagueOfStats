@@ -76,6 +76,8 @@ export const participants = sqliteTable(
     primaryStyle: integer("primary_style").notNull(),
     subStyle: integer("sub_style").notNull(),
     runes: text("runes", { mode: "json" }).$type<number[]>().notNull(),
+    /** Stat shards: offense, flex, defense. Empty for games stored before they were extracted. */
+    shards: text("shards", { mode: "json" }).$type<number[]>().notNull().default([]),
     opponentParticipantId: integer("opponent_participant_id"),
     gold10: integer("gold10"),
     cs10: integer("cs10"),

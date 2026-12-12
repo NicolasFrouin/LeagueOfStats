@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `shards` text DEFAULT '[]' NOT NULL;

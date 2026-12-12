@@ -85,6 +85,43 @@ function detailedStats(o: { minutes: number; role: string; kills: number; damage
   };
 }
 
+/** A few common rune pages per role: [primary tree, its four runes, secondary tree, its two runes]. */
+const RUNE_PAGES: Record<string, [number, number[], number, number[]][]> = {
+  TOP: [
+    [8000, [8010, 9111, 9104, 8299], 8400, [8444, 8242]],
+    [8400, [8437, 8446, 8429, 8451], 8000, [9111, 9105]],
+  ],
+  JUNGLE: [
+    [8000, [8010, 9111, 9105, 8014], 8100, [8143, 8135]],
+    [8100, [8112, 8139, 8140, 8135], 8300, [8304, 8347]],
+  ],
+  MIDDLE: [
+    [8200, [8229, 8226, 8210, 8237], 8100, [8139, 8135]],
+    [8100, [8112, 8139, 8140, 8135], 8200, [8226, 8237]],
+    [8000, [8010, 9111, 9104, 8014], 8100, [8126, 8135]],
+  ],
+  BOTTOM: [
+    [8000, [8008, 9111, 9104, 8017], 8100, [8139, 8135]],
+    [8000, [8021, 9111, 9104, 8014], 8300, [8304, 8345]],
+  ],
+  UTILITY: [
+    [8200, [8214, 8226, 8210, 8237], 8400, [8444, 8453]],
+    [8400, [8439, 8446, 8463, 8451], 8300, [8345, 8347]],
+    [8300, [8360, 8306, 8345, 8347], 8400, [8463, 8453]],
+  ],
+};
+
+function runePage(role: string) {
+  const [primary, runes, sub, subRunes] = pick(RUNE_PAGES[role] ?? RUNE_PAGES.MIDDLE);
+  return {
+    styles: [
+      { description: "primaryStyle", style: primary, selections: runes.map((perk) => ({ perk })) },
+      { description: "subStyle", style: sub, selections: subRunes.map((perk) => ({ perk })) },
+    ],
+    statPerks: { offense: pick([5008, 5005, 5007]), flex: pick([5008, 5010, 5001]), defense: pick([5011, 5013, 5001]) },
+  };
+}
+
 type Building = { type: "TOWER_BUILDING" | "INHIBITOR_BUILDING"; tower?: string; x: number; y: number };
 const tower = (kind: string, x: number, y: number): Building => ({ type: "TOWER_BUILDING", tower: kind, x, y });
 const inhibitor = (x: number, y: number): Building => ({ type: "INHIBITOR_BUILDING", x, y });
@@ -357,12 +394,7 @@ async function main() {
         item6: 3340,
         summoner1Id: 4,
         summoner2Id: role === "JUNGLE" ? 11 : role === "TOP" ? 12 : role === "UTILITY" ? 3 : role === "BOTTOM" ? 7 : 14,
-        perks: {
-          styles: [
-            { description: "primaryStyle", style: 8100, selections: [{ perk: 8112 }, { perk: 8139 }, { perk: 8138 }, { perk: 8135 }] },
-            { description: "subStyle", style: 8000, selections: [{ perk: 9111 }, { perk: 8014 }] },
-          ],
-        },
+        perks: runePage(role),
         challenges: { soloKills: int(0, Math.max(0, kills - 2)), controlWardsPlaced: int(0, 6) },
         ...detailedStats({ minutes, role, kills, damage, taken, gold, cs }),
       });

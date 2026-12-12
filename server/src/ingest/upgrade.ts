@@ -6,9 +6,9 @@ import { reextractMatch } from "./store.ts";
 /**
  * Bump when `extract` computes something new: on the next start, every stored game is re-extracted from its raw JSON,
  * so stats tables catch up without refetching anything from Riot.
- * 1: first release. 2: role quests. 3: item purchases.
+ * 1: first release. 2: role quests. 3: item purchases. 4: stat shards.
  */
-export const EXTRACT_VERSION = 3;
+export const EXTRACT_VERSION = 4;
 const KEY = "extract_version";
 
 export function extractedVersion(db: Db): number {

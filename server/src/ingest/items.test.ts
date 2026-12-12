@@ -1,10 +1,10 @@
 import { itemKind } from "@los/shared";
 import { describe, expect, test } from "bun:test";
-import { itemGames } from "../api/queries.ts";
+import { itemGames, matchDetail, runeGames } from "../api/queries.ts";
 import { parseFilters } from "../api/filters.ts";
 import { openDb } from "../db/client.ts";
 import type { TimelineEventDto } from "../riot/types.ts";
-import { match, timeline } from "../test/fixtures.ts";
+import { match, participant, timeline } from "../test/fixtures.ts";
 import { purchasesOf } from "./extract.ts";
 import { storeMatch } from "./store.ts";
 
@@ -77,5 +77,23 @@ describe("itemGames", () => {
     ]);
     expect(games[1].buys).toBeNull();
     expect(games[1].items).toHaveLength(7);
+  });
+});
+
+describe("runes", () => {
+  test("keeps each player's runes and stat shards, for the stats and the match page", () => {
+    const db = openDb(":memory:");
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1));
+    players[0].perks = {
+      styles: [
+        { description: "primaryStyle", style: 8000, selections: [{ perk: 8010 }, { perk: 9111 }, { perk: 9104 }, { perk: 8299 }] },
+        { description: "subStyle", style: 8400, selections: [{ perk: 8444 }, { perk: 8242 }] },
+      ],
+      statPerks: { offense: 5005, flex: 5008, defense: 5011 },
+    };
+    storeMatch(db, match({}, players));
+    const [game] = runeGames(db, parseFilters({}, ["puuid-1"]));
+    expect(game).toMatchObject({ keystone: 8010, primaryStyle: 8000, subStyle: 8400, runes: [8010, 9111, 9104, 8299, 8444, 8242], shards: [5005, 5008, 5011] });
+    expect(matchDetail(db, "EUW1_1", new Map())!.participants[0].shards).toEqual([5005, 5008, 5011]);
   });
 });

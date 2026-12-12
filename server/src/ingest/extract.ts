@@ -146,6 +146,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       primaryStyle: primary?.style ?? 0,
       subStyle: sub?.style ?? 0,
       runes: [...(primary?.selections ?? []), ...(sub?.selections ?? [])].map((s) => s.perk),
+      shards: p.perks?.statPerks ? [p.perks.statPerks.offense, p.perks.statPerks.flex, p.perks.statPerks.defense] : [],
       opponentParticipantId: opponents.length === 1 ? opponents[0].participantId : null,
       gold10: f10?.totalGold ?? null,
       cs10: f10 ? f10.minionsKilled + f10.jungleMinionsKilled : null,

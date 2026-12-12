@@ -83,6 +83,20 @@ export interface ItemGameDto {
   buys: [number, number][] | null;
 }
 
+/** One tracked player's runes in one game, for the rune stats. */
+export interface RuneGameDto {
+  matchId: string;
+  puuid: string;
+  championId: number;
+  win: boolean;
+  keystone: number;
+  primaryStyle: number;
+  subStyle: number;
+  /** Primary tree runes (keystone first), then the two secondary ones. */
+  runes: number[];
+  shards: number[];
+}
+
 /** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */
 export interface ItemDetailsDto {
   version: string;
@@ -94,7 +108,8 @@ export interface StaticDataDto {
   champions: Record<number, { key: string; name: string }>;
   /** `kind` is missing from data cached before it existed. */
   items: Record<number, { name: string; gold: number; kind?: ItemKind }>;
-  runes: Record<number, { name: string; icon: string }>;
+  /** Trees, runes and stat shards. A rune knows its tree and row (0 is the keystone row), and has a short description. */
+  runes: Record<number, { name: string; icon: string; desc?: string; tree?: number; row?: number }>;
   spells: Record<number, { key: string; name: string }>;
   queues: Record<number, string>;
 }
@@ -214,6 +229,8 @@ export interface ParticipantDetail {
   primaryStyle: number;
   subStyle: number;
   runes: number[];
+  /** Offense, flex and defense stat shards; empty when unknown. */
+  shards: number[];
   roleBoundItem: number;
   questRole: QuestRole | null;
   questDone: boolean | null;

@@ -94,7 +94,7 @@ export interface ParticipantDto {
   summoner2Id: number;
   /** The role quest slot: the quest item, its reward, the bot lane's boots or the support's Control Ward. */
   roleBoundItem?: number;
-  perks: { styles: PerkStyleDto[] };
+  perks: { styles: PerkStyleDto[]; statPerks?: { offense: number; flex: number; defense: number } };
   challenges?: Partial<Record<string, number>>;
   /** The other end-of-game stats (damage by type, healing, casts…), read by name for the match page. */
   [stat: string]: unknown;

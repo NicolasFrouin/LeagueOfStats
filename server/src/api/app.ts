@@ -383,6 +383,8 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.json(q.itemGames(db, parseFilters(c.req.query(), visible(c)), keep));
   });
 
+  api.get("/runes", (c) => c.json(q.runeGames(db, parseFilters(c.req.query(), visible(c)))));
+
   api.get("/map-events", (c) => c.json(q.mapEvents(db, parseFilters(c.req.query(), visible(c)))));
 
   app.route("/api", api);

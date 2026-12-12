@@ -119,10 +119,41 @@ export function SpellIcon({ id, size = 18 }: { id: number; size?: number }) {
   return <Img src={spellIcon(data, id)} alt={data?.spells[id]?.name ?? t.icons.spell} size={size} rounded="rounded" />;
 }
 
-export function RuneIcon({ id, size = 18 }: { id: number; size?: number }) {
+/** A rune, tree or stat shard; pointing at a rune (or tapping it) shows what it does. */
+export function RuneIcon({ id, size = 18, className }: { id: number; size?: number; className?: string }) {
   const { data } = useStatic();
   const t = useT();
-  return <Img src={runeIcon(data, id)} alt={data?.runes[id]?.name ?? t.icons.rune} size={size} rounded="rounded-full" className="bg-transparent" />;
+  const rune = data?.runes[id];
+  const img = <Img src={runeIcon(data, id)} alt={rune?.name ?? t.icons.rune} title={rune ? "" : undefined} size={size} rounded="rounded-full" className={clsx("bg-transparent", className)} />;
+  if (!rune) return img;
+  return (
+    <HoverCard className="inline-flex shrink-0" content={() => <RuneCard id={id} />}>
+      {img}
+    </HoverCard>
+  );
+}
+
+function RuneCard({ id }: { id: number }) {
+  const { data } = useStatic();
+  const rune = data?.runes[id];
+  if (!rune) return null;
+  const tree = rune.tree ? data?.runes[rune.tree] : undefined;
+  return (
+    <div className="rounded-lg border border-line bg-surface p-3 text-xs shadow-lg">
+      <div className="flex items-center gap-2.5">
+        <Img src={runeIcon(data, id)} alt="" size={32} rounded="rounded-full" className="bg-transparent" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-ink">{rune.name}</div>
+          {tree && <div className="text-ink-2">{tree.name}</div>}
+        </div>
+      </div>
+      {rune.desc && (
+        <div className="mt-2 leading-relaxed text-ink-2">
+          <ItemText source={rune.desc} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ProfileIcon({ id, size = 28 }: { id: number; size?: number }) {

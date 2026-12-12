@@ -30,8 +30,21 @@ interface DDragonRuneTree {
   key: string;
   name: string;
   icon: string;
-  slots: { runes: { id: number; name: string; icon: string }[] }[];
+  slots: { runes: { id: number; name: string; icon: string; shortDesc?: string }[] }[];
 }
+
+/** Stat shards are not in runesReforged.json: their icons are fixed, their names written here. */
+const STAT_SHARDS: Record<number, { icon: string; en: string; fr: string }> = {
+  5008: { icon: "perk-images/StatMods/StatModsAdaptiveForceIcon.png", en: "Adaptive Force", fr: "Force adaptative" },
+  5005: { icon: "perk-images/StatMods/StatModsAttackSpeedIcon.png", en: "Attack Speed", fr: "Vitesse d'attaque" },
+  5007: { icon: "perk-images/StatMods/StatModsCDRScalingIcon.png", en: "Ability Haste", fr: "Accélération de compétence" },
+  5010: { icon: "perk-images/StatMods/StatModsMovementSpeedIcon.png", en: "Move Speed", fr: "Vitesse de déplacement" },
+  5001: { icon: "perk-images/StatMods/StatModsHealthScalingIcon.png", en: "Health Scaling", fr: "PV croissants" },
+  5011: { icon: "perk-images/StatMods/StatModsHealthPlusIcon.png", en: "Health", fr: "PV" },
+  5013: { icon: "perk-images/StatMods/StatModsTenacityIcon.png", en: "Tenacity and Slow Resist", fr: "Ténacité et résistance aux ralentissements" },
+  5002: { icon: "perk-images/StatMods/StatModsArmorIcon.png", en: "Armor", fr: "Armure" },
+  5003: { icon: "perk-images/StatMods/StatModsMagicResIcon.png", en: "Magic Resist", fr: "Résistance magique" },
+};
 interface DDragonSpell {
   key: string;
   id: string;
@@ -57,8 +70,11 @@ async function download(locale: string): Promise<StaticDataDto> {
   }
   for (const tree of runes) {
     data.runes[tree.id] = { name: tree.name, icon: tree.icon };
-    for (const slot of tree.slots) for (const r of slot.runes) data.runes[r.id] = { name: r.name, icon: r.icon };
+    tree.slots.forEach((slot, row) => {
+      for (const r of slot.runes) data.runes[r.id] = { name: r.name, icon: r.icon, desc: r.shortDesc, tree: tree.id, row };
+    });
   }
+  for (const [id, shard] of Object.entries(STAT_SHARDS)) data.runes[Number(id)] = { name: locale.startsWith("fr") ? shard.fr : shard.en, icon: shard.icon };
   for (const s of Object.values(spells.data)) data.spells[Number(s.key)] = { key: s.id, name: s.name };
   for (const q of queues) {
     if (q.description) data.queues[q.queueId] = q.description.replace(/ games$/, "").replace(/^5v5 /, "");

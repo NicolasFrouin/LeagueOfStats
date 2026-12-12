@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router";
 import { ChartCard, TooltipBox } from "../charts/kit.tsx";
 import { DamageByTypeChart, GoldDiffChart, LaneChart, MapPlot, mapTime, type DamageRow, type MapHighlight, type MapPoint } from "../charts/match.tsx";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "../components/icons.tsx";
+import { RunePage } from "../components/runes.tsx";
 import { AccountDot, Button, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useMatch, useStatic } from "../lib/api.ts";
@@ -162,6 +163,14 @@ export function MatchDetail() {
               </div>
             </Card>
             <SkillOrder skills={timeline.skills[focus.participantId] ?? []} />
+            {focus.keystone > 0 && (
+              <Card>
+                <CardHeader title={t.runes.of(name(focus))} />
+                <div className="px-4 pb-4">
+                  <RunePage primaryStyle={focus.primaryStyle} subStyle={focus.subStyle} runes={focus.runes} shards={focus.shards} />
+                </div>
+              </Card>
+            )}
             <Objectives
               objectives={timeline.objectives}
               focusTeam={focus.teamId}
@@ -247,7 +256,18 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[920px] text-sm">
+        {/* Fixed column widths, the same in both teams' tables, so their columns line up. */}
+        <table className="w-full min-w-[1080px] table-fixed text-sm">
+          <colgroup>
+            <col />
+            <col className="w-20" />
+            <col className="w-20" />
+            <col className="w-52" />
+            <col className="w-16" />
+            <col className="w-16" />
+            <col className="w-20" />
+            <col className="w-[272px]" />
+          </colgroup>
           <thead className="text-xs text-ink-2">
             <tr>
               <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
