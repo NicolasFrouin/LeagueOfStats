@@ -91,7 +91,7 @@ export function MatchDetail() {
               <Result win={focus.win} remake={m.remake} />
             </div>
             <div className="text-sm text-ink-2">
-              {queueName(t, statics, m.queueId)} · {dateTime(m.start)} · {clock(m.duration)} · {t.match.patch(m.patch)}
+              {queueName(t, statics, m.queueId, m.gameMode)} · {dateTime(m.start)} · {clock(m.duration)} · {t.match.patch(m.patch)}
             </div>
           </div>
           <div className="ml-auto flex flex-wrap gap-6 text-sm">

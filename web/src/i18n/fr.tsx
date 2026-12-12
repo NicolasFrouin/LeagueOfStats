@@ -114,7 +114,9 @@ export const fr: Messages = {
       720: "Clash ARAM",
       1700: "Arène",
       1710: "Arène",
+      1750: "Arène",
     },
+    modes: { CHERRY: "Arène", ARAM: "ARAM", URF: "URF", ONEFORALL: "Un pour tous", NEXUSBLITZ: "Raid du Nexus", STRAWBERRY: "Essaim", ULTBOOK: "Grimoire ultime", CLASSIC: "Faille de l'invocateur" },
     unknown: (id) => `File ${id}`,
   },
 

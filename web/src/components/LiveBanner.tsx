@@ -39,7 +39,7 @@ export function LiveBanner({ account }: { account: string | null }) {
                 {a?.gameName ?? t.live.account} · {championName(statics, g.championId)}
               </div>
               <div className="text-xs text-ink-2">
-                {queueName(t, statics, g.queueId)} · {g.gameStartTime ? clock((now - g.gameStartTime) / 1000) : t.live.loading}
+                {queueName(t, statics, g.queueId, g.gameMode)} · {g.gameStartTime ? clock((now - g.gameStartTime) / 1000) : t.live.loading}
               </div>
             </div>
             <div className="ml-auto flex gap-4">

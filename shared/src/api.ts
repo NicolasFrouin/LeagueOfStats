@@ -154,6 +154,8 @@ export interface MatchListItem {
   start: number;
   duration: number;
   queueId: number;
+  /** CLASSIC, ARAM, CHERRY (Arena)…: names a queue Riot has not listed yet. */
+  gameMode: string;
   patch: string;
   remake: boolean;
   /** The tracked accounts in this game that match the filters; more than one when they played together. */

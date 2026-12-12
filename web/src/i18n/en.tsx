@@ -114,7 +114,10 @@ export const en = {
       720: "ARAM Clash",
       1700: "Arena",
       1710: "Arena",
+      1750: "Arena",
     } as Record<number, string>,
+    /** For queues Riot has not named yet, by game mode. */
+    modes: { CHERRY: "Arena", ARAM: "ARAM", URF: "URF", ONEFORALL: "One for All", NEXUSBLITZ: "Nexus Blitz", STRAWBERRY: "Swarm", ULTBOOK: "Ultimate Spellbook", CLASSIC: "Summoner's Rift" } as Record<string, string>,
     unknown: (id: number) => `Queue ${id}`,
   },
 

@@ -30,7 +30,10 @@ export function accountRegion(platform: Platform): Exclude<Region, "sea"> {
   return region === "sea" ? "asia" : region;
 }
 
-/** Queue filters. Their names are translated in the UI. */
+/**
+ * Queue filters. Their names are translated in the UI. A group may also match by game mode: Riot opens new Arena
+ * queues (1750…) before listing them, but every Arena game is mode CHERRY.
+ */
 export const QUEUE_GROUPS = {
   all: { queues: null },
   ranked: { queues: [420, 440] },
@@ -38,9 +41,9 @@ export const QUEUE_GROUPS = {
   flex: { queues: [440] },
   normal: { queues: [400, 430, 490] },
   aram: { queues: [450, 100, 720, 2400] },
-  arena: { queues: [1700, 1710] },
+  arena: { queues: [1700, 1710, 1750], modes: ["CHERRY"] },
   other: { queues: null },
-} as const satisfies Record<string, { queues: readonly number[] | null }>;
+} as const satisfies Record<string, { queues: readonly number[] | null; modes?: readonly string[] }>;
 
 export type QueueGroup = keyof typeof QUEUE_GROUPS;
 
@@ -51,6 +54,10 @@ export function isQueueGroup(value: string): value is QueueGroup {
 /** Queues listed by name in some group; "other" is everything else. */
 export const GROUPED_QUEUES: readonly number[] = [
   ...new Set(Object.values(QUEUE_GROUPS).flatMap((g) => g.queues ?? [])),
+];
+/** Game modes some group matches whatever the queue. */
+export const GROUPED_MODES: readonly string[] = [
+  ...new Set(Object.values(QUEUE_GROUPS).flatMap((g) => ("modes" in g ? g.modes : []))),
 ];
 
 export const RANKED_QUEUE_TYPES = {

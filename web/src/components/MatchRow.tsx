@@ -28,8 +28,8 @@ export function MatchRow({ match: m, accounts, search }: { match: MatchListItem;
 
       <div className="w-28 shrink-0">
         {!mixed && <Result win={first.win} remake={m.remake} />}
-        <div className="mt-0.5 truncate text-xs text-ink" title={queueName(t, statics, m.queueId)}>
-          {queueName(t, statics, m.queueId)}
+        <div className="mt-0.5 truncate text-xs text-ink" title={queueName(t, statics, m.queueId, m.gameMode)}>
+          {queueName(t, statics, m.queueId, m.gameMode)}
         </div>
         <div className="text-xs text-ink-3" title={dateTime(m.start)}>
           {timeAgo(m.start)} · {clock(m.duration)}

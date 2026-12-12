@@ -42,7 +42,7 @@ export function profileIcon(data: StaticDataDto | undefined, id: number) {
   return data ? `${CDN}/${data.version}/img/profileicon/${id}.png` : null;
 }
 
-/** Common queues are translated; Riot describes the rest in English only. */
-export function queueName(t: Messages, data: StaticDataDto | undefined, queueId: number) {
-  return t.queues.names[queueId] ?? data?.queues[queueId] ?? t.queues.unknown(queueId);
+/** Common queues are translated; Riot describes the rest in English only; a queue it has not listed yet goes by its mode. */
+export function queueName(t: Messages, data: StaticDataDto | undefined, queueId: number, gameMode?: string) {
+  return t.queues.names[queueId] ?? data?.queues[queueId] ?? (gameMode ? t.queues.modes[gameMode] : undefined) ?? t.queues.unknown(queueId);
 }

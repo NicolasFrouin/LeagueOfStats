@@ -23,7 +23,7 @@ import { whereSql, type Filters } from "./filters.ts";
 type Row = Record<string, any>;
 
 const GAME_COLUMNS = `
-  p.match_id, p.puuid, m.game_start, m.game_duration, m.queue_id, m.patch, p.win, m.is_remake, p.team_id,
+  p.match_id, p.puuid, m.game_start, m.game_duration, m.queue_id, m.game_mode, m.patch, p.win, m.is_remake, p.team_id,
   p.champion_id, p.position, p.kills, p.deaths, p.assists, p.cs, p.gold, p.damage, p.damage_taken, p.vision,
   p.wards_placed, p.control_wards, p.kp, p.damage_share, p.largest_multi_kill, p.penta_kills, p.solo_kills,
   p.time_dead, p.first_blood, o.champion_id AS opp_champion,
@@ -132,6 +132,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
       start: first.start,
       duration: first.duration,
       queueId: first.queueId,
+      gameMode: (playersByMatch.get(matchId) ?? [])[0]?.game_mode ?? "",
       patch: first.patch,
       remake: first.remake,
       players,

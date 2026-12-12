@@ -4,7 +4,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { matchDetail, matchList, teammates } from "./queries.ts";
+import { games, matchDetail, matchList, teammates } from "./queries.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -82,5 +82,17 @@ describe("matchDetail", () => {
     expect(stats).toMatchObject({ kills: players[0].kills, totalDamageDealtToChampions: 15_000, magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12 });
     expect(stats).not.toHaveProperty("notAStat");
     expect(stats).not.toHaveProperty("trueDamageTaken");
+  });
+});
+
+describe("queue filters", () => {
+  test("Arena games count as Arena whatever their queue, and not as other", () => {
+    const db = openDb(":memory:");
+    const arena = match({ queueId: 1750, gameMode: "CHERRY" });
+    storeMatch(db, arena);
+    const ids = (queue: string) => games(db, parseFilters({ queue }, ["puuid-1"])).map((g) => g.matchId);
+    expect(ids("arena")).toEqual(["EUW1_1"]);
+    expect(ids("other")).toEqual([]);
+    expect(matchList(db, parseFilters({}, ["puuid-1"]), 20, 0).items[0].gameMode).toBe("CHERRY");
   });
 });

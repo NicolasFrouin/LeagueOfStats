@@ -1,4 +1,4 @@
-import { GROUPED_QUEUES, isQueueGroup, POSITIONS, QUEUE_GROUPS, type QueueGroup } from "@los/shared";
+import { GROUPED_MODES, GROUPED_QUEUES, isQueueGroup, POSITIONS, QUEUE_GROUPS, type QueueGroup } from "@los/shared";
 
 export interface Filters {
   puuids: string[];
@@ -41,11 +41,14 @@ export function whereSql(f: Filters): { sql: string; params: (string | number)[]
   clauses.push(`p.puuid IN (${f.puuids.map(() => "?").join(",")})`);
   params.push(...f.puuids);
 
-  const group = QUEUE_GROUPS[f.queue];
+  const group: { queues: readonly number[] | null; modes?: readonly string[] } = QUEUE_GROUPS[f.queue];
   if (group.queues) {
-    clauses.push(`m.queue_id IN (${group.queues.join(",")})`);
+    const modes = group.modes ?? [];
+    clauses.push(modes.length ? `(m.queue_id IN (${group.queues.join(",")}) OR m.game_mode IN (${modes.map(() => "?").join(",")}))` : `m.queue_id IN (${group.queues.join(",")})`);
+    params.push(...modes);
   } else if (f.queue === "other") {
-    clauses.push(`m.queue_id NOT IN (${GROUPED_QUEUES.join(",")})`);
+    clauses.push(`m.queue_id NOT IN (${GROUPED_QUEUES.join(",")}) AND m.game_mode NOT IN (${GROUPED_MODES.map(() => "?").join(",")})`);
+    params.push(...GROUPED_MODES);
   }
   if (f.from !== null) {
     clauses.push("m.game_start >= ?");
