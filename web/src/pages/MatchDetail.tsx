@@ -1,12 +1,12 @@
-import type { ParticipantDetail, Position, TeamDetail } from "@los/shared";
+import { PARTICIPANT_STAT_GROUPS, TIME_STATS, type ParticipantDetail, type ParticipantStatGroup, type Position, type TeamDetail, type TimelineObjective } from "@los/shared";
 import clsx from "clsx";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ChartCard, TooltipBox } from "../charts/kit.tsx";
-import { GoldDiffChart, LaneChart, MapPlot, mapTime, type MapPoint } from "../charts/match.tsx";
+import { DamageByTypeChart, GoldDiffChart, LaneChart, MapPlot, mapTime, type DamageRow, type MapHighlight, type MapPoint } from "../charts/match.tsx";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "../components/icons.tsx";
-import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
+import { AccountDot, Button, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useMatch, useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
@@ -21,6 +21,8 @@ export function MatchDetail() {
   const { data: statics } = useStatic();
   const tracked = match.data?.participants.filter((p) => p.colorSlot !== null) ?? [];
   const [focusId, setFocusId] = useState<number | null>(null);
+  const [hoveredObjective, setHoveredObjective] = useState<number | null>(null);
+  const [pinnedObjective, setPinnedObjective] = useState<number | null>(null);
 
   if (match.isLoading) return <Spinner />;
   if (!match.data) return <EmptyState title={t.match.notFound}>{t.match.notFoundBody}</EmptyState>;
@@ -31,6 +33,31 @@ export function MatchDetail() {
   const teams = [...m.teams].sort((a, b) => (a.teamId === focus.teamId ? -1 : b.teamId === focus.teamId ? 1 : 0));
   const timeline = m.timeline;
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
+  const onRift = m.gameMode === "CLASSIC";
+  // Focus team first, everywhere players are listed.
+  const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
+
+  const shown = timeline?.objectives[hoveredObjective ?? pinnedObjective ?? -1];
+  const highlight: MapHighlight | null =
+    shown && shown.x !== null && shown.y !== null
+      ? { x: shown.x, y: shown.y, label: `${objectiveLabel(t, shown)} · ${clock(shown.t / 1000)}`, ally: shown.teamId === focus.teamId }
+      : null;
+
+  const damageRows: DamageRow[] = players.map((p, i) => ({
+    key: String(p.participantId),
+    name: `${name(p)} · ${championName(statics, p.championId)}`,
+    label: (
+      <span className="flex min-w-0 items-center gap-2">
+        <ChampionIcon id={p.championId} size={20} />
+        <span className="truncate">{name(p)}</span>
+      </span>
+    ),
+    focus: p.participantId === focus.participantId,
+    newTeam: i > 0 && p.teamId !== players[i - 1].teamId,
+    dealt: [p.stats.physicalDamageDealtToChampions ?? 0, p.stats.magicDamageDealtToChampions ?? 0, p.stats.trueDamageDealtToChampions ?? 0],
+    taken: [p.stats.physicalDamageTaken ?? 0, p.stats.magicDamageTaken ?? 0, p.stats.trueDamageTaken ?? 0],
+  }));
+  const hasDamageTypes = damageRows.some((r) => r.dealt.some((v) => v > 0));
 
   const mapPoints: MapPoint[] = (timeline?.kills ?? []).flatMap((k, i) => {
     const kind = k.killer === focus.participantId ? "kill" : k.victim === focus.participantId ? "death" : null;
@@ -95,7 +122,7 @@ export function MatchDetail() {
       </Card>
 
       {timeline ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
           <GoldDiffChart points={timeline.goldDiff} team={focus.teamId} />
           <LaneChart
             me={timeline.frames[focus.participantId] ?? []}
@@ -116,7 +143,7 @@ export function MatchDetail() {
 
       {timeline && (
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <Card>
               <CardHeader title={t.match.build(name(focus))} subtitle={t.match.buildSubtitle} />
               <div className="flex flex-wrap gap-x-4 gap-y-3 px-4 pb-4">
@@ -135,19 +162,40 @@ export function MatchDetail() {
               </div>
             </Card>
             <SkillOrder skills={timeline.skills[focus.participantId] ?? []} />
-            <Objectives objectives={timeline.objectives} focusTeam={focus.teamId} />
+            <Objectives
+              objectives={timeline.objectives}
+              focusTeam={focus.teamId}
+              participants={m.participants}
+              mappable={onRift}
+              active={hoveredObjective ?? pinnedObjective}
+              pinned={pinnedObjective}
+              onHover={setHoveredObjective}
+              onPin={setPinnedObjective}
+            />
           </div>
-          {m.gameMode === "CLASSIC" ? (
-            <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} />
-          ) : (
-            <Card>
-              <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
-            </Card>
-          )}
+          <div className="min-w-0 space-y-4">
+            {onRift ? (
+              <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
+            ) : (
+              <Card>
+                <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
+              </Card>
+            )}
+            {hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
+          </div>
         </div>
       )}
+      {!timeline && hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
+
+      <AllStats players={players} focus={focus} onFocus={setFocusId} />
     </div>
   );
+}
+
+/** Dragons by their element ("Infernal Drake"), buildings by lane and tier ("Bot outer tower"), the rest by type. */
+function objectiveLabel(t: ReturnType<typeof useT>, o: TimelineObjective) {
+  if (o.type === "TOWER_BUILDING" || o.type === "INHIBITOR_BUILDING") return t.match.building(o.type, o.lane, o.tower);
+  return (o.subType ? t.objectives[o.subType] : undefined) ?? t.objectives[o.type] ?? o.type.replace(/_/g, " ").toLowerCase();
 }
 
 /** "1:20 before the lane opponent", when both completed their quest. */
@@ -316,24 +364,156 @@ function SkillOrder({ skills }: { skills: number[] }) {
   );
 }
 
-function Objectives({ objectives, focusTeam }: { objectives: { t: number; type: string; subType: string | null; teamId: number }[]; focusTeam: number }) {
+/**
+ * Pointing at an objective (or focusing it) shows where it was on the map; a click keeps it shown, for touch screens.
+ */
+function Objectives({
+  objectives,
+  focusTeam,
+  participants,
+  mappable,
+  active,
+  pinned,
+  onHover,
+  onPin,
+}: {
+  objectives: TimelineObjective[];
+  focusTeam: number;
+  participants: ParticipantDetail[];
+  mappable: boolean;
+  active: number | null;
+  pinned: number | null;
+  onHover: (index: number | null) => void;
+  onPin: (index: number | null) => void;
+}) {
   const t = useT();
-  /** Dragons by their element ("Infernal Drake"), everything else by type; unknown types fall back to Riot's name. */
-  const label = (o: (typeof objectives)[number]) =>
-    (o.subType ? t.objectives[o.subType] : undefined) ?? t.objectives[o.type] ?? o.type.replace(/_/g, " ").toLowerCase();
+  const { data: statics } = useStatic();
   return (
-    <ChartCard title={t.match.objectives} subtitle={t.match.objectivesSubtitle}>
+    <ChartCard title={t.match.objectives} subtitle={mappable ? t.match.objectivesSubtitle : undefined}>
       {!objectives.length && <EmptyState title={t.match.noObjectives} />}
-      <ul className="max-h-72 space-y-0.5 overflow-y-auto px-2 text-sm">
-        {objectives.map((o, i) => (
-          <li key={i} className="flex items-center gap-3 rounded px-2 py-1">
-            <span className="tnum w-10 text-xs text-ink-3">{clock(o.t / 1000)}</span>
-            <span className="inline-block size-2 rounded-full" style={{ background: o.teamId === focusTeam ? "var(--div-pos)" : "var(--div-neg)" }} />
-            <span className="text-ink">{label(o)}</span>
-            <span className="ml-auto text-xs text-ink-2">{o.teamId === focusTeam ? t.common.yourTeam : t.common.enemyTeam}</span>
-          </li>
-        ))}
+      <ul className="max-h-80 space-y-0.5 overflow-y-auto px-2 pb-2 text-sm">
+        {objectives.map((o, i) => {
+          const killer = o.killer ? participants.find((p) => p.participantId === o.killer) : undefined;
+          const content = (
+            <>
+              <span className="tnum w-10 shrink-0 text-xs text-ink-3">{clock(o.t / 1000)}</span>
+              <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: o.teamId === focusTeam ? "var(--div-pos)" : "var(--div-neg)" }} />
+              <span className="min-w-0 truncate text-ink">{objectiveLabel(t, o)}</span>
+              <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-ink-2">
+                {killer ? (
+                  <span title={t.match.lastHit(`${killer.gameName} · ${championName(statics, killer.championId)}`)} className="inline-flex">
+                    <ChampionIcon id={killer.championId} size={18} />
+                  </span>
+                ) : (
+                  o.type.endsWith("_BUILDING") && <span className="text-ink-3">{t.match.minions}</span>
+                )}
+                {o.teamId === focusTeam ? t.common.yourTeam : t.common.enemyTeam}
+              </span>
+            </>
+          );
+          const located = mappable && o.x !== null;
+          return (
+            <li key={i}>
+              {located ? (
+                <button
+                  type="button"
+                  aria-pressed={pinned === i}
+                  onPointerEnter={() => onHover(i)}
+                  onPointerLeave={() => onHover(null)}
+                  onFocus={() => onHover(i)}
+                  onBlur={() => onHover(null)}
+                  onClick={() => onPin(pinned === i ? null : i)}
+                  className={clsx("flex w-full items-center gap-3 rounded px-2 py-1 text-left", active === i ? "bg-surface-3" : "hover:bg-surface-2")}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="flex items-center gap-3 rounded px-2 py-1">{content}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </ChartCard>
+  );
+}
+
+/** Every listed end-of-game stat for the ten players, folded away until asked for. */
+function AllStats({ players, focus, onFocus }: { players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void }) {
+  const t = useT();
+  const { data: statics } = useStatic();
+  const [open, setOpen] = useState(false);
+  if (!players.some((p) => Object.keys(p.stats).length)) return null;
+  const firstEnemy = players.findIndex((p) => p.teamId !== players[0].teamId);
+  const cell = (i: number) => clsx(i === firstEnemy && "border-l border-line", players[i].participantId === focus.participantId && "bg-accent-soft");
+  return (
+    <Card>
+      <CardHeader
+        title={t.stats.title}
+        subtitle={t.stats.subtitle}
+        actions={
+          <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? t.stats.hide : t.stats.show}
+            <ChevronDown size={15} className={clsx("transition", open && "rotate-180")} />
+          </Button>
+        }
+      />
+      {open && (
+        <div className="overflow-x-auto pb-3">
+          <table className="tnum w-full min-w-[820px] text-xs">
+            <thead>
+              <tr>
+                <th scope="col" className="sticky left-0 z-10 bg-surface pl-4">
+                  <span className="sr-only">{t.common.player}</span>
+                </th>
+                {players.map((p, i) => (
+                  <th key={p.participantId} scope="col" className={clsx("px-1 py-2 font-normal", cell(i))}>
+                    <button type="button" onClick={() => onFocus(p.participantId)} title={`${p.gameName} · ${championName(statics, p.championId)}`} className="mx-auto flex flex-col items-center gap-1">
+                      <ChampionIcon id={p.championId} size={26} />
+                      <span className="flex max-w-[4.5rem] items-center gap-1 text-[11px] text-ink-2">
+                        <AccountDot slot={p.colorSlot} size={6} />
+                        <span className="truncate">{p.gameName || championName(statics, p.championId)}</span>
+                      </span>
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {(Object.entries(PARTICIPANT_STAT_GROUPS) as [ParticipantStatGroup, readonly (keyof ParticipantDetail["stats"])[]][]).map(([group, keys]) => {
+              const rows = keys.filter((key) => players.some((p) => p.stats[key] !== undefined));
+              if (!rows.length) return null;
+              return (
+                <tbody key={group}>
+                  <tr>
+                    <th scope="colgroup" colSpan={players.length + 1} className="px-4 pt-4 pb-1 text-left text-[11px] font-semibold tracking-wide text-ink-3 uppercase">
+                      {t.stats.groups[group]}
+                    </th>
+                  </tr>
+                  {rows.map((key) => {
+                    const values = players.map((p) => p.stats[key]);
+                    const max = Math.max(...values.map((v) => v ?? 0));
+                    return (
+                      <tr key={key} className="border-t border-line">
+                        <th scope="row" className="sticky left-0 z-10 bg-surface py-1.5 pr-3 pl-4 text-left font-normal whitespace-nowrap text-ink-2">
+                          {t.stats.labels[key]}
+                        </th>
+                        {values.map((v, i) => {
+                          const top = v !== undefined && max > 0 && v === max;
+                          return (
+                            <td key={i} className={clsx("px-1 text-center", cell(i), top ? "font-semibold text-ink" : "text-ink-2")} title={top ? t.stats.highest : undefined}>
+                              {v === undefined ? "–" : TIME_STATS.includes(key) ? clock(v) : int(v)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

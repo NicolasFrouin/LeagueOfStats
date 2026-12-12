@@ -1,3 +1,4 @@
+import { PARTICIPANT_STAT_KEYS, type ParticipantStatKey } from "@los/shared";
 import type {
   GameRow,
   MapEventDto,
@@ -16,7 +17,7 @@ import type { Db } from "../db/client.ts";
 import { timelineDetail } from "../ingest/extract.ts";
 import { unpack } from "../ingest/store.ts";
 import { lpDeltas } from "../ranked.ts";
-import type { TimelineDto } from "../riot/types.ts";
+import type { MatchDto, ParticipantDto, TimelineDto } from "../riot/types.ts";
 import { whereSql, type Filters } from "./filters.ts";
 
 type Row = Record<string, any>;
@@ -151,6 +152,7 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
   if (!m) return null;
   const ps = db.$client.query("SELECT * FROM participants WHERE match_id = ? ORDER BY participant_id").all(matchId) as Row[];
   const ts = db.$client.query("SELECT * FROM teams WHERE match_id = ? ORDER BY team_id").all(matchId) as Row[];
+  const raw = new Map(unpack<MatchDto>(m.raw).info.participants.map((p) => [p.participantId, p]));
 
   const participants: ParticipantDetail[] = ps.map((p) => ({
     participantId: p.participant_id,
@@ -185,6 +187,7 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
     questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
     questAt: p.quest_at ?? null,
     colorSlot: colorSlots.get(p.puuid) ?? null,
+    stats: statsOf(raw.get(p.participant_id)),
   }));
 
   const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));
@@ -222,6 +225,17 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
       return delta === undefined ? [] : [[puuid, delta]];
     })),
   };
+}
+
+/** The listed end-of-game stats of one player; older games may lack some. */
+function statsOf(p: ParticipantDto | undefined): Partial<Record<ParticipantStatKey, number>> {
+  const stats: Partial<Record<ParticipantStatKey, number>> = {};
+  if (!p) return stats;
+  for (const key of PARTICIPANT_STAT_KEYS) {
+    const value = p[key];
+    if (typeof value === "number" && Number.isFinite(value)) stats[key] = value;
+  }
+  return stats;
 }
 
 export function ranked(db: Db, puuids: string[]): RankedDto {

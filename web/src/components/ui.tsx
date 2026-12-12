@@ -124,9 +124,21 @@ export function Delta({ value, suffix = "" }: { value: number | null; suffix?: s
   );
 }
 
+/** The palette has eight validated colors: accounts 9 and 10 reuse the first two, as a ring and a dashed line. */
+export const ACCOUNT_COLORS = 8;
+export const accountColor = (slot: number) => `var(--s${((slot - 1) % ACCOUNT_COLORS) + 1})`;
+export const accountDashed = (slot: number) => slot > ACCOUNT_COLORS;
+
 export function AccountDot({ slot, size = 8 }: { slot: number | null | undefined; size?: number }) {
   if (!slot) return null;
-  return <span aria-hidden className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: `var(--s${slot})` }} />;
+  const color = accountColor(slot);
+  return (
+    <span
+      aria-hidden
+      className="inline-block shrink-0 rounded-full"
+      style={accountDashed(slot) ? { width: size, height: size, border: `2px solid ${color}` } : { width: size, height: size, background: color }}
+    />
+  );
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

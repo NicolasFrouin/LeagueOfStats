@@ -1,3 +1,4 @@
+import { MAX_ACCOUNTS } from "@los/shared";
 import { int } from "../lib/format.ts";
 import type { Messages } from "./en.tsx";
 
@@ -154,11 +155,11 @@ export const fr: Messages = {
     noAccounts: "Aucun compte suivi pour l'instant",
     noAccountsNoKey: (settings) => (
       <>
-        Ajoutez votre clé d'API Riot dans <code>.env</code> (<code>RIOT_API_KEY=…</code>) et redémarrez le serveur, puis ajoutez jusqu'à 5 comptes dans {settings}.
+        Ajoutez votre clé d'API Riot dans <code>.env</code> (<code>RIOT_API_KEY=…</code>) et redémarrez le serveur, puis ajoutez jusqu'à {MAX_ACCOUNTS} comptes dans {settings}.
         Envie de jeter un œil d'abord ? Lancez <code>bun run demo</code>.
       </>
     ),
-    noAccountsBody: (settings) => <>Ajoutez jusqu'à 5 comptes dans {settings}. Leur historique est récupéré en arrière-plan.</>,
+    noAccountsBody: (settings) => <>Ajoutez jusqu'à {MAX_ACCOUNTS} comptes dans {settings}. Leur historique est récupéré en arrière-plan.</>,
     timePlayed: "Temps de jeu",
     minPerGame: (n) => `${int(n)} min par partie`,
     csPerMinute: "CS par minute",
@@ -293,7 +294,16 @@ export const fr: Messages = {
     skillOrder: "Ordre des compétences",
     skillOrderSubtitle: "Compétence améliorée à chaque niveau du champion",
     objectives: "Objectifs",
-    objectivesSubtitle: "Monstres épiques et bâtiments, dans l'ordre",
+    objectivesSubtitle: "Monstres épiques et bâtiments, dans l'ordre. Pointez-en un pour le voir sur la carte",
+    building: (type, lane, tower) => {
+      const where = lane ? ({ TOP_LANE: "top", MID_LANE: "mid", BOT_LANE: "bot" } as Record<string, string>)[lane] : undefined;
+      if (tower === "NEXUS_TURRET") return "Tourelle du Nexus";
+      if (type === "INHIBITOR_BUILDING") return where ? `Inhibiteur ${where}` : "Inhibiteur";
+      const tier = tower ? ({ OUTER_TURRET: "extérieure", INNER_TURRET: "intérieure", BASE_TURRET: "d'inhibiteur" } as Record<string, string>)[tower] : undefined;
+      return where && tier ? `Tourelle ${tier} ${where}` : "Tourelle";
+    },
+    lastHit: (name) => `Dernier coup : ${name}`,
+    minions: "sbires",
     noObjectives: "Aucun objectif enregistré",
     killsAndDeaths: (name) => `Kills et morts de ${name}`,
     noMap: "Pas de carte pour ce mode",
@@ -496,6 +506,103 @@ export const fr: Messages = {
     keyMissing: () => "RIOT_API_KEY n'est pas définie : ajoutez-la dans .env et redémarrez.",
     keyRejected: () => "Riot a refusé la clé d'API. Les clés de développement expirent toutes les 24 heures.",
     riotError: (p) => `Erreur de l'API Riot : ${p.message}`,
+  },
+
+  item: {
+    cost: (gold) => `${gold} PO`,
+    loading: "Chargement de la description…",
+    missing: "Pas de description pour cet objet sur ce patch.",
+    patch: (patch) => `Tel qu'au patch ${patch}`,
+  },
+
+  damage: {
+    title: "Dégâts par type",
+    subtitle: "Dégâts physiques, magiques et bruts, par joueur",
+    show: "Dégâts",
+    dealt: "Infligés aux champions",
+    taken: "Subis",
+    physical: "Physiques",
+    magic: "Magiques",
+    true: "Bruts",
+    total: "Total",
+  },
+
+  stats: {
+    title: "Toutes les stats",
+    subtitle: "Les chiffres de fin de partie de chaque joueur ; le plus haut de chaque ligne en gras",
+    show: "Afficher toutes les stats",
+    hide: "Masquer",
+    highest: "Le plus haut de la partie",
+    groups: {
+      combat: "Combat",
+      damageToChampions: "Dégâts aux champions",
+      damageDealt: "Tous les dégâts infligés",
+      defense: "Dégâts subis et soins",
+      control: "Contrôles",
+      vision: "Vision",
+      income: "Or et farm",
+      objectives: "Objectifs",
+      abilities: "Sorts lancés",
+    },
+    labels: {
+      kills: "Éliminations",
+      deaths: "Morts",
+      assists: "Assistances",
+      largestKillingSpree: "Plus longue série d'éliminations",
+      largestMultiKill: "Plus grand multikill",
+      doubleKills: "Doublés",
+      tripleKills: "Triplés",
+      quadraKills: "Quadruplés",
+      pentaKills: "Pentakills",
+      longestTimeSpentLiving: "Plus longue survie",
+      totalTimeSpentDead: "Temps passé mort",
+      totalDamageDealtToChampions: "Total",
+      physicalDamageDealtToChampions: "Physiques",
+      magicDamageDealtToChampions: "Magiques",
+      trueDamageDealtToChampions: "Bruts",
+      largestCriticalStrike: "Plus gros coup critique",
+      totalDamageDealt: "Total",
+      physicalDamageDealt: "Physiques",
+      magicDamageDealt: "Magiques",
+      trueDamageDealt: "Bruts",
+      damageDealtToBuildings: "Aux bâtiments",
+      damageDealtToTurrets: "Aux tourelles",
+      damageDealtToObjectives: "Aux objectifs",
+      damageDealtToEpicMonsters: "Aux monstres épiques",
+      totalDamageTaken: "Dégâts subis",
+      physicalDamageTaken: "Physiques subis",
+      magicDamageTaken: "Magiques subis",
+      trueDamageTaken: "Bruts subis",
+      damageSelfMitigated: "Dégâts atténués",
+      totalHeal: "Soins",
+      totalHealsOnTeammates: "Soins sur les alliés",
+      totalDamageShieldedOnTeammates: "Boucliers sur les alliés",
+      timeCCingOthers: "Score de contrôle",
+      totalTimeCCDealt: "Durée de contrôle infligée",
+      visionScore: "Score de vision",
+      wardsPlaced: "Balises posées",
+      wardsKilled: "Balises détruites",
+      visionWardsBoughtInGame: "Balises de contrôle achetées",
+      detectorWardsPlaced: "Balises de contrôle posées",
+      goldEarned: "Or gagné",
+      goldSpent: "Or dépensé",
+      totalMinionsKilled: "Sbires tués",
+      neutralMinionsKilled: "Monstres tués",
+      totalAllyJungleMinionsKilled: "Monstres de sa jungle",
+      totalEnemyJungleMinionsKilled: "Monstres de la jungle adverse",
+      turretTakedowns: "Participations aux tourelles",
+      turretKills: "Tourelles détruites",
+      inhibitorKills: "Inhibiteurs détruits",
+      dragonKills: "Dragons tués",
+      baronKills: "Barons tués",
+      objectivesStolen: "Objectifs volés",
+      spell1Casts: "Q",
+      spell2Casts: "W",
+      spell3Casts: "E",
+      spell4Casts: "R",
+      summoner1Casts: "Premier sort d'invocateur",
+      summoner2Casts: "Second sort d'invocateur",
+    },
   },
 
   icons: {

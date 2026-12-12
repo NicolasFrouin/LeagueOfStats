@@ -332,7 +332,7 @@ export class SyncEngine {
       });
 
     const used = new Set(this.db.select({ slot: accounts.colorSlot }).from(accounts).all().map((r) => r.slot));
-    const colorSlot = [1, 2, 3, 4, 5].find((slot) => !used.has(slot)) ?? 1;
+    const colorSlot = Array.from({ length: MAX_ACCOUNTS }, (_, i) => i + 1).find((slot) => !used.has(slot)) ?? 1;
 
     this.db
       .insert(accounts)

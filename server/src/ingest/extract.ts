@@ -205,6 +205,11 @@ export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number
             type: e.monsterType ?? "MONSTER",
             subType: e.monsterSubType ?? null,
             teamId: e.killerTeamId ?? teamOf.get(e.killerId ?? 0) ?? 0,
+            lane: null,
+            tower: null,
+            killer: e.killerId ?? 0,
+            x: e.position?.x ?? null,
+            y: e.position?.y ?? null,
           });
           break;
         case "BUILDING_KILL":
@@ -214,6 +219,11 @@ export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number
             type: e.buildingType ?? "BUILDING",
             subType: null,
             teamId: e.teamId === 100 ? 200 : 100,
+            lane: e.laneType ?? null,
+            tower: e.towerType && e.towerType !== "UNDEFINED_TURRET" ? e.towerType : null,
+            killer: e.killerId ?? 0,
+            x: e.position?.x ?? null,
+            y: e.position?.y ?? null,
           });
           break;
         case "ITEM_PURCHASED":

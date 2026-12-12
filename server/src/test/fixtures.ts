@@ -113,8 +113,8 @@ export function timeline(minutes = 20): TimelineDto {
                 { type: "ITEM_PURCHASED", timestamp: 302_000, participantId: 3, itemId: 2003 },
                 { type: "ITEM_UNDO", timestamp: 303_000, participantId: 3, beforeId: 2003, afterId: 0 },
                 { type: "SKILL_LEVEL_UP", timestamp: 304_000, participantId: 3, skillSlot: 1, levelUpType: "NORMAL" },
-                { type: "ELITE_MONSTER_KILL", timestamp: 305_000, killerId: 2, killerTeamId: 100, monsterType: "DRAGON", monsterSubType: "FIRE_DRAGON" },
-                { type: "BUILDING_KILL", timestamp: 306_000, teamId: 200, buildingType: "TOWER_BUILDING" },
+                { type: "ELITE_MONSTER_KILL", timestamp: 305_000, killerId: 2, killerTeamId: 100, monsterType: "DRAGON", monsterSubType: "FIRE_DRAGON", position: { x: 9866, y: 4414 } },
+                { type: "BUILDING_KILL", timestamp: 306_000, teamId: 200, killerId: 0, buildingType: "TOWER_BUILDING", laneType: "BOT_LANE", towerType: "OUTER_TURRET", position: { x: 13866, y: 4505 } },
               ]
             : [],
       })),

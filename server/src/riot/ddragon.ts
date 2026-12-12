@@ -1,4 +1,4 @@
-import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, type StaticDataDto } from "@los/shared";
+import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -19,8 +19,13 @@ interface DDragonChampion {
 }
 interface DDragonItem {
   name: string;
+  description?: string;
   gold: { total: number };
 }
+
+/** Patches as the games name them ("16.24"); Data Dragon publishes each as "16.24.1". */
+export const PATCH_PATTERN = /^\d{1,2}\.\d{1,2}$/;
+const ITEM_CACHE_SIZE = 8;
 interface DDragonRuneTree {
   id: number;
   key: string;
@@ -60,6 +65,14 @@ async function download(locale: string): Promise<StaticDataDto> {
   return data;
 }
 
+function itemDetails(version: string, json: { data: Record<string, DDragonItem> }): ItemDetailsDto {
+  const items: ItemDetailsDto["items"] = {};
+  for (const [id, item] of Object.entries(json.data)) {
+    items[Number(id)] = { name: item.name, description: item.description ?? "", gold: item.gold.total };
+  }
+  return { version, items };
+}
+
 interface Entry {
   data: StaticDataDto | null;
   fetchedAt: number;
@@ -69,6 +82,8 @@ interface Entry {
 /** Champion, item, rune and spell names from Data Dragon, one set per supported locale, cached on disk and refreshed daily. */
 export class StaticData {
   private entries = new Map<string, Entry>();
+  /** Item descriptions per patch and locale: a few in memory, all on disk (a patch's data never changes). */
+  private itemSets = new Map<string, Promise<ItemDetailsDto | null>>();
   private dir: string;
 
   constructor(dataDir: string) {
@@ -99,6 +114,43 @@ export class StaticData {
 
   get version() {
     return this.entry(DEFAULT_DDRAGON_LOCALE).data?.version ?? null;
+  }
+
+  /**
+   * Item names, costs and descriptions as they were on a game's patch, so a tooltip describes the item that game had.
+   * Falls back to the latest patch when Data Dragon has no data for that one.
+   */
+  items(patch: string | undefined, locale: string = DEFAULT_DDRAGON_LOCALE): Promise<ItemDetailsDto | null> {
+    if (!StaticData.isSupported(locale)) locale = DEFAULT_DDRAGON_LOCALE;
+    const version = patch && PATCH_PATTERN.test(patch) ? `${patch}.1` : null;
+    const key = `${version ?? "latest"}-${locale}`;
+    let set = this.itemSets.get(key);
+    if (!set) {
+      set = this.loadItems(version, locale).catch((error) => {
+        console.warn(`[ddragon] items ${key} failed: ${error.message}`);
+        this.itemSets.delete(key);
+        return null;
+      });
+      this.itemSets.set(key, set);
+      if (this.itemSets.size > ITEM_CACHE_SIZE) this.itemSets.delete(this.itemSets.keys().next().value!);
+    }
+    return set;
+  }
+
+  private async loadItems(version: string | null, locale: string): Promise<ItemDetailsDto | null> {
+    if (version) {
+      const file = resolve(this.dir, `items-${version}-${locale}.json`);
+      if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as ItemDetailsDto;
+      const response = await fetch(`${DDRAGON}/cdn/${version}/data/${locale}/item.json`);
+      if (response.ok) {
+        const details = itemDetails(version, (await response.json()) as { data: Record<string, DDragonItem> });
+        writeFileSync(file, JSON.stringify(details));
+        return details;
+      }
+      if (response.status !== 403 && response.status !== 404) throw new Error(`${response.status} on item.json ${version}`);
+    }
+    const latest = (await this.get(locale))?.version;
+    return latest && latest !== version ? this.items(latest.split(".").slice(0, 2).join("."), locale) : null;
   }
 
   async get(locale: string = DEFAULT_DDRAGON_LOCALE): Promise<StaticDataDto | null> {

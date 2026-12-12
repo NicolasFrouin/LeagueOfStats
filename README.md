@@ -1,6 +1,6 @@
 # LeagueOfStats
 
-A self-hosted League of Legends stats tracker for up to 5 accounts, in the spirit of
+A self-hosted League of Legends stats tracker for up to 10 accounts, in the spirit of
 [your_spotify](https://github.com/Yooooomi/your_spotify): it polls the Riot API, keeps every game
 locally, and shows your history as dashboards. For personal use, with a Riot Personal API Key.
 
@@ -54,7 +54,7 @@ next to it). It publishes no port: put your own reverse proxy in front, or add
 
 Register a **personal** product on [developer.riotgames.com](https://developer.riotgames.com) to
 get a Personal API Key: it does not expire and allows 20 requests/second and 100 requests/2 minutes,
-which is plenty for 5 accounts. A development key works too, but expires every 24 hours; when it
+which is plenty for 10 accounts. A development key works too, but expires every 24 hours; when it
 does, the app pauses, and you restart it with the new key.
 
 Backfilling history costs 2 requests per game (match + timeline), about 1,500 games an hour.
@@ -77,7 +77,9 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Dashboard**: win rate, games and time played, KDA, streaks, games per day/week, rolling win
   rate, LP, top champions, roles, when you play, recent matches, live game.
 - **Matches** and **match detail**: scoreboard, team gold lead, you against your lane opponent,
-  build order, skill order, objectives, kill map.
+  build order, skill order, objectives (each tower and inhibitor by name; point at one to see it
+  on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
+  at an item (or tapping it) shows what it did on that game's patch.
 - **Champions**: sortable stats per champion; each champion has its own page with lane matchups.
 - **Ranked**: rank per account, LP over time, LP per game.
 - **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate

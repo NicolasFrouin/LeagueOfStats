@@ -1,4 +1,4 @@
-import type { ErrorCode, Position, QueueGroup, Tier } from "@los/shared";
+import { MAX_ACCOUNTS, type ErrorCode, type ParticipantStatGroup, type ParticipantStatKey, type Position, type QueueGroup, type Tier } from "@los/shared";
 import type { Clock, DateFormat } from "../lib/format.ts";
 import type { ReactNode } from "react";
 import { int } from "../lib/format.ts";
@@ -155,11 +155,11 @@ export const en = {
     noAccounts: "No account tracked yet",
     noAccountsNoKey: (settings: ReactNode) => (
       <>
-        Add your Riot API key to <code>.env</code> (<code>RIOT_API_KEY=…</code>) and restart the server, then add up to 5 accounts in {settings}. Want to look
+        Add your Riot API key to <code>.env</code> (<code>RIOT_API_KEY=…</code>) and restart the server, then add up to {MAX_ACCOUNTS} accounts in {settings}. Want to look
         around first? Run <code>bun run demo</code>.
       </>
     ),
-    noAccountsBody: (settings: ReactNode) => <>Add up to 5 accounts in {settings}. Their history is fetched in the background.</>,
+    noAccountsBody: (settings: ReactNode) => <>Add up to {MAX_ACCOUNTS} accounts in {settings}. Their history is fetched in the background.</>,
     timePlayed: "Time played",
     minPerGame: (n: number) => `${int(n)} min per game`,
     csPerMinute: "CS per minute",
@@ -294,7 +294,16 @@ export const en = {
     skillOrder: "Skill order",
     skillOrderSubtitle: "Ability leveled at each champion level",
     objectives: "Objectives",
-    objectivesSubtitle: "Epic monsters and buildings, in order",
+    objectivesSubtitle: "Epic monsters and buildings, in order. Point at one to find it on the map",
+    building: (type: string, lane: string | null, tower: string | null) => {
+      const where = lane ? ({ TOP_LANE: "Top", MID_LANE: "Mid", BOT_LANE: "Bot" } as Record<string, string>)[lane] : undefined;
+      if (tower === "NEXUS_TURRET") return "Nexus tower";
+      if (type === "INHIBITOR_BUILDING") return where ? `${where} inhibitor` : "Inhibitor";
+      const tier = tower ? ({ OUTER_TURRET: "outer", INNER_TURRET: "inner", BASE_TURRET: "inhibitor" } as Record<string, string>)[tower] : undefined;
+      return where && tier ? `${where} ${tier} tower` : "Tower";
+    },
+    lastHit: (name: string) => `Last hit: ${name}`,
+    minions: "minions",
     noObjectives: "No objectives recorded",
     killsAndDeaths: (name: string) => `${name}'s kills and deaths`,
     noMap: "No map for this mode",
@@ -497,6 +506,103 @@ export const en = {
     keyRejected: () => "Riot rejected the API key. Development keys expire every 24 hours.",
     riotError: (p) => `Riot API error: ${p.message}`,
   } satisfies Record<ErrorCode, (params: Record<string, string | number>) => string>,
+
+  item: {
+    cost: (gold: string) => `${gold} gold`,
+    loading: "Loading the description…",
+    missing: "No description for this item on this patch.",
+    patch: (patch: string) => `As on patch ${patch}`,
+  },
+
+  damage: {
+    title: "Damage by type",
+    subtitle: "Physical, magic and true damage, per player",
+    show: "Damage",
+    dealt: "Dealt to champions",
+    taken: "Taken",
+    physical: "Physical",
+    magic: "Magic",
+    true: "True",
+    total: "Total",
+  },
+
+  stats: {
+    title: "All stats",
+    subtitle: "Every player's end-of-game numbers; the highest of each row in bold",
+    show: "Show all stats",
+    hide: "Hide",
+    highest: "Highest in the game",
+    groups: {
+      combat: "Combat",
+      damageToChampions: "Damage to champions",
+      damageDealt: "All damage dealt",
+      defense: "Damage taken and healing",
+      control: "Crowd control",
+      vision: "Vision",
+      income: "Gold and farm",
+      objectives: "Objectives",
+      abilities: "Spell casts",
+    } satisfies Record<ParticipantStatGroup, string>,
+    labels: {
+      kills: "Kills",
+      deaths: "Deaths",
+      assists: "Assists",
+      largestKillingSpree: "Largest killing spree",
+      largestMultiKill: "Largest multikill",
+      doubleKills: "Double kills",
+      tripleKills: "Triple kills",
+      quadraKills: "Quadra kills",
+      pentaKills: "Penta kills",
+      longestTimeSpentLiving: "Longest time alive",
+      totalTimeSpentDead: "Time spent dead",
+      totalDamageDealtToChampions: "Total",
+      physicalDamageDealtToChampions: "Physical",
+      magicDamageDealtToChampions: "Magic",
+      trueDamageDealtToChampions: "True",
+      largestCriticalStrike: "Largest critical strike",
+      totalDamageDealt: "Total",
+      physicalDamageDealt: "Physical",
+      magicDamageDealt: "Magic",
+      trueDamageDealt: "True",
+      damageDealtToBuildings: "To buildings",
+      damageDealtToTurrets: "To towers",
+      damageDealtToObjectives: "To objectives",
+      damageDealtToEpicMonsters: "To epic monsters",
+      totalDamageTaken: "Damage taken",
+      physicalDamageTaken: "Physical taken",
+      magicDamageTaken: "Magic taken",
+      trueDamageTaken: "True taken",
+      damageSelfMitigated: "Damage mitigated",
+      totalHeal: "Healing",
+      totalHealsOnTeammates: "Healing on teammates",
+      totalDamageShieldedOnTeammates: "Shields on teammates",
+      timeCCingOthers: "Crowd control score",
+      totalTimeCCDealt: "Crowd control time dealt",
+      visionScore: "Vision score",
+      wardsPlaced: "Wards placed",
+      wardsKilled: "Wards destroyed",
+      visionWardsBoughtInGame: "Control wards bought",
+      detectorWardsPlaced: "Control wards placed",
+      goldEarned: "Gold earned",
+      goldSpent: "Gold spent",
+      totalMinionsKilled: "Minions killed",
+      neutralMinionsKilled: "Monsters killed",
+      totalAllyJungleMinionsKilled: "Monsters in own jungle",
+      totalEnemyJungleMinionsKilled: "Monsters in enemy jungle",
+      turretTakedowns: "Tower takedowns",
+      turretKills: "Towers destroyed",
+      inhibitorKills: "Inhibitors destroyed",
+      dragonKills: "Dragons killed",
+      baronKills: "Barons killed",
+      objectivesStolen: "Objectives stolen",
+      spell1Casts: "Q",
+      spell2Casts: "W",
+      spell3Casts: "E",
+      spell4Casts: "R",
+      summoner1Casts: "First summoner spell",
+      summoner2Casts: "Second summoner spell",
+    } satisfies Record<ParticipantStatKey, string>,
+  },
 
   icons: {
     item: (id: number) => `Item ${id}`,

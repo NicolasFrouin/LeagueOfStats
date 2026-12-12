@@ -1,4 +1,4 @@
-import type { Platform, QuestRole } from "./riot.ts";
+import type { ParticipantStatKey, Platform, QuestRole } from "./riot.ts";
 
 export interface AccountDto {
   puuid: string;
@@ -7,7 +7,7 @@ export interface AccountDto {
   platform: Platform;
   profileIconId: number;
   summonerLevel: number;
-  /** Fixed categorical color slot (1-5), assigned when the account is added and never reassigned. */
+  /** Fixed color slot (1-10), assigned when the account is added and never reassigned. */
   colorSlot: number;
   addedAt: number;
   lastSyncAt: number | null;
@@ -53,6 +53,12 @@ export interface StatusDto {
   rateLimits: { host: string; used: number; limit: number; windowSeconds: number }[];
   ddragonVersion: string | null;
   pollIntervalSeconds: number;
+}
+
+/** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */
+export interface ItemDetailsDto {
+  version: string;
+  items: Record<number, { name: string; description: string; gold: number }>;
 }
 
 export interface StaticDataDto {
@@ -183,6 +189,8 @@ export interface ParticipantDetail {
   questAt: number | null;
   /** Set when this player is one of the tracked accounts. */
   colorSlot: number | null;
+  /** End-of-game stats from the raw game; a stat Riot did not send yet (older games) is missing. */
+  stats: Partial<Record<ParticipantStatKey, number>>;
 }
 
 export interface TeamDetail {
@@ -192,12 +200,30 @@ export interface TeamDetail {
   objectives: Record<"baron" | "dragon" | "riftHerald" | "horde" | "atakhan" | "tower" | "inhibitor" | "champion", number>;
 }
 
+/** An epic monster or a building, credited to the team that took it. */
+export interface TimelineObjective {
+  t: number;
+  /** DRAGON, BARON_NASHOR, HORDE…, or TOWER_BUILDING / INHIBITOR_BUILDING. */
+  type: string;
+  /** The dragon's element. */
+  subType: string | null;
+  teamId: number;
+  /** TOP_LANE, MID_LANE or BOT_LANE, for buildings. */
+  lane: string | null;
+  /** OUTER_TURRET, INNER_TURRET, BASE_TURRET or NEXUS_TURRET, for towers. */
+  tower: string | null;
+  /** Participant who landed the last hit; 0 for minions. */
+  killer: number;
+  x: number | null;
+  y: number | null;
+}
+
 export interface TimelineDetail {
   /** Team 100 gold minus team 200 gold, per minute. */
   goldDiff: { minute: number; diff: number }[];
   frames: Record<number, { minute: number; gold: number; cs: number; xp: number; level: number }[]>;
   kills: { t: number; killer: number; victim: number; assists: number[]; x: number; y: number }[];
-  objectives: { t: number; type: string; subType: string | null; teamId: number }[];
+  objectives: TimelineObjective[];
   /** Final purchases per participant, undos removed, consumables included. */
   builds: Record<number, { t: number; itemId: number; sold: boolean }[]>;
   /** Ability slot (1-4) for each level-up, in order. */

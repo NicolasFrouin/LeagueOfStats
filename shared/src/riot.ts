@@ -113,7 +113,28 @@ export function tierTicks(min: number, max: number): number[] {
   return ticks;
 }
 
-export const MAX_ACCOUNTS = 5;
+export const MAX_ACCOUNTS = 10;
+
+/**
+ * The per-player end-of-game stats the match page lists, by group, as Riot names them in match-v5.
+ * Times are in seconds; everything else is a count or an amount.
+ */
+export const PARTICIPANT_STAT_GROUPS = {
+  combat: ["kills", "deaths", "assists", "largestKillingSpree", "largestMultiKill", "doubleKills", "tripleKills", "quadraKills", "pentaKills", "longestTimeSpentLiving", "totalTimeSpentDead"],
+  damageToChampions: ["totalDamageDealtToChampions", "physicalDamageDealtToChampions", "magicDamageDealtToChampions", "trueDamageDealtToChampions", "largestCriticalStrike"],
+  damageDealt: ["totalDamageDealt", "physicalDamageDealt", "magicDamageDealt", "trueDamageDealt", "damageDealtToBuildings", "damageDealtToTurrets", "damageDealtToObjectives", "damageDealtToEpicMonsters"],
+  defense: ["totalDamageTaken", "physicalDamageTaken", "magicDamageTaken", "trueDamageTaken", "damageSelfMitigated", "totalHeal", "totalHealsOnTeammates", "totalDamageShieldedOnTeammates"],
+  control: ["timeCCingOthers", "totalTimeCCDealt"],
+  vision: ["visionScore", "wardsPlaced", "wardsKilled", "visionWardsBoughtInGame", "detectorWardsPlaced"],
+  income: ["goldEarned", "goldSpent", "totalMinionsKilled", "neutralMinionsKilled", "totalAllyJungleMinionsKilled", "totalEnemyJungleMinionsKilled"],
+  objectives: ["turretTakedowns", "turretKills", "inhibitorKills", "dragonKills", "baronKills", "objectivesStolen"],
+  abilities: ["spell1Casts", "spell2Casts", "spell3Casts", "spell4Casts", "summoner1Casts", "summoner2Casts"],
+} as const;
+export type ParticipantStatGroup = keyof typeof PARTICIPANT_STAT_GROUPS;
+export type ParticipantStatKey = (typeof PARTICIPANT_STAT_GROUPS)[ParticipantStatGroup][number];
+export const PARTICIPANT_STAT_KEYS = Object.values(PARTICIPANT_STAT_GROUPS).flat() as ParticipantStatKey[];
+/** Stats counted in seconds. */
+export const TIME_STATS: readonly ParticipantStatKey[] = ["longestTimeSpentLiving", "totalTimeSpentDead", "totalTimeCCDealt"];
 
 /** UI languages: the Data Dragon locale for game names, and the Intl locale for dates and numbers. */
 export const LANGUAGES = {

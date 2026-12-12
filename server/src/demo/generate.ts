@@ -23,6 +23,86 @@ function rand() {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const between = (min: number, max: number) => min + rand() * (max - min);
+
+/** The end-of-game stats the match page lists, roughly in line with the headline numbers. */
+function detailedStats(o: { minutes: number; role: string; kills: number; damage: number; taken: number; gold: number; cs: number }) {
+  const split = (total: number) => {
+    const magic = between(0.05, 0.85);
+    const trueShare = between(0.02, 0.12);
+    const physical = Math.round(total * (1 - magic - trueShare));
+    const magical = Math.round(total * magic);
+    return [physical, magical, total - physical - magical] as const;
+  };
+  const jungle = o.role === "JUNGLE";
+  const support = o.role === "UTILITY";
+  const [pc, mc, tc] = split(o.damage);
+  const dealt = Math.round(o.damage * between(4, 9));
+  const [pd, md, td] = split(dealt);
+  const [pt, mt, tt] = split(o.taken);
+  const turrets = Math.round(o.minutes * between(40, 350));
+  const epic = Math.round(o.minutes * (jungle ? between(300, 700) : between(0, 80)));
+  const neutral = jungle ? Math.round(o.cs * 0.8) : 0;
+  return {
+    physicalDamageDealtToChampions: pc,
+    magicDamageDealtToChampions: mc,
+    trueDamageDealtToChampions: tc,
+    largestCriticalStrike: o.role === "BOTTOM" ? int(400, 1600) : int(0, 300),
+    totalDamageDealt: dealt,
+    physicalDamageDealt: pd,
+    magicDamageDealt: md,
+    trueDamageDealt: td,
+    damageDealtToBuildings: Math.round(turrets * 1.1),
+    damageDealtToTurrets: turrets,
+    damageDealtToObjectives: Math.round(turrets * 1.1) + epic,
+    damageDealtToEpicMonsters: epic,
+    physicalDamageTaken: pt,
+    magicDamageTaken: mt,
+    trueDamageTaken: tt,
+    damageSelfMitigated: Math.round(o.taken * between(0.4, 1.4)),
+    totalHeal: Math.round(o.minutes * between(50, 400)),
+    totalHealsOnTeammates: support ? Math.round(o.minutes * between(50, 250)) : int(0, 300),
+    totalDamageShieldedOnTeammates: support ? Math.round(o.minutes * between(50, 300)) : int(0, 500),
+    timeCCingOthers: int(5, 60),
+    totalTimeCCDealt: int(20, 400),
+    largestKillingSpree: Math.min(o.kills, int(0, 6)),
+    longestTimeSpentLiving: int(180, Math.round(o.minutes * 60 * 0.6)),
+    visionWardsBoughtInGame: int(0, support ? 10 : 4),
+    goldSpent: Math.round(o.gold * between(0.85, 0.98)),
+    totalAllyJungleMinionsKilled: Math.round(neutral * 0.85),
+    totalEnemyJungleMinionsKilled: neutral - Math.round(neutral * 0.85),
+    turretTakedowns: int(0, 6),
+    turretKills: int(0, 2),
+    inhibitorKills: int(0, 1),
+    dragonKills: jungle ? int(0, 3) : 0,
+    baronKills: jungle ? int(0, 1) : 0,
+    objectivesStolen: 0,
+    spell1Casts: Math.round(o.minutes * between(4, 12)),
+    spell2Casts: Math.round(o.minutes * between(2, 8)),
+    spell3Casts: Math.round(o.minutes * between(2, 8)),
+    spell4Casts: Math.round(o.minutes * between(0.3, 1)),
+    summoner1Casts: int(2, 8),
+    summoner2Casts: int(2, 10),
+  };
+}
+
+type Building = { type: "TOWER_BUILDING" | "INHIBITOR_BUILDING"; tower?: string; x: number; y: number };
+const tower = (kind: string, x: number, y: number): Building => ({ type: "TOWER_BUILDING", tower: kind, x, y });
+const inhibitor = (x: number, y: number): Building => ({ type: "INHIBITOR_BUILDING", x, y });
+/** Summoner's Rift buildings by owning team and lane, in the order they fall, at their map positions. */
+const BUILDINGS: Record<number, Record<string, Building[]>> = {
+  100: {
+    TOP_LANE: [tower("OUTER_TURRET", 981, 10441), tower("INNER_TURRET", 1512, 6699), tower("BASE_TURRET", 1169, 4287), inhibitor(1171, 3571)],
+    MID_LANE: [tower("OUTER_TURRET", 5846, 6396), tower("INNER_TURRET", 5048, 4812), tower("BASE_TURRET", 3651, 3696), inhibitor(3203, 3208)],
+    BOT_LANE: [tower("OUTER_TURRET", 10504, 1029), tower("INNER_TURRET", 6919, 1483), tower("BASE_TURRET", 4281, 1253), inhibitor(3452, 1236)],
+  },
+  200: {
+    TOP_LANE: [tower("OUTER_TURRET", 4318, 13875), tower("INNER_TURRET", 7943, 13411), tower("BASE_TURRET", 10481, 13650), inhibitor(11261, 13676)],
+    MID_LANE: [tower("OUTER_TURRET", 8955, 8510), tower("INNER_TURRET", 9767, 10113), tower("BASE_TURRET", 11134, 11207), inhibitor(11598, 11667)],
+    BOT_LANE: [tower("OUTER_TURRET", 13866, 4505), tower("INNER_TURRET", 13327, 8226), tower("BASE_TURRET", 13624, 10572), inhibitor(13604, 11316)],
+  },
+};
+const DRAGON_PIT = { x: 9866, y: 4414 };
+const BARON_PIT = { x: 5007, y: 10471 };
 const int = (min: number, max: number) => Math.floor(between(min, max + 1));
 const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
 function weighted<T>(entries: [T, number][]): T {
@@ -228,6 +308,7 @@ async function main() {
       const cs = Math.round(csPerMin * minutes * (won ? 1.05 : 0.95));
       const gold = Math.round((minutes * between(330, 430) + kills * 300) * (role === "UTILITY" ? 0.7 : 1));
       const damage = Math.round(minutes * between(450, 1000) * skill * (role === "UTILITY" ? 0.5 : 1));
+      const taken = Math.round(minutes * between(500, 1100));
       const items = [pick(boots), ...Array.from({ length: Math.min(5, Math.floor(minutes / 7)) }, () => pick(legendaries))];
       while (items.length < 6) items.push(0);
       const championId = champ(championKey);
@@ -257,7 +338,7 @@ async function main() {
         neutralMinionsKilled: role === "JUNGLE" ? Math.round(cs * 0.8) : 0,
         goldEarned: gold,
         totalDamageDealtToChampions: damage,
-        totalDamageTaken: Math.round(minutes * between(500, 1100)),
+        totalDamageTaken: taken,
         visionScore: Math.round(minutes * (role === "UTILITY" ? between(1.8, 3) : between(0.4, 1.2))),
         wardsPlaced: Math.round(minutes * (role === "UTILITY" ? between(0.8, 1.4) : between(0.2, 0.5))),
         wardsKilled: Math.round(minutes * between(0.05, 0.4)),
@@ -283,9 +364,15 @@ async function main() {
           ],
         },
         challenges: { soloKills: int(0, Math.max(0, kills - 2)), controlWardsPlaced: int(0, 6) },
+        ...detailedStats({ minutes, role, kills, damage, taken, gold, cs }),
       });
     }
-    for (const p of participantsDto) if (p.largestMultiKill === 5) p.pentaKills = 1;
+    for (const p of participantsDto) {
+      if (p.largestMultiKill === 5) p.pentaKills = 1;
+      p.doubleKills = p.largestMultiKill >= 2 ? int(1, 3) : 0;
+      p.tripleKills = p.largestMultiKill >= 3 ? 1 : 0;
+      p.quadraKills = p.largestMultiKill >= 4 ? 1 : 0;
+    }
     const fb = pick(participantsDto.filter((p) => p.kills > 0));
     if (fb) fb.firstBloodKill = true;
 
@@ -359,6 +446,7 @@ async function main() {
     // Timeline: per-minute frames that land on the final numbers, plus kill / item / skill / objective events.
     const frames: TimelineDto["info"]["frames"] = [];
     const killEvents: TimelineEventDto[] = [];
+    const buildingsLost = new Map<string, number>();
     for (const victim of participantsDto) {
       const enemies = participantsDto.filter((p) => p.teamId !== victim.teamId);
       for (let d = 0; d < victim.deaths; d++) {
@@ -417,10 +505,30 @@ async function main() {
         });
       }
       if (!aram && [7, 13, 19, 25, 31].includes(minute)) {
-        events.push({ type: "ELITE_MONSTER_KILL", timestamp: windowStart + 20_000, monsterType: "DRAGON", monsterSubType: pick(["FIRE_DRAGON", "WATER_DRAGON", "EARTH_DRAGON", "AIR_DRAGON", "HEXTECH_DRAGON", "CHEMTECH_DRAGON"]), killerTeamId: rand() < 0.6 ? winningTeam : 300 - winningTeam, killerId: 2 });
+        const team = rand() < 0.6 ? winningTeam : 300 - winningTeam;
+        events.push({ type: "ELITE_MONSTER_KILL", timestamp: windowStart + 20_000, monsterType: "DRAGON", monsterSubType: pick(["FIRE_DRAGON", "WATER_DRAGON", "EARTH_DRAGON", "AIR_DRAGON", "HEXTECH_DRAGON", "CHEMTECH_DRAGON"]), killerTeamId: team, killerId: team === 100 ? 2 : 7, position: DRAGON_PIT });
       }
-      if (!aram && minute === 22) events.push({ type: "ELITE_MONSTER_KILL", timestamp: windowStart + 30_000, monsterType: "BARON_NASHOR", killerTeamId: winningTeam, killerId: 2 });
-      if (!aram && minute > 12 && minute % 4 === 0) events.push({ type: "BUILDING_KILL", timestamp: windowStart + 40_000, buildingType: "TOWER_BUILDING", teamId: rand() < 0.7 ? 300 - winningTeam : winningTeam });
+      if (!aram && minute === 22) events.push({ type: "ELITE_MONSTER_KILL", timestamp: windowStart + 30_000, monsterType: "BARON_NASHOR", killerTeamId: winningTeam, killerId: winningTeam === 100 ? 2 : 7, position: BARON_PIT });
+      if (!aram && minute > 12 && minute % 4 === 0) {
+        // The losing side loses more buildings; each lane falls outer tower first.
+        const owner = rand() < 0.7 ? 300 - winningTeam : winningTeam;
+        const lane = pick(["TOP_LANE", "MID_LANE", "BOT_LANE"]);
+        const fallen = buildingsLost.get(`${owner}:${lane}`) ?? 0;
+        const building = BUILDINGS[owner][lane][fallen];
+        if (building) {
+          buildingsLost.set(`${owner}:${lane}`, fallen + 1);
+          events.push({
+            type: "BUILDING_KILL",
+            timestamp: windowStart + 40_000,
+            buildingType: building.type,
+            laneType: lane,
+            towerType: building.tower,
+            teamId: owner,
+            killerId: rand() < 0.2 ? 0 : owner === 100 ? int(6, 10) : int(1, 5),
+            position: { x: building.x, y: building.y },
+          });
+        }
+      }
       events.sort((a, b) => a.timestamp - b.timestamp);
       frames.push({ timestamp: windowStart, participantFrames, events });
     }

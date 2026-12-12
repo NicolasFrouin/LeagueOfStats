@@ -72,8 +72,8 @@ describe("timelineDetail", () => {
   test("credits a destroyed building to the team that took it", () => {
     const detail = timelineDetail(timeline(), teamOf);
     expect(detail.objectives).toEqual([
-      { t: 305_000, type: "DRAGON", subType: "FIRE_DRAGON", teamId: 100 },
-      { t: 306_000, type: "TOWER_BUILDING", subType: null, teamId: 100 },
+      { t: 305_000, type: "DRAGON", subType: "FIRE_DRAGON", teamId: 100, lane: null, tower: null, killer: 2, x: 9866, y: 4414 },
+      { t: 306_000, type: "TOWER_BUILDING", subType: null, teamId: 100, lane: "BOT_LANE", tower: "OUTER_TURRET", killer: 0, x: 13866, y: 4505 },
     ]);
   });
 });

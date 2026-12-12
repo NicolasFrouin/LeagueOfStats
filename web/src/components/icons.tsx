@@ -1,10 +1,12 @@
 import clsx from "clsx";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useT } from "../i18n/index.tsx";
-import { useStatic } from "../lib/api.ts";
+import { useItemDetails, useStatic } from "../lib/api.ts";
 import { championIcon, championName, itemIcon, latestItemIcon, profileIcon, runeIcon, spellIcon } from "../lib/ddragon.ts";
-import { clock } from "../lib/format.ts";
+import { clock, int } from "../lib/format.ts";
+import { parseItemText, type ItemTextNode } from "../lib/itemText.ts";
+import { HoverCard } from "./HoverCard.tsx";
 
 function Img({ src, fallbackSrc, alt, title, size, className, rounded = "rounded-md" }: { src: string | null; fallbackSrc?: string | null; alt: string; title?: string; size: number; className?: string; rounded?: string }) {
   const [failed, setFailed] = useState(0);
@@ -30,11 +32,62 @@ export function ChampionIcon({ id, size = 32, className }: { id: number; size?: 
   return <Img src={championIcon(data, id)} alt={championName(data, id)} size={size} className={className} />;
 }
 
-export function ItemIcon({ id, size = 22, patch, title }: { id: number; size?: number; patch?: string; title?: string }) {
+/** An item's icon; pointing at it (or tapping it) shows what the item did on that game's patch. */
+export function ItemIcon({ id, size = 22, patch, note }: { id: number; size?: number; patch?: string; note?: ReactNode }) {
   const { data } = useStatic();
   const t = useT();
   if (!id) return <span className="inline-block shrink-0 rounded bg-surface-2" style={{ width: size, height: size }} />;
-  return <Img src={itemIcon(data, id, patch)} fallbackSrc={latestItemIcon(data, id)} alt={data?.items[id]?.name ?? t.icons.item(id)} title={title} size={size} rounded="rounded" />;
+  return (
+    <HoverCard className="inline-flex shrink-0" content={() => <ItemCard id={id} patch={patch} note={note} />}>
+      <Img src={itemIcon(data, id, patch)} fallbackSrc={latestItemIcon(data, id)} alt={data?.items[id]?.name ?? t.icons.item(id)} title="" size={size} rounded="rounded" />
+    </HoverCard>
+  );
+}
+
+function ItemCard({ id, patch, note }: { id: number; patch?: string; note?: ReactNode }) {
+  const t = useT();
+  const { data } = useStatic();
+  const details = useItemDetails(patch, true);
+  const item = details.data?.items[id];
+  const gold = item?.gold ?? data?.items[id]?.gold ?? 0;
+  return (
+    <div className="rounded-lg border border-line bg-surface p-3 text-xs shadow-lg">
+      <div className="flex items-center gap-2.5">
+        <Img src={itemIcon(data, id, patch)} fallbackSrc={latestItemIcon(data, id)} alt="" size={32} rounded="rounded" />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-ink">{item?.name ?? data?.items[id]?.name ?? t.icons.item(id)}</div>
+          {gold > 0 && <div className="tnum text-ink-2">{t.item.cost(int(gold))}</div>}
+        </div>
+      </div>
+      {note && <div className="mt-2 rounded-md bg-surface-2 px-2 py-1 text-ink">{note}</div>}
+      <div className="mt-2 leading-relaxed text-ink-2">
+        {details.isPending ? t.item.loading : item?.description ? <ItemText source={item.description} /> : t.item.missing}
+      </div>
+      {patch && details.data && <div className="mt-2 text-[11px] text-ink-3">{t.item.patch(patch)}</div>}
+    </div>
+  );
+}
+
+const ITEM_TEXT_CLASS = {
+  block: "mb-2 block",
+  name: "font-semibold text-ink",
+  value: "font-semibold text-ink",
+  keyword: "text-ink",
+  aside: "text-ink-3 italic",
+} as const;
+
+function ItemText({ source }: { source: string }) {
+  const render = (nodes: ItemTextNode[]): ReactNode =>
+    nodes.map((node, i) => {
+      if (typeof node === "string") return node;
+      if ("br" in node) return <br key={i} />;
+      return (
+        <span key={i} className={ITEM_TEXT_CLASS[node.style]}>
+          {render(node.children)}
+        </span>
+      );
+    });
+  return <>{render(parseItemText(source))}</>;
 }
 
 /**
@@ -42,14 +95,12 @@ export function ItemIcon({ id, size = 22, patch, title }: { id: number; size?: n
  * or the quest item / reward for the other roles. A check marks a completed quest, an empty ring an unfinished one.
  */
 export function QuestSlot({ item, done, at, patch, size = 22 }: { item: number; done: boolean | null; at: number | null; patch?: string; size?: number }) {
-  const { data } = useStatic();
   const t = useT();
   if (!item) return null;
   const state = done === null ? t.quest.none : done ? (at !== null ? t.quest.doneAt(clock(at / 1000)) : t.quest.done) : t.quest.notDone;
-  const title = `${t.quest.slot}: ${data?.items[item]?.name ?? t.icons.item(item)} · ${state}`;
   return (
     <span className="relative ml-1 inline-flex shrink-0">
-      <ItemIcon id={item} patch={patch} size={size} title={title} />
+      <ItemIcon id={item} patch={patch} size={size} note={`${t.quest.slot} · ${state}`} />
       {done !== null && (
         <span
           aria-hidden

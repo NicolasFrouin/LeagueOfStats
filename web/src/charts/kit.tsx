@@ -21,6 +21,7 @@ export interface TooltipRow {
   color?: string;
   /** Short line key for lines, square for bars. */
   shape?: "line" | "square";
+  dashed?: boolean;
   label: ReactNode;
   value: ReactNode;
 }
@@ -33,12 +34,12 @@ export function TooltipBox({ title, rows, footer }: { title?: ReactNode; rows: T
       <div className="space-y-0.5">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center gap-2">
-            {r.color && (
-              <span
-                className={clsx("shrink-0", r.shape === "square" ? "size-2 rounded-sm" : "h-0.5 w-3 rounded-full")}
-                style={{ background: r.color }}
-              />
-            )}
+            {r.color &&
+              (r.dashed ? (
+                <span className="w-3 shrink-0 border-t-2 border-dashed" style={{ borderColor: r.color }} />
+              ) : (
+                <span className={clsx("shrink-0", r.shape === "square" ? "size-2 rounded-sm" : "h-0.5 w-3 rounded-full")} style={{ background: r.color }} />
+              ))}
             <span className="tnum font-semibold text-ink">{r.value}</span>
             <span className="text-ink-2">{r.label}</span>
           </div>
@@ -134,13 +135,17 @@ function DataTable({ table }: { table: TableView }) {
   );
 }
 
-export function LegendItem({ color, label, shape = "square" }: { color: string; label: ReactNode; shape?: "square" | "line" | "circle" }) {
+export function LegendItem({ color, label, shape = "square", dashed }: { color: string; label: ReactNode; shape?: "square" | "line" | "circle"; dashed?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span
-        className={clsx("shrink-0", shape === "line" ? "h-0.5 w-3.5 rounded-full" : shape === "circle" ? "size-2.5 rounded-full" : "size-2.5 rounded-sm")}
-        style={{ background: color }}
-      />
+      {dashed ? (
+        <span className="w-3.5 shrink-0 border-t-2 border-dashed" style={{ borderColor: color }} />
+      ) : (
+        <span
+          className={clsx("shrink-0", shape === "line" ? "h-0.5 w-3.5 rounded-full" : shape === "circle" ? "size-2.5 rounded-full" : "size-2.5 rounded-sm")}
+          style={{ background: color }}
+        />
+      )}
       {label}
     </span>
   );

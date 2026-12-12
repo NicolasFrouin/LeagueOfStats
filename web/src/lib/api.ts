@@ -4,6 +4,7 @@ import type {
   ApiErrorBody,
   ErrorCode,
   GameRow,
+  ItemDetailsDto,
   LiveGameDto,
   MapEventDto,
   MasteryDto,
@@ -50,6 +51,18 @@ export function useStatic() {
     queryFn: () => api<StaticDataDto>(`/static?locale=${ddragonLocale}`),
     staleTime: Infinity,
     retry: 2,
+  });
+}
+
+/** Item descriptions as they were on a game's patch; fetched the first time a tooltip opens. */
+export function useItemDetails(patch: string | undefined, enabled: boolean) {
+  const { ddragonLocale } = useI18n();
+  return useQuery({
+    queryKey: ["items", patch ?? "latest", ddragonLocale],
+    queryFn: () => api<ItemDetailsDto>(`/static/items?locale=${ddragonLocale}${patch ? `&patch=${encodeURIComponent(patch)}` : ""}`),
+    staleTime: Infinity,
+    retry: 1,
+    enabled,
   });
 }
 

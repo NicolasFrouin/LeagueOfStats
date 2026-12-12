@@ -96,6 +96,8 @@ export interface ParticipantDto {
   roleBoundItem?: number;
   perks: { styles: PerkStyleDto[] };
   challenges?: Partial<Record<string, number>>;
+  /** The other end-of-game stats (damage by type, healing, casts…), read by name for the match page. */
+  [stat: string]: unknown;
 }
 
 export interface ObjectiveDto {
@@ -158,6 +160,8 @@ export interface TimelineEventDto {
   monsterType?: string;
   monsterSubType?: string;
   buildingType?: string;
+  laneType?: string;
+  towerType?: string;
   killerTeamId?: number;
   teamId?: number;
 }

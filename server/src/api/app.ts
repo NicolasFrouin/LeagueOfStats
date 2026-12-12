@@ -65,6 +65,13 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.json(data);
   });
 
+  api.get("/static/items", async (c) => {
+    const data = await staticData.items(c.req.query("patch"), c.req.query("locale"));
+    if (!data) return c.json({ error: "Data Dragon is unreachable and nothing is cached yet." }, 503);
+    c.header("Cache-Control", "public, max-age=86400");
+    return c.json(data);
+  });
+
   api.get("/accounts", (c) => {
     const list: AccountDto[] = listAccounts().map((a) => ({
       puuid: a.puuid,

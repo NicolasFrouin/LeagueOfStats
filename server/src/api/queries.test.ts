@@ -4,7 +4,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { matchList, teammates } from "./queries.ts";
+import { matchDetail, matchList, teammates } from "./queries.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -68,5 +68,19 @@ describe("upgradeExtracted", () => {
     expect((db.$client.query("SELECT MAX(kills) AS k FROM participants").get() as { k: number }).k).toBe(2);
     expect(extractedVersion(db)).toBe(EXTRACT_VERSION);
     expect(await upgradeExtracted(db, { log: () => {} })).toBe(0);
+  });
+});
+
+describe("matchDetail", () => {
+  test("lists each player's end-of-game stats from the raw game, leaving out what Riot did not send", () => {
+    const db = openDb(":memory:");
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1));
+    Object.assign(players[0], { magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12, notAStat: 5 });
+    storeMatch(db, match({}, players));
+    const detail = matchDetail(db, "EUW1_1", new Map([["puuid-1", 1]]))!;
+    const stats = detail.participants[0].stats;
+    expect(stats).toMatchObject({ kills: players[0].kills, totalDamageDealtToChampions: 15_000, magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12 });
+    expect(stats).not.toHaveProperty("notAStat");
+    expect(stats).not.toHaveProperty("trueDamageTaken");
   });
 });
