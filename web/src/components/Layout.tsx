@@ -1,6 +1,6 @@
 import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users, X } from "lucide-react";
+import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
@@ -19,6 +19,7 @@ const NAV = [
   { to: "/teammates", key: "teammates", icon: Users },
   { to: "/items", key: "items", icon: Package },
   { to: "/runes", key: "runes", icon: Gem },
+  { to: "/recap", key: "recap", icon: CalendarHeart },
   { to: "/map", key: "map", icon: MapIcon },
 ] as const satisfies { to: string; key: keyof Messages["nav"]; icon: unknown }[];
 
@@ -199,18 +200,22 @@ function MobileNav({ search }: { search: string }) {
 function FilterBar() {
   const t = useT();
   const { filters, set } = useFilters();
+  // The recap picks a year instead.
+  const { pathname } = useLocation();
   const accounts = useAccounts();
   const { data: statics } = useStatic();
 
   return (
     <div className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 md:px-6">
-        <Segmented
-          label={t.filters.dateRange}
-          value={filters.range}
-          onChange={(range: RangeKey) => set({ range })}
-          options={(Object.keys(RANGES) as RangeKey[]).map((value) => ({ value, label: t.filters.ranges[value] }))}
-        />
+        {!pathname.startsWith("/recap") && (
+          <Segmented
+            label={t.filters.dateRange}
+            value={filters.range}
+            onChange={(range: RangeKey) => set({ range })}
+            options={(Object.keys(RANGES) as RangeKey[]).map((value) => ({ value, label: t.filters.ranges[value] }))}
+          />
+        )}
         <Select aria-label={t.filters.account} value={filters.account ?? ""} onChange={(e) => set({ account: e.target.value || null })}>
           <option value="">{t.nav.allAccounts}</option>
           {accounts.data?.map((a) => (
