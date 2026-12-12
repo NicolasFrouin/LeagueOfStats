@@ -10,6 +10,6 @@
     "demo": "bun run --filter './server' demo",
     "db:generate": "bun run --filter './server' db:generate",
     "typecheck": "bun run --filter '*' typecheck",
-    "test": "bun test server"
+    "test": "bun test server web/src/lib"
   }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { date, int, monthName, pct, weekdays } from "../lib/format.ts";
+import { date, hourOfDay, int, monthName, pct, weekdays } from "../lib/format.ts";
 import { ChartCard, diverging, sequential, TooltipBox, useHoverTip } from "./kit.tsx";
 
 type Cell = { games: number; wins: number };
@@ -50,9 +50,9 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
                     className="h-[18px] rounded-[3px] outline-none hover:ring-2 hover:ring-ink-2 focus-visible:ring-2 focus-visible:ring-accent"
                     style={{ background: bg }}
                     onPointerMove={(e) =>
-                      tip.show(e, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00–${h + 1}:00`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }, { key: "w", label: t.charts.winRateLower, value: c.games ? pct(c.wins / c.games) : "–" }]} />)
+                      tip.show(e, <TooltipBox title={`${WEEKDAYS[d]} ${hourOfDay(h)}–${hourOfDay((h + 1) % 24)}`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }, { key: "w", label: t.charts.winRateLower, value: c.games ? pct(c.wins / c.games) : "–" }]} />)
                     }
-                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={`${WEEKDAYS[d]} ${h}:00`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }]} />)}
+                    onFocus={(e) => tip.showAt(e.currentTarget, <TooltipBox title={`${WEEKDAYS[d]} ${hourOfDay(h)}`} rows={[{ key: "g", label: t.charts.gamesLower, value: int(c.games) }]} />)}
                     onPointerLeave={tip.hide}
                     onBlur={tip.hide}
                   />

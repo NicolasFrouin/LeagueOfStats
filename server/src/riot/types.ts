@@ -92,6 +92,8 @@ export interface ParticipantDto {
   item6: number;
   summoner1Id: number;
   summoner2Id: number;
+  /** The role quest slot: the quest item, its reward, the bot lane's boots or the support's Control Ward. */
+  roleBoundItem?: number;
   perks: { styles: PerkStyleDto[] };
   challenges?: Partial<Record<string, number>>;
 }

@@ -1,4 +1,4 @@
-import type { Platform } from "./riot.ts";
+import type { Platform, QuestRole } from "./riot.ts";
 
 export interface AccountDto {
   puuid: string;
@@ -106,6 +106,13 @@ export interface GameRow {
   goldDiff15: number | null;
   /** LP won or lost, when rank snapshots bracket exactly this game. */
   lpDelta: number | null;
+  /** The role quest slot (quest item, reward, bot lane boots or support Control Ward); 0 before role quests. */
+  roleBoundItem: number;
+  questRole: QuestRole | null;
+  questDone: boolean | null;
+  /** When the quest completed, in ms into the game; null without a timeline. */
+  questAt: number | null;
+  opponentQuestAt: number | null;
 }
 
 export interface MatchParticipantSummary {
@@ -116,12 +123,24 @@ export interface MatchParticipantSummary {
   teamId: number;
 }
 
-export interface MatchListItem extends GameRow {
+export interface MatchPlayerRow extends GameRow {
   champLevel: number;
   items: number[];
   spells: [number, number];
   keystone: number;
   subStyle: number;
+}
+
+/** One game, once, even when several tracked accounts played it. */
+export interface MatchListItem {
+  matchId: string;
+  start: number;
+  duration: number;
+  queueId: number;
+  patch: string;
+  remake: boolean;
+  /** The tracked accounts in this game that match the filters; more than one when they played together. */
+  players: MatchPlayerRow[];
   participants: MatchParticipantSummary[];
 }
 
@@ -158,6 +177,10 @@ export interface ParticipantDetail {
   primaryStyle: number;
   subStyle: number;
   runes: number[];
+  roleBoundItem: number;
+  questRole: QuestRole | null;
+  questDone: boolean | null;
+  questAt: number | null;
   /** Set when this player is one of the tracked accounts. */
   colorSlot: number | null;
 }

@@ -3,9 +3,10 @@ import { AlertTriangle, CheckCircle2, RefreshCw, Trash2, XCircle } from "lucide-
 import { useState, type FormEvent } from "react";
 import { ProfileIcon } from "../components/icons.tsx";
 import { AccountDot, Badge, Button, Card, CardHeader, PageTitle, Select } from "../components/ui.tsx";
-import { useT, type Messages } from "../i18n/index.tsx";
+import { LanguageSelect } from "../components/Layout.tsx";
+import { useI18n, useT, type Messages } from "../i18n/index.tsx";
 import { ApiError, useAccountMutations, useAccounts, useStatus } from "../lib/api.ts";
-import { int, timeAgo } from "../lib/format.ts";
+import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
 
 /** The server's English message, unless it sent a code this language can word. */
 function errorText(t: Messages, code: ErrorCode | null | undefined, params: Record<string, string | number> = {}, fallback = "") {
@@ -183,6 +184,46 @@ export function Settings() {
           </form>
         )}
       </Card>
+
+      <DisplaySettings />
     </div>
+  );
+}
+
+/** Language, date format and clock: per browser, like the theme. Each choice shows how a date would read. */
+function DisplaySettings() {
+  const { t, intl, prefs, setPrefs } = useI18n();
+  const preview = (dateFormat: DateFormat, clock: Clock) => sampleDate(intl, { dateFormat, clock });
+  const field = "h-8 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent";
+  return (
+    <Card>
+      <CardHeader title={t.display.title} subtitle={t.display.subtitle} />
+      <div className="grid gap-4 px-4 pb-4 text-sm sm:grid-cols-3">
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-2">{t.language.label}</span>
+          <LanguageSelect className={field} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-2">{t.display.dateFormat}</span>
+          <Select value={prefs.dateFormat} onChange={(e) => setPrefs({ dateFormat: e.target.value as DateFormat })}>
+            {DATE_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {t.display.dateFormats[f]} — {preview(f, prefs.clock)}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-ink-2">{t.display.clock}</span>
+          <Select value={prefs.clock} onChange={(e) => setPrefs({ clock: e.target.value as Clock })}>
+            {CLOCKS.map((c) => (
+              <option key={c} value={c}>
+                {t.display.clocks[c]} — {preview(prefs.dateFormat, c)}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+    </Card>
   );
 }

@@ -1,5 +1,6 @@
 import { createApp } from "./api/app.ts";
 import { openDb } from "./db/client.ts";
+import { upgradeExtracted } from "./ingest/upgrade.ts";
 import { env } from "./env.ts";
 import { RiotClient } from "./riot/client.ts";
 import { StaticData } from "./riot/ddragon.ts";
@@ -31,6 +32,7 @@ else engine.start();
 
 const server = Bun.serve({ hostname: env.host, port: env.port, fetch: app.fetch, idleTimeout: 60 });
 console.log(`LeagueOfStats on http://localhost:${server.port} (database: ${env.dbPath})`);
+void upgradeExtracted(db).catch((error) => console.error("[upgrade] failed", error));
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => {

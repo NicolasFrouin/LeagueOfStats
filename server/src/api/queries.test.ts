@@ -1,0 +1,72 @@
+import { describe, expect, test } from "bun:test";
+import { openDb } from "../db/client.ts";
+import { storeMatch } from "../ingest/store.ts";
+import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
+import { match, participant } from "../test/fixtures.ts";
+import { parseFilters } from "./filters.ts";
+import { matchList, teammates } from "./queries.ts";
+
+/** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
+function setup() {
+  const db = openDb(":memory:");
+  const game = (id: string, start: number) => {
+    const m = match({ gameStartTimestamp: start }, Array.from({ length: 10 }, (_, i) => participant(i + 1)));
+    m.metadata.matchId = id;
+    storeMatch(db, m);
+  };
+  game("EUW1_1", 1_000);
+  game("EUW1_2", 2_000);
+  db.$client.run("DELETE FROM participants WHERE match_id = 'EUW1_2' AND participant_id = 2");
+  const tracked = ["puuid-1", "puuid-2"];
+  return { db, tracked };
+}
+
+describe("matchList", () => {
+  test("shows a game played by two tracked accounts once, with both of them", () => {
+    const { db, tracked } = setup();
+    const list = matchList(db, parseFilters({}, tracked), 20, 0);
+    expect(list.total).toBe(2);
+    expect(list.items.map((i) => [i.matchId, i.players.map((p) => p.puuid)])).toEqual([
+      ["EUW1_2", ["puuid-1"]],
+      ["EUW1_1", ["puuid-1", "puuid-2"]],
+    ]);
+    expect(list.items[1].participants).toHaveLength(10);
+  });
+
+  test("pages by game, not by player", () => {
+    const { db, tracked } = setup();
+    const first = matchList(db, parseFilters({}, tracked), 1, 0);
+    const second = matchList(db, parseFilters({}, tracked), 1, 1);
+    expect(first.items.map((i) => i.matchId)).toEqual(["EUW1_2"]);
+    expect(second.items.map((i) => i.matchId)).toEqual(["EUW1_1"]);
+  });
+
+  test("keeps only the players the filters select", () => {
+    const { db, tracked } = setup();
+    const list = matchList(db, parseFilters({ accounts: "puuid-2" }, tracked), 20, 0);
+    expect(list.items.map((i) => [i.matchId, i.players.map((p) => p.puuid)])).toEqual([["EUW1_1", ["puuid-2"]]]);
+  });
+});
+
+describe("teammates", () => {
+  test("counts a friend once per game, even when two tracked accounts were with them", () => {
+    const { db, tracked } = setup();
+    const result = teammates(db, parseFilters({}, tracked), new Set(tracked));
+    const friend = result.duos.find((d) => d.puuid === "puuid-3");
+    expect(friend).toMatchObject({ games: 2, wins: 2 });
+    const enemy = result.enemyChampions.find((c) => c.championId === 8);
+    expect(enemy).toMatchObject({ games: 2 });
+  });
+});
+
+describe("upgradeExtracted", () => {
+  test("rebuilds stored games once when the extraction changed, then never again", async () => {
+    const { db } = setup();
+    markExtracted(db, 1);
+    db.$client.run("UPDATE participants SET kills = 99");
+    expect(await upgradeExtracted(db, { log: () => {} })).toBe(2);
+    expect((db.$client.query("SELECT MAX(kills) AS k FROM participants").get() as { k: number }).k).toBe(2);
+    expect(extractedVersion(db)).toBe(EXTRACT_VERSION);
+    expect(await upgradeExtracted(db, { log: () => {} })).toBe(0);
+  });
+});

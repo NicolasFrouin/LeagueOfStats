@@ -5,7 +5,7 @@ import type { Messages } from "./en.tsx";
 const count = (n: number, one: string, other: string) => `${int(n)} ${Math.abs(n) < 2 ? one : other}`;
 
 export const fr: Messages = {
-  language: { label: "Langue" },
+  language: { label: "Langue", auto: (name) => `Automatique (${name})` },
   theme: { label: (mode) => `Thème : ${mode}`, system: "système", light: "clair", dark: "sombre" },
 
   common: {
@@ -248,10 +248,24 @@ export const fr: Messages = {
     kind: "Type",
   },
 
+  quest: {
+    column: "Quête",
+    slot: "Emplacement de quête",
+    doneAt: (time) => `Quête terminée à ${time}`,
+    done: "Quête terminée",
+    notDone: "Quête non terminée",
+    none: "Pas de quête de rôle",
+    shortDone: (time) => time,
+    vsOpponent: (gap, faster) => (faster ? `${gap} avant l'adversaire de voie` : `${gap} après l'adversaire de voie`),
+    roleDetail: (wr, time) => `${wr} WR · quête ${time}`,
+    fact: "Quête",
+  },
+
   matches: {
     title: "Parties",
     subtitle: (n) => `${count(n, "partie", "parties")} pour ces filtres`,
     loadMore: (left) => `Afficher plus (encore ${int(left)})`,
+    together: "Joué ensemble",
     kdaShort: (kda, kp) => `${kda} KDA · ${kp} P/Kill`,
     csLine: (cs, perMin) => (
       <>
@@ -415,6 +429,15 @@ export const fr: Messages = {
     inGame: "En partie",
     loading: "chargement",
     account: "Compte",
+  },
+
+  display: {
+    title: "Affichage",
+    subtitle: "Enregistré dans ce navigateur",
+    dateFormat: "Format des dates",
+    clock: "Heure",
+    dateFormats: { auto: "Automatique", dmy: "Jour/mois", mdy: "Mois/jour", ymd: "Année-mois-jour" },
+    clocks: { auto: "Automatique", "24": "24 heures", "12": "12 heures" },
   },
 
   settings: {

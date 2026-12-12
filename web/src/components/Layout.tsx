@@ -1,9 +1,9 @@
-import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Language, type Position, type QueueGroup } from "@los/shared";
+import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
 import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
-import { useI18n, useT, type Messages } from "../i18n/index.tsx";
+import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
 import { useAccounts, useLive, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
@@ -44,8 +44,23 @@ function useTheme() {
   return [theme, setTheme] as const;
 }
 
+/** Automatic (follows the browser), then each language by its own name. */
+export function LanguageSelect({ className, short = false }: { className?: string; short?: boolean }) {
+  const { t, prefs, setPrefs } = useI18n();
+  return (
+    <select value={prefs.language} onChange={(e) => setPrefs({ language: e.target.value as Prefs["language"] })} aria-label={t.language.label} className={className}>
+      <option value="auto">{short ? "Auto" : t.language.auto(LANGUAGES[browserLanguage()].label)}</option>
+      {Object.entries(LANGUAGES).map(([code, l]) => (
+        <option key={code} value={code}>
+          {short ? code.toUpperCase() : l.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export function Layout() {
-  const { t, language, setLanguage } = useI18n();
+  const { t } = useI18n();
   const { pathname } = useLocation();
   const { search, filters, set } = useFilters();
   const accounts = useAccounts();
@@ -125,13 +140,7 @@ export function Layout() {
           <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
             <Languages size={16} />
             <span className="sr-only">{t.language.label}</span>
-            <select value={language} onChange={(e) => setLanguage(e.target.value as Language)} className="flex-1 cursor-pointer bg-transparent outline-none" aria-label={t.language.label}>
-              {Object.entries(LANGUAGES).map(([code, l]) => (
-                <option key={code} value={code}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+            <LanguageSelect className="min-w-0 flex-1 cursor-pointer bg-transparent outline-none" />
           </label>
           <button onClick={() => setTheme(nextTheme[theme])} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
             <ThemeIcon size={16} />
@@ -152,7 +161,7 @@ export function Layout() {
 }
 
 function MobileNav({ search }: { search: string }) {
-  const { t, language, setLanguage } = useI18n();
+  const t = useT();
   return (
     <nav className="flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:hidden">
       {[...NAV, { to: "/settings", key: "settings", icon: Settings } as const].map(({ to, key, icon: Icon }) => (
@@ -166,18 +175,7 @@ function MobileNav({ search }: { search: string }) {
           {t.nav[key]}
         </NavLink>
       ))}
-      <select
-        value={language}
-        onChange={(e) => setLanguage(e.target.value as Language)}
-        aria-label={t.language.label}
-        className="ml-auto shrink-0 rounded-lg bg-transparent px-2 py-1.5 text-sm text-ink-2 outline-none"
-      >
-        {Object.entries(LANGUAGES).map(([code]) => (
-          <option key={code} value={code}>
-            {code.toUpperCase()}
-          </option>
-        ))}
-      </select>
+      <LanguageSelect short className="ml-auto shrink-0 rounded-lg bg-transparent px-2 py-1.5 text-sm text-ink-2 outline-none" />
     </nav>
   );
 }

@@ -5,7 +5,9 @@ import type {
   MatchDetailDto,
   MatchListDto,
   MatchListItem,
+  MatchPlayerRow,
   ParticipantDetail,
+  QuestRole,
   RankedDto,
   RankHistoryPoint,
   TeammatesDto,
@@ -24,7 +26,8 @@ const GAME_COLUMNS = `
   p.champion_id, p.position, p.kills, p.deaths, p.assists, p.cs, p.gold, p.damage, p.damage_taken, p.vision,
   p.wards_placed, p.control_wards, p.kp, p.damage_share, p.largest_multi_kill, p.penta_kills, p.solo_kills,
   p.time_dead, p.first_blood, o.champion_id AS opp_champion,
-  p.gold10 - o.gold10 AS gd10, p.cs10 - o.cs10 AS csd10, p.xp10 - o.xp10 AS xpd10, p.gold15 - o.gold15 AS gd15`;
+  p.gold10 - o.gold10 AS gd10, p.cs10 - o.cs10 AS csd10, p.xp10 - o.xp10 AS xpd10, p.gold15 - o.gold15 AS gd15,
+  p.role_bound_item, p.quest_role, p.quest_done, p.quest_at, o.quest_at AS opp_quest_at`;
 
 const GAME_FROM = `
   FROM participants p
@@ -67,6 +70,11 @@ function toGameRow(r: Row, deltas: Map<string, number>): GameRow {
     xpDiff10: r.xpd10 ?? null,
     goldDiff15: r.gd15 ?? null,
     lpDelta: deltas.get(`${r.puuid}:${r.match_id}`) ?? null,
+    roleBoundItem: r.role_bound_item ?? 0,
+    questRole: (r.quest_role as QuestRole | null) ?? null,
+    questDone: r.quest_done === null || r.quest_done === undefined ? null : !!r.quest_done,
+    questAt: r.quest_at ?? null,
+    opponentQuestAt: r.opp_quest_at ?? null,
   };
 }
 
@@ -77,17 +85,25 @@ export function games(db: Db, f: Filters): GameRow[] {
   return rows.map((r) => toGameRow(r, deltas));
 }
 
+/** One item per game: tracked accounts that played it together share the item instead of showing it twice. */
 export function matchList(db: Db, f: Filters, limit: number, offset: number): MatchListDto {
   const where = whereSql(f);
-  const total = (db.$client.query(`SELECT COUNT(*) AS n ${GAME_FROM} WHERE ${where.sql}`).get(...where.params) as Row).n as number;
-  const rows = db.$client
-    .query(
-      `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level
-       ${GAME_FROM} WHERE ${where.sql} ORDER BY m.game_start DESC LIMIT ? OFFSET ?`,
-    )
-    .all(...where.params, limit, offset) as Row[];
+  const total = (db.$client.query(`SELECT COUNT(DISTINCT p.match_id) AS n ${GAME_FROM} WHERE ${where.sql}`).get(...where.params) as Row).n as number;
+  const ids = (
+    db.$client
+      .query(`SELECT p.match_id, MAX(m.game_start) AS start ${GAME_FROM} WHERE ${where.sql} GROUP BY p.match_id ORDER BY start DESC LIMIT ? OFFSET ?`)
+      .all(...where.params, limit, offset) as Row[]
+  ).map((r) => r.match_id as string);
+  const inIds = ids.map(() => "?").join(",");
+  const rows = ids.length
+    ? (db.$client
+        .query(
+          `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level
+           ${GAME_FROM} WHERE ${where.sql} AND p.match_id IN (${inIds}) ORDER BY m.game_start DESC, p.participant_id`,
+        )
+        .all(...where.params, ...ids) as Row[])
+    : [];
 
-  const ids = [...new Set(rows.map((r) => r.match_id as string))];
   const others = ids.length
     ? (db.$client
         .query(
@@ -97,23 +113,36 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
         .all(...ids) as Row[])
     : [];
   const byMatch = Map.groupBy(others, (o) => o.match_id as string);
+  const playersByMatch = Map.groupBy(rows, (r) => r.match_id as string);
   const deltas = lpDeltas(db, f.puuids);
 
-  const items: MatchListItem[] = rows.map((r) => ({
-    ...toGameRow(r, deltas),
-    champLevel: r.champ_level,
-    items: JSON.parse(r.items),
-    spells: [r.spell1, r.spell2],
-    keystone: r.keystone,
-    subStyle: r.sub_style,
-    participants: (byMatch.get(r.match_id) ?? []).map((o) => ({
-      puuid: o.puuid,
-      gameName: o.game_name,
-      tagLine: o.tag_line,
-      championId: o.champion_id,
-      teamId: o.team_id,
-    })),
-  }));
+  const items: MatchListItem[] = ids.map((matchId) => {
+    const players: MatchPlayerRow[] = (playersByMatch.get(matchId) ?? []).map((r) => ({
+      ...toGameRow(r, deltas),
+      champLevel: r.champ_level,
+      items: JSON.parse(r.items),
+      spells: [r.spell1, r.spell2],
+      keystone: r.keystone,
+      subStyle: r.sub_style,
+    }));
+    const first = players[0];
+    return {
+      matchId,
+      start: first.start,
+      duration: first.duration,
+      queueId: first.queueId,
+      patch: first.patch,
+      remake: first.remake,
+      players,
+      participants: (byMatch.get(matchId) ?? []).map((o) => ({
+        puuid: o.puuid,
+        gameName: o.game_name,
+        tagLine: o.tag_line,
+        championId: o.champion_id,
+        teamId: o.team_id,
+      })),
+    };
+  });
   return { items, total };
 }
 
@@ -151,6 +180,10 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
     primaryStyle: p.primary_style,
     subStyle: p.sub_style,
     runes: JSON.parse(p.runes),
+    roleBoundItem: p.role_bound_item ?? 0,
+    questRole: (p.quest_role as QuestRole | null) ?? null,
+    questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
+    questAt: p.quest_at ?? null,
     colorSlot: colorSlots.get(p.puuid) ?? null,
   }));
 
@@ -245,23 +278,25 @@ export function masteries(db: Db, puuids: string[]): MasteryDto[] {
 
 export function teammates(db: Db, f: Filters, tracked: Set<string>): TeammatesDto {
   const where = whereSql(f);
-  const base = `FROM participants p JOIN matches m ON m.match_id = p.match_id
-    JOIN participants o ON o.match_id = p.match_id AND o.participant_id != p.participant_id`;
+  // One row per (game, other player): when two tracked accounts played together, the same teammate or opponent
+  // is seen twice through them, but it is still one game.
+  const met = (sameTeam: boolean) => `
+    SELECT p.match_id, o.participant_id, MAX(o.puuid) AS puuid, MAX(o.game_name) AS game_name, MAX(o.tag_line) AS tag_line,
+           MAX(o.champion_id) AS champion_id, MAX(p.win) AS win, MAX(m.game_start) AS start
+    FROM participants p JOIN matches m ON m.match_id = p.match_id
+    JOIN participants o ON o.match_id = p.match_id AND o.participant_id != p.participant_id
+    WHERE ${where.sql} AND o.team_id ${sameTeam ? "=" : "!="} p.team_id
+    GROUP BY p.match_id, o.participant_id`;
   const duos = db.$client
     .query(
-      `SELECT o.puuid, o.game_name, o.tag_line, COUNT(*) AS games, SUM(p.win) AS wins, MAX(m.game_start) AS last
-       ${base} WHERE ${where.sql} AND o.team_id = p.team_id
-       GROUP BY o.puuid HAVING games >= 2 ORDER BY games DESC LIMIT 50`,
+      `SELECT puuid, MAX(game_name) AS game_name, MAX(tag_line) AS tag_line, COUNT(*) AS games, SUM(win) AS wins, MAX(start) AS last
+       FROM (${met(true)}) GROUP BY puuid HAVING games >= 2 ORDER BY games DESC LIMIT 50`,
     )
     .all(...where.params) as Row[];
   const champions = (sameTeam: boolean) =>
     (
       db.$client
-        .query(
-          `SELECT o.champion_id, COUNT(*) AS games, SUM(p.win) AS wins
-           ${base} WHERE ${where.sql} AND o.team_id ${sameTeam ? "=" : "!="} p.team_id
-           GROUP BY o.champion_id ORDER BY games DESC`,
-        )
+        .query(`SELECT champion_id, COUNT(*) AS games, SUM(win) AS wins FROM (${met(sameTeam)}) GROUP BY champion_id ORDER BY games DESC`)
         .all(...where.params) as Row[]
     ).map((r) => ({ championId: r.champion_id as number, games: r.games as number, wins: r.wins as number }));
 

@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ChartCard, TooltipBox } from "../charts/kit.tsx";
 import { GoldDiffChart, LaneChart, MapPlot, mapTime, type MapPoint } from "../charts/match.tsx";
-import { ChampionIcon, ItemIcon, RuneIcon, SpellIcon } from "../components/icons.tsx";
+import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "../components/icons.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useMatch, useStatic } from "../lib/api.ts";
@@ -72,6 +72,13 @@ export function MatchDetail() {
             <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
             <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
             <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+            {focus.questDone !== null && (
+              <Fact
+                label={t.quest.fact}
+                value={focus.questDone ? (focus.questAt !== null ? clock(focus.questAt / 1000) : t.quest.done) : t.quest.notDone}
+                sub={questGap(t, focus.questAt, opponent?.questAt ?? null)}
+              />
+            )}
             {m.lpDeltas[focus.puuid] !== undefined && <Fact label={t.common.lp} value={<Delta value={m.lpDeltas[focus.puuid]} />} />}
           </div>
         </div>
@@ -143,6 +150,12 @@ export function MatchDetail() {
   );
 }
 
+/** "1:20 before the lane opponent", when both completed their quest. */
+function questGap(t: ReturnType<typeof useT>, mine: number | null, theirs: number | null) {
+  if (mine === null || theirs === null) return undefined;
+  return t.quest.vsOpponent(clock(Math.abs(mine - theirs) / 1000), mine <= theirs);
+}
+
 function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <div>
@@ -186,7 +199,7 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
         )}
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[920px] text-sm">
           <thead className="text-xs text-ink-2">
             <tr>
               <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
@@ -195,6 +208,7 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
               <th className="pl-6 text-left font-medium">{t.match.damageToChampions}</th>
               <th className="text-right font-medium">{t.common.gold}</th>
               <th className="text-right font-medium">{t.common.vision}</th>
+              <th className="pl-4 text-right font-medium">{t.quest.column}</th>
               <th className="pr-4 pl-4 text-left font-medium">{t.common.items}</th>
             </tr>
           </thead>
@@ -251,11 +265,19 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
                 </td>
                 <td className="text-right text-ink">{compact(p.gold)}</td>
                 <td className="text-right text-ink">{p.vision}</td>
+                <td className="pl-4 text-right" title={p.questDone === null ? undefined : p.questDone ? t.quest.done : t.quest.notDone}>
+                  {p.questDone === null ? <span className="text-ink-3">–</span> : p.questDone ? (
+                    <span className="text-ink">{p.questAt !== null ? clock(p.questAt / 1000) : "✓"}</span>
+                  ) : (
+                    <span className="text-ink-3">✗</span>
+                  )}
+                </td>
                 <td className="pr-4 pl-4">
-                  <div className="flex gap-0.5">
+                  <div className="flex items-center gap-0.5">
                     {p.items.map((id, i) => (
                       <ItemIcon key={i} id={id} patch={patch} size={24} />
                     ))}
+                    <QuestSlot item={p.roleBoundItem} done={p.questDone} at={p.questAt} patch={patch} size={24} />
                   </div>
                 </td>
               </tr>

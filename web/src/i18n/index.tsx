@@ -1,56 +1,97 @@
 import { isApex, ladderParts, LANGUAGES, type Language } from "@los/shared";
 import { createContext, Fragment, useContext, useEffect, useState, type ReactNode } from "react";
-import { setFormatLocale } from "../lib/format.ts";
+import { CLOCKS, DATE_FORMATS, setFormatLocale, type Clock, type DateFormat } from "../lib/format.ts";
 import { en, type Messages } from "./en.tsx";
 import { fr } from "./fr.tsx";
 
 const MESSAGES: Record<Language, Messages> = { en, fr };
-const STORAGE_KEY = "los-language";
+const STORAGE_KEY = "los-prefs";
+const OLD_LANGUAGE_KEY = "los-language";
 
-function savedLanguage(): Language {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved in LANGUAGES) return saved as Language;
-  } catch {
-    // Storage can be off (private window): English it is.
+/** Display preferences, kept in this browser. "auto" follows the browser. */
+export interface Prefs {
+  language: Language | "auto";
+  dateFormat: DateFormat;
+  clock: Clock;
+}
+
+const DEFAULTS: Prefs = { language: "auto", dateFormat: "auto", clock: "auto" };
+
+function browserLanguages(): readonly string[] {
+  return typeof navigator === "undefined" ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+}
+
+/** The first browser language the app speaks, else English. */
+export function browserLanguage(): Language {
+  for (const tag of browserLanguages()) {
+    const code = tag.toLowerCase().split("-")[0];
+    if (code in LANGUAGES) return code as Language;
   }
   return "en";
 }
 
+/** Dates and numbers use the browser's own regional variant when it matches the language (en-US, fr-CA...). */
+function intlTag(language: Language): string {
+  const regional = browserLanguages().find((tag) => tag.toLowerCase().split("-")[0] === language && tag.includes("-"));
+  return regional ?? LANGUAGES[language].intl;
+}
+
+function loadPrefs(): Prefs {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<Prefs> | null;
+    const oldLanguage = localStorage.getItem(OLD_LANGUAGE_KEY);
+    const language = saved?.language ?? oldLanguage;
+    return {
+      language: language === "auto" || (language && language in LANGUAGES) ? (language as Prefs["language"]) : "auto",
+      dateFormat: DATE_FORMATS.includes(saved?.dateFormat as DateFormat) ? (saved!.dateFormat as DateFormat) : "auto",
+      clock: CLOCKS.includes(saved?.clock as Clock) ? (saved!.clock as Clock) : "auto",
+    };
+  } catch {
+    return DEFAULTS;
+  }
+}
+
 interface I18n {
+  /** The language in use: the chosen one, or the browser's. */
   language: Language;
   t: Messages;
   /** Data Dragon locale for champion, item, rune and spell names. */
   ddragonLocale: string;
-  setLanguage: (language: Language) => void;
+  /** Locale tag for dates and numbers. */
+  intl: string;
+  prefs: Prefs;
+  setPrefs: (patch: Partial<Prefs>) => void;
 }
 
 const I18nContext = createContext<I18n | null>(null);
 
-/** English unless the viewer picked another language; the choice is kept in this browser. */
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>(savedLanguage);
+  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
+  const language = prefs.language === "auto" ? browserLanguage() : prefs.language;
   const t = MESSAGES[language];
+  const intl = intlTag(language);
   // Formatting helpers are plain functions: set their locale before anything below renders.
-  setFormatLocale(LANGUAGES[language].intl, { perfect: t.common.perfectKda });
+  setFormatLocale(intl, { perfect: t.common.perfectKda }, prefs);
 
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
 
-  const setLanguage = (next: Language) => {
+  const setPrefs = (patch: Partial<Prefs>) => {
+    const next = { ...prefs, ...patch };
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.removeItem(OLD_LANGUAGE_KEY);
     } catch {
-      // The choice still applies for this visit.
+      // Storage can be off (private window): the choice still applies for this visit.
     }
-    setLanguageState(next);
+    setPrefsState(next);
   };
 
   return (
-    <I18nContext.Provider value={{ language, t, ddragonLocale: LANGUAGES[language].ddragon, setLanguage }}>
+    <I18nContext.Provider value={{ language, t, ddragonLocale: LANGUAGES[language].ddragon, intl, prefs, setPrefs }}>
       {/* Remount on change, so every date, number and name is formatted again. */}
-      <Fragment key={language}>{children}</Fragment>
+      <Fragment key={`${language}|${prefs.dateFormat}|${prefs.clock}`}>{children}</Fragment>
     </I18nContext.Provider>
   );
 }

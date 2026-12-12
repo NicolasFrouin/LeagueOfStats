@@ -9,6 +9,7 @@ import { openDb } from "../db/client.ts";
 import { accounts, mastery } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { storeMatch } from "../ingest/store.ts";
+import { markExtracted } from "../ingest/upgrade.ts";
 import { recordRank } from "../ranked.ts";
 import { StaticData } from "../riot/ddragon.ts";
 import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
@@ -178,7 +179,7 @@ async function main() {
     const queueId = weighted<number>([[420, plan.players.length > 1 ? 30 : 60], [440, 15], [450, 15], [490, 10]]);
     const isRanked = queueId === 420 || queueId === 440;
     const aram = queueId === 450;
-    const durationS = aram ? int(15 * 60, 24 * 60) : int(19 * 60, 38 * 60);
+    const durationS = aram ? int(15 * 60, 24 * 60) : rand() < 0.1 ? int(15 * 60, 17 * 60) : int(19 * 60, 38 * 60);
     const minutes = Math.floor(durationS / 60);
     const daysAgo = (now - plan.start) / 86_400_000;
     const gameVersion = `${major}.${Math.max(1, minor - Math.floor(daysAgo / 14))}.${int(100, 700)}.${int(1000, 9999)}`;
@@ -288,6 +289,36 @@ async function main() {
     const fb = pick(participantsDto.filter((p) => p.kills > 0));
     if (fb) fb.firstBloodKill = true;
 
+    // Role quests: completed between 9 and 16 minutes when the game lasts that long (see ingest/quests.ts).
+    const questAt = new Map<number, number>();
+    if (!aram) {
+      for (const p of participantsDto) {
+        const at = int(540, 960) * 1000;
+        const done = at < durationS * 1000 - 60_000;
+        if (done) questAt.set(p.participantId, at);
+        switch (roleOf.get(p.participantId)) {
+          case "TOP":
+            p.roleBoundItem = done ? pick([1220, 1221]) : 1200;
+            break;
+          case "JUNGLE":
+            p.roleBoundItem = done ? 1209 : 1204;
+            break;
+          case "MIDDLE":
+            p.roleBoundItem = done ? 1206 : 1201;
+            break;
+          case "BOTTOM":
+            // The bot lane reward moves the boots into the quest slot.
+            p.roleBoundItem = done ? p.item0 : 1202;
+            if (done) p.item0 = 0;
+            break;
+          case "UTILITY":
+            p.roleBoundItem = 2055;
+            p.item1 = done ? 3869 : 3865;
+            break;
+        }
+      }
+    }
+
     const teamKills = (team: number) => participantsDto.filter((p) => p.teamId === team).reduce((s, p) => s + p.kills, 0);
     const start = plan.start;
     const match: MatchDto = {
@@ -374,7 +405,13 @@ async function main() {
           const slot = [6, 11, 16].includes(level) ? 4 : ((level - 1) % 3) + 1;
           events.push({ type: "SKILL_LEVEL_UP", timestamp: windowStart + int(0, 59_000), participantId: p.participantId, skillSlot: slot, levelUpType: "NORMAL" });
         }
-        const finalItems = [p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean);
+        const qa = questAt.get(p.participantId);
+        if (qa !== undefined && qa >= windowStart && qa < windowStart + 60_000) {
+          const questItem = { TOP: 1200, JUNGLE: 1204, MIDDLE: 1201, BOTTOM: 1202, UTILITY: 3866 }[roleOf.get(p.participantId)!];
+          events.push({ type: "ITEM_DESTROYED", timestamp: qa, participantId: p.participantId, itemId: questItem });
+        }
+        const boots = p.roleBoundItem && p.roleBoundItem > 2055 ? p.roleBoundItem : 0;
+        const finalItems = [boots, p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean);
         finalItems.forEach((itemId, i) => {
           if (minute === Math.min(minutes, 6 + i * 6)) events.push({ type: "ITEM_PURCHASED", timestamp: windowStart + int(0, 59_000), participantId: p.participantId, itemId });
         });
@@ -437,6 +474,7 @@ async function main() {
   }
 
   const total = (db.$client.query("SELECT COUNT(*) AS n FROM matches").get() as { n: number }).n;
+  markExtracted(db);
   console.log(`[demo] ${total} games written to ${env.dbPath}`);
   db.$client.close();
 }

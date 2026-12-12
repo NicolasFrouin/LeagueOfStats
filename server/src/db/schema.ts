@@ -81,6 +81,10 @@ export const participants = sqliteTable(
     cs10: integer("cs10"),
     xp10: integer("xp10"),
     gold15: integer("gold15"),
+    roleBoundItem: integer("role_bound_item").notNull().default(0),
+    questRole: text("quest_role"),
+    questDone: integer("quest_done", { mode: "boolean" }),
+    questAt: integer("quest_at"),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.participantId] }), index("participants_puuid_idx").on(t.puuid)],
 );
@@ -133,6 +137,12 @@ export const matchQueue = sqliteTable(
   },
   (t) => [index("match_queue_status_idx").on(t.status, t.priority)],
 );
+
+/** Small key/value store for the app's own bookkeeping (e.g. which version of `extract` built the stats tables). */
+export const meta = sqliteTable("meta", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
 
 /** Rank is only ever "current" in the API: history exists from the snapshots this app takes. */
 export const rankSnapshots = sqliteTable(

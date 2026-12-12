@@ -13,7 +13,7 @@ import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useRanked, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { rangeStart, useFilters } from "../lib/filters.ts";
-import { hours, int, kdaRatio, one, pct } from "../lib/format.ts";
+import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
 
 export function NoAccounts() {
@@ -88,7 +88,7 @@ export function Dashboard() {
             <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
             <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={t.filters.ranges[filters.range]} />
             <StatTile label={t.dashboard.timePlayed} value={hours(s.seconds)} sub={t.dashboard.minPerGame(s.seconds / 60 / Math.max(1, s.games))} />
-            <StatTile label={t.common.kda} value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
+            <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
             <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.dashboard.goldPerMin(s.goldPerMin)} />
             <StatTile
               label={t.dashboard.streak}
@@ -107,8 +107,14 @@ export function Dashboard() {
               subtitle={t.dashboard.rolesSubtitle}
               stale={stale}
               table={{
-                columns: [t.common.role, t.common.gamesTitle, t.common.winRate, t.common.kda],
-                rows: view.roles.map((r) => [roleName(r.key), r.summary.games, pct(r.summary.winRate), one(r.summary.kda)]),
+                columns: [t.common.role, t.common.gamesTitle, t.common.winRate, t.common.kda, t.quest.column],
+                rows: view.roles.map((r) => [
+                  roleName(r.key),
+                  r.summary.games,
+                  pct(r.summary.winRate),
+                  one(r.summary.kda),
+                  r.summary.questAt !== null ? clock(r.summary.questAt / 1000) : "–",
+                ]),
               }}
             >
               {view.roles.length ? (
@@ -120,7 +126,10 @@ export function Dashboard() {
                       label: roleName(r.key),
                       value: r.summary.games,
                       display: int(r.summary.games),
-                      detail: t.dashboard.wrShort(pct(r.summary.winRate)),
+                      detail:
+                        r.summary.questAt !== null
+                          ? t.quest.roleDetail(pct(r.summary.winRate), clock(r.summary.questAt / 1000))
+                          : t.dashboard.wrShort(pct(r.summary.winRate)),
                     }))}
                 />
               ) : (
@@ -174,7 +183,7 @@ export function Dashboard() {
               }
             />
             <div className="space-y-1.5 px-3 pb-3">
-              {recent.data?.pages[0]?.items.slice(0, 5).map((m) => <MatchRow key={`${m.matchId}-${m.puuid}`} match={m} account={byPuuid.get(m.puuid)} search={search} />)}
+              {recent.data?.pages[0]?.items.slice(0, 5).map((m) => <MatchRow key={m.matchId} match={m} accounts={byPuuid} search={search} />)}
             </div>
           </Card>
         </>

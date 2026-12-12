@@ -27,7 +27,7 @@ export function Matches() {
       ) : (
         <div className="fade-stale space-y-1.5" data-stale={list.isPlaceholderData}>
           {items.map((m) => (
-            <MatchRow key={`${m.matchId}-${m.puuid}`} match={m} account={byPuuid.get(m.puuid)} search={search} />
+            <MatchRow key={m.matchId} match={m} accounts={byPuuid} search={search} />
           ))}
           {list.hasNextPage && (
             <div className="pt-2 text-center">

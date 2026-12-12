@@ -1,7 +1,10 @@
 import type { GameRow } from "@los/shared";
 
 export interface Summary {
+  /** Distinct games: a game two tracked accounts played together counts once. */
   games: number;
+  /** One per account per game: what per-player averages (KDA, CS...) are computed over. */
+  results: number;
   wins: number;
   losses: number;
   winRate: number;
@@ -20,27 +23,45 @@ export interface Summary {
   goldDiff10: number | null;
   csDiff10: number | null;
   lastPlayed: number;
+  /** Share of games with a role quest where it was completed. */
+  questRate: number | null;
+  /** Average completion time, ms into the game. */
+  questAt: number | null;
+  /** Average of (own completion − lane opponent's), ms; negative is faster. */
+  questVsOpponent: number | null;
 }
 
 const avg = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0);
 
+/** Each game once, keeping the first row (rows come newest first; a shared game keeps its first account's result). */
+export function distinctGames<T extends { matchId: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.matchId) && (seen.add(r.matchId), true));
+}
+
 export function summarize(rows: GameRow[]): Summary {
-  const games = rows.length;
-  const wins = rows.filter((r) => r.win).length;
+  const distinct = distinctGames(rows);
+  const games = distinct.length;
+  const results = rows.length;
+  const wins = distinct.filter((r) => r.win).length;
   const minutes = rows.reduce((s, r) => s + r.duration, 0) / 60 || 1;
   const sum = (pick: (r: GameRow) => number) => rows.reduce((s, r) => s + pick(r), 0);
   const kills = sum((r) => r.kills);
   const deaths = sum((r) => r.deaths);
   const assists = sum((r) => r.assists);
   const lane = rows.filter((r) => r.goldDiff10 !== null);
+  const quests = rows.filter((r) => r.questDone !== null);
+  const timed = rows.filter((r) => r.questAt !== null);
+  const raced = timed.filter((r) => r.opponentQuestAt !== null);
   return {
     games,
+    results,
     wins,
     losses: games - wins,
     winRate: games ? wins / games : 0,
-    kills: games ? kills / games : 0,
-    deaths: games ? deaths / games : 0,
-    assists: games ? assists / games : 0,
+    kills: results ? kills / results : 0,
+    deaths: results ? deaths / results : 0,
+    assists: results ? assists / results : 0,
     kda: deaths ? (kills + assists) / deaths : kills + assists,
     csPerMin: sum((r) => r.cs) / minutes,
     goldPerMin: sum((r) => r.gold) / minutes,
@@ -48,11 +69,14 @@ export function summarize(rows: GameRow[]): Summary {
     visionPerMin: sum((r) => r.vision) / minutes,
     kp: avg(rows.map((r) => r.kp)),
     damageShare: avg(rows.map((r) => r.damageShare)),
-    seconds: sum((r) => r.duration),
+    seconds: distinct.reduce((s, r) => s + r.duration, 0),
     pentaKills: sum((r) => r.pentaKills),
     goldDiff10: lane.length ? avg(lane.map((r) => r.goldDiff10!)) : null,
     csDiff10: lane.length ? avg(lane.map((r) => r.csDiff10!)) : null,
     lastPlayed: rows.reduce((m, r) => Math.max(m, r.start), 0),
+    questRate: quests.length ? quests.filter((r) => r.questDone).length / quests.length : null,
+    questAt: timed.length ? avg(timed.map((r) => r.questAt!)) : null,
+    questVsOpponent: raced.length ? avg(raced.map((r) => r.questAt! - r.opponentQuestAt!)) : null,
   };
 }
 
@@ -90,7 +114,8 @@ function startOfWeek(ms: number) {
 }
 
 /** Games per day (spans up to ~10 weeks) or per week, with empty buckets filled in so gaps show. */
-export function timeBuckets(rows: GameRow[], from: number | null): { unit: "day" | "week"; buckets: TimeBucket[] } {
+export function timeBuckets(all: GameRow[], from: number | null): { unit: "day" | "week"; buckets: TimeBucket[] } {
+  const rows = distinctGames(all);
   if (!rows.length) return { unit: "day", buckets: [] };
   const first = from ?? Math.min(...rows.map((r) => r.start));
   const unit = Date.now() - first <= 70 * 86_400_000 ? "day" : "week";
@@ -111,7 +136,7 @@ export function timeBuckets(rows: GameRow[], from: number | null): { unit: "day"
 
 /** Win rate over the last `window` games, at each game (oldest first). */
 export function rollingWinRate(rows: GameRow[], window = 20) {
-  const sorted = [...rows].sort((a, b) => a.start - b.start);
+  const sorted = distinctGames(rows).sort((a, b) => a.start - b.start);
   const points: { t: number; winRate: number; index: number }[] = [];
   let wins = 0;
   sorted.forEach((r, i) => {
@@ -125,7 +150,7 @@ export function rollingWinRate(rows: GameRow[], window = 20) {
 /** 7 x 24 grid (Monday first) of games and wins by local start time. */
 export function hourWeekday(rows: GameRow[]) {
   const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ games: 0, wins: 0 })));
-  for (const r of rows) {
+  for (const r of distinctGames(rows)) {
     const d = new Date(r.start);
     const cell = grid[(d.getDay() + 6) % 7][d.getHours()];
     cell.games++;
@@ -137,7 +162,7 @@ export function hourWeekday(rows: GameRow[]) {
 /** Games per local day, keyed by midnight timestamp. */
 export function perDay(rows: GameRow[]) {
   const days = new Map<number, { games: number; wins: number; seconds: number }>();
-  for (const r of rows) {
+  for (const r of distinctGames(rows)) {
     const key = startOfDay(r.start).getTime();
     const day = days.get(key) ?? { games: 0, wins: 0, seconds: 0 };
     day.games++;
@@ -202,7 +227,7 @@ export function afterResult(list: Session[]) {
 }
 
 export function streaks(rows: GameRow[]) {
-  const sorted = [...rows].sort((a, b) => a.start - b.start);
+  const sorted = distinctGames(rows).sort((a, b) => a.start - b.start);
   let longestWin = 0;
   let longestLoss = 0;
   let run = 0;

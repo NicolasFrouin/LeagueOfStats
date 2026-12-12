@@ -1,6 +1,7 @@
 import type { TimelineDetail } from "@los/shared";
 import type { killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, ParticipantDto, TimelineDto } from "../riot/types.ts";
+import { questOf } from "./quests.ts";
 
 type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
 type ParticipantRow = typeof participants.$inferInsert;
@@ -53,6 +54,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
 
   const at10 = frameAt(timeline, 10);
   const at15 = frameAt(timeline, 15);
+  const events = timeline ? timeline.info.frames.flatMap((f) => f.events) : null;
 
   const rows: ParticipantRow[] = info.participants.map((p) => {
     const position = positionOf(p);
@@ -107,6 +109,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       cs10: f10 ? f10.minionsKilled + f10.jungleMinionsKilled : null,
       xp10: f10?.xp ?? null,
       gold15: f15?.totalGold ?? null,
+      ...questOf(p, events),
     };
   });
 

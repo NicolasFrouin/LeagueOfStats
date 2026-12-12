@@ -70,7 +70,7 @@ export function ChampionDetail() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
             <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
-            <StatTile label={t.common.kda} value={kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
+            <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
             <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
             <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
             <StatTile
@@ -141,7 +141,7 @@ export function ChampionDetail() {
           <Card>
             <CardHeader title={t.champion.recentGames(championName(statics, id))} />
             <div className="space-y-1.5 px-3 pb-3">
-              {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={`${m.matchId}-${m.puuid}`} match={m} account={byPuuid.get(m.puuid)} search={search} />)}
+              {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={m.matchId} match={m} accounts={byPuuid} search={search} />)}
             </div>
           </Card>
         </>

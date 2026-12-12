@@ -91,7 +91,7 @@ export function Champions() {
                       </div>
                     </td>
                     <td className="px-2 text-right text-ink">
-                      {kdaRatio(s.kills * s.games, s.deaths * s.games, s.assists * s.games)}
+                      {kdaRatio(s.kills, s.deaths, s.assists)}
                       <div className="text-[11px] text-ink-3">
                         {one(s.kills)}/{one(s.deaths)}/{one(s.assists)}
                       </div>

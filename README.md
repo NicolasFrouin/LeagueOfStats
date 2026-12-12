@@ -63,7 +63,7 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 
 | Source | Kept |
 | --- | --- |
-| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, runes, lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, runes, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
 | league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now |
@@ -88,8 +88,14 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
 URL, so any view can be bookmarked.
 
-The interface is in English by default, with French available from the sidebar. The choice is
-kept per browser, and also switches champion, item, rune and spell names to Riot's own French data.
+A game played by several tracked accounts together is one game: it shows as one row with a line
+per account, and games, wins and time played count it once. Per-player averages (KDA, CS, damage)
+still count each account's own line.
+
+The interface follows the browser's language (English or French, English otherwise); the sidebar
+and **Settings › Display** can pin one. The language also switches champion, item, rune and spell
+names to Riot's own data in that language. Settings › Display also sets the date format (day/month,
+month/day, year-month-day) and the clock (24 h or 12 h). These choices are kept per browser.
 Translations live in `web/src/i18n/`: a new language is one more file with the same keys as
 `en.tsx`, plus an entry in `LANGUAGES` (`shared/src/riot.ts`).
 
@@ -106,7 +112,9 @@ web/      React + Vite + Tailwind + Recharts
 ```
 
 The raw match and timeline JSON is the source of truth. To compute something new from games you
-already have, change `server/src/ingest/extract.ts` and run `bun run --filter './server' reextract`.
+already have, change `server/src/ingest/extract.ts` and raise `EXTRACT_VERSION` in
+`server/src/ingest/upgrade.ts`: on its next start the server rebuilds the stats of every stored game
+in the background. `bun run --filter './server' reextract` does the same by hand.
 
 To change the database schema, edit `server/src/db/schema.ts` and run `bun run db:generate`;
 migrations apply when the server starts.

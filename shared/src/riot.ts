@@ -62,6 +62,8 @@ export type RankedQueueType = (typeof RANKED_QUEUE_TYPES)[keyof typeof RANKED_QU
 
 export const POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 export type Position = (typeof POSITIONS)[number];
+/** Role quests follow the five positions. */
+export type QuestRole = Position;
 
 export const TIERS = [
   "IRON",

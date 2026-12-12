@@ -1,11 +1,12 @@
 import type { ErrorCode, Position, QueueGroup, Tier } from "@los/shared";
+import type { Clock, DateFormat } from "../lib/format.ts";
 import type { ReactNode } from "react";
 import { int } from "../lib/format.ts";
 
 const count = (n: number, one: string, other: string) => `${int(n)} ${n === 1 ? one : other}`;
 
 export const en = {
-  language: { label: "Language" },
+  language: { label: "Language", auto: (name: string) => `Automatic (${name})` },
   theme: { label: (mode: string) => `Theme: ${mode}`, system: "system", light: "light", dark: "dark" },
 
   common: {
@@ -248,10 +249,24 @@ export const en = {
     kind: "Kind",
   },
 
+  quest: {
+    column: "Quest",
+    slot: "Quest slot",
+    doneAt: (time: string) => `Quest done at ${time}`,
+    done: "Quest done",
+    notDone: "Quest not finished",
+    none: "No role quest",
+    shortDone: (time: string) => time,
+    vsOpponent: (gap: string, faster: boolean) => (faster ? `${gap} before the lane opponent` : `${gap} after the lane opponent`),
+    roleDetail: (wr: string, time: string) => `${wr} WR · quest ${time}`,
+    fact: "Quest",
+  },
+
   matches: {
     title: "Matches",
     subtitle: (n: number) => `${count(n, "game", "games")} in this slice`,
     loadMore: (left: number) => `Load more (${int(left)} left)`,
+    together: "Played together",
     kdaShort: (kda: string, kp: string) => `${kda} KDA · ${kp} KP`,
     csLine: (cs: string, perMin: string) => (
       <>
@@ -414,6 +429,15 @@ export const en = {
     inGame: "In game",
     loading: "loading",
     account: "Account",
+  },
+
+  display: {
+    title: "Display",
+    subtitle: "Saved in this browser",
+    dateFormat: "Date format",
+    clock: "Time",
+    dateFormats: { auto: "Automatic", dmy: "Day/month", mdy: "Month/day", ymd: "Year-month-day" } satisfies Record<DateFormat, string>,
+    clocks: { auto: "Automatic", "24": "24-hour", "12": "12-hour" } satisfies Record<Clock, string>,
   },
 
   settings: {

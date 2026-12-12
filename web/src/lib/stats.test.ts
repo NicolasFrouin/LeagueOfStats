@@ -1,0 +1,87 @@
+import type { GameRow } from "@los/shared";
+import { describe, expect, test } from "bun:test";
+import { distinctGames, hourWeekday, summarize, timeBuckets } from "./stats.ts";
+
+const row = (matchId: string, puuid: string, overrides: Partial<GameRow> = {}): GameRow => ({
+  matchId,
+  puuid,
+  start: new Date(2026, 11, 10, 20).getTime(),
+  duration: 1800,
+  queueId: 420,
+  patch: "16.24",
+  win: true,
+  remake: false,
+  teamId: 100,
+  championId: 1,
+  position: "MIDDLE",
+  kills: 4,
+  deaths: 2,
+  assists: 6,
+  cs: 200,
+  gold: 12000,
+  damage: 20000,
+  damageTaken: 15000,
+  vision: 20,
+  wardsPlaced: 8,
+  controlWards: 2,
+  kp: 0.5,
+  damageShare: 0.25,
+  largestMultiKill: 1,
+  pentaKills: 0,
+  soloKills: 0,
+  timeDead: 60,
+  firstBlood: false,
+  opponentChampionId: null,
+  goldDiff10: null,
+  csDiff10: null,
+  xpDiff10: null,
+  goldDiff15: null,
+  lpDelta: null,
+  roleBoundItem: 0,
+  questRole: null,
+  questDone: null,
+  questAt: null,
+  opponentQuestAt: null,
+  ...overrides,
+});
+
+describe("a game two tracked accounts played together", () => {
+  // Game A: both accounts. Game B: account 1 alone, a loss.
+  const rows = [
+    row("A", "acc-1", { kills: 10, deaths: 1, assists: 0 }),
+    row("A", "acc-2", { kills: 0, deaths: 5, assists: 10 }),
+    row("B", "acc-1", { win: false, kills: 2, deaths: 2, assists: 2 }),
+  ];
+
+  test("counts once in games, wins and time played", () => {
+    const s = summarize(rows);
+    expect(s).toMatchObject({ games: 2, results: 3, wins: 1, losses: 1, winRate: 0.5, seconds: 3600 });
+  });
+
+  test("keeps every account's own numbers for per-player averages", () => {
+    const s = summarize(rows);
+    expect(s.kills).toBeCloseTo(4);
+    expect(s.deaths).toBeCloseTo(8 / 3);
+    expect(distinctGames(rows).map((r) => r.puuid)).toEqual(["acc-1", "acc-1"]);
+  });
+
+  test("counts once in the time charts", () => {
+    const { buckets } = timeBuckets(rows, new Date(2026, 11, 10).getTime());
+    expect(buckets.reduce((n, b) => n + b.wins + b.losses, 0)).toBe(2);
+    expect(hourWeekday(rows).flat().reduce((n, c) => n + c.games, 0)).toBe(2);
+  });
+});
+
+describe("role quest summary", () => {
+  test("completion rate, average time and gap with the lane opponent", () => {
+    const s = summarize([
+      row("A", "acc-1", { questRole: "MIDDLE", questDone: true, questAt: 600_000, opponentQuestAt: 660_000 }),
+      row("B", "acc-1", { questRole: "MIDDLE", questDone: true, questAt: 720_000, opponentQuestAt: null }),
+      row("C", "acc-1", { questRole: "MIDDLE", questDone: false }),
+      row("D", "acc-1"),
+    ]);
+    expect(s.questRate).toBeCloseTo(2 / 3);
+    expect(s.questAt).toBe(660_000);
+    expect(s.questVsOpponent).toBe(-60_000);
+  });
+});
