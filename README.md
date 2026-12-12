@@ -63,10 +63,10 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 
 | Source | Kept |
 | --- | --- |
-| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
 | league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
 | champion-mastery-v4 | Mastery, once a day |
-| spectator-v5 | The game an account is in right now |
+| spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
 | Data Dragon | Champion, item, rune and spell names and icons |
 
 Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
@@ -75,9 +75,14 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 ## Pages
 
 - **Dashboard**: win rate, games and time played, KDA, streaks, games per day/week, rolling win
-  rate, LP, top champions, roles, when you play, recent matches, live game.
+  rate, LP, progress over time (CS/min, gold lead at 10, damage/min, vision/min, deaths, kill
+  participation, as a rolling mean per account), top champions, roles, when you play, recent
+  matches, live game.
+- **Live game**: when an account is in a game, its scout shows the ten players with their rank,
+  mastery on their champion, spells and runes, the games your accounts already played with or
+  against them, and your record with or against each champion.
 - **Matches** and **match detail**: scoreboard, team gold lead, you against your lane opponent,
-  build order, skill order, objectives (each tower and inhibitor by name; point at one to see it
+  build order, skill order, rune page, objectives (each tower and inhibitor by name; point at one to see it
   on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
 - **Champions**: sortable stats per champion; each champion has its own page with lane matchups.
@@ -88,10 +93,16 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Items**: the finished items you build (how often, win rate, when), your first item, boots and
   starting items, how fast you finish your 1st, 2nd and 3rd item, and win rate by first item timing.
   Arena is left out; purchase times need a timeline.
+- **Runes**: keystones (how often, win rate), your most used rune pages, trees, every other rune and
+  the stat shards of each row. Arena is left out.
+- **Recap**: a year in numbers: games, hours, win rate, games per month, top champions, records
+  (each opens its game), streaks, multikills, totals, main role, favourite hour and day, rank
+  journey, the people you played with most and the items you built most. It picks a year instead of
+  the date range.
 - **Map**: where you get kills and die.
 
 The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
-URL, so any view can be bookmarked.
+URL, so any view can be bookmarked. The recap swaps the date range for a year.
 
 A game played by several tracked accounts together is one game: it shows as one row with a line
 per account, and games, wins and time played count it once. Per-player averages (KDA, CS, damage)
@@ -114,7 +125,7 @@ username and password.
 Passwords are hashed with Argon2id. A session is a random token in an HttpOnly, SameSite=Lax cookie
 that lasts 30 days from the last visit; the database keeps only SHA-256 hashes of sessions and links. Ten wrong passwords
 for a username lock it for 15 minutes. A password change signs that person out of their other
-browsers. The demo needs no sign-in and cannot be changed.
+browsers. The demo needs no sign-in and cannot be changed; its first account is always in a made-up game, so the live scout has something to show.
 
 ## Display
 
