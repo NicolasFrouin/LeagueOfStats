@@ -12,6 +12,7 @@ import { Activity } from "./pages/Activity.tsx";
 import { ChampionDetail } from "./pages/ChampionDetail.tsx";
 import { Champions } from "./pages/Champions.tsx";
 import { Dashboard } from "./pages/Dashboard.tsx";
+import { Items } from "./pages/Items.tsx";
 import { MapPage } from "./pages/MapPage.tsx";
 import { MatchDetail } from "./pages/MatchDetail.tsx";
 import { Matches } from "./pages/Matches.tsx";
@@ -52,6 +53,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="ranked" element={<Ranked />} />
                 <Route path="activity" element={<Activity />} />
                 <Route path="teammates" element={<Teammates />} />
+                <Route path="items" element={<Items />} />
                 <Route path="map" element={<MapPage />} />
                 <Route path="settings" element={<Settings />} />
               </Route>

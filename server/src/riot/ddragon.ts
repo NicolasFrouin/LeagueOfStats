@@ -1,4 +1,4 @@
-import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
+import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -17,10 +17,9 @@ interface DDragonChampion {
   id: string;
   name: string;
 }
-interface DDragonItem {
+interface DDragonItem extends DDragonItemFields {
   name: string;
   description?: string;
-  gold: { total: number };
 }
 
 /** Patches as the games name them ("16.24"); Data Dragon publishes each as "16.24.1". */
@@ -53,7 +52,9 @@ async function download(locale: string): Promise<StaticDataDto> {
 
   const data: StaticDataDto = { version, champions: {}, items: {}, runes: {}, spells: {}, queues: {} };
   for (const c of Object.values(champions.data)) data.champions[Number(c.key)] = { key: c.id, name: c.name };
-  for (const [id, item] of Object.entries(items.data)) data.items[Number(id)] = { name: item.name, gold: item.gold.total };
+  for (const [id, item] of Object.entries(items.data)) {
+    data.items[Number(id)] = { name: item.name, gold: item.gold.total, kind: itemKind(Number(id), item, items.data) };
+  }
   for (const tree of runes) {
     data.runes[tree.id] = { name: tree.name, icon: tree.icon };
     for (const slot of tree.slots) for (const r of slot.runes) data.runes[r.id] = { name: r.name, icon: r.icon };
@@ -159,8 +160,8 @@ export class StaticData {
     if (entry.data && Date.now() - entry.fetchedAt < ONE_DAY) return entry.data;
     entry.loading ??= download(locale)
       .then((fresh) => {
-        const file = resolve(this.dir, `${fresh.version}-${locale}.json`);
-        if (!existsSync(file)) writeFileSync(file, JSON.stringify(fresh));
+        // Rewritten each time: a newer server may add fields (item kinds) to the same patch's data.
+        writeFileSync(resolve(this.dir, `${fresh.version}-${locale}.json`), JSON.stringify(fresh));
         entry.data = fresh;
         entry.fetchedAt = Date.now();
         return fresh;

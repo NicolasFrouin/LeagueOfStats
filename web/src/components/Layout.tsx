@@ -1,6 +1,6 @@
 import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, LogOut, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
+import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
@@ -17,6 +17,7 @@ const NAV = [
   { to: "/ranked", key: "ranked", icon: Crown },
   { to: "/activity", key: "activity", icon: Activity },
   { to: "/teammates", key: "teammates", icon: Users },
+  { to: "/items", key: "items", icon: Package },
   { to: "/map", key: "map", icon: MapIcon },
 ] as const satisfies { to: string; key: keyof Messages["nav"]; icon: unknown }[];
 

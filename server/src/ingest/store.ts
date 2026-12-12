@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { Db } from "../db/client.ts";
-import { killEvents, matches, participants, teams } from "../db/schema.ts";
+import { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, TimelineDto } from "../riot/types.ts";
 import { extract, type Extracted } from "./extract.ts";
 
@@ -13,9 +13,11 @@ function writeDerived(db: Db, rows: Extracted) {
   db.delete(participants).where(eq(participants.matchId, matchId)).run();
   db.delete(teams).where(eq(teams.matchId, matchId)).run();
   db.delete(killEvents).where(eq(killEvents.matchId, matchId)).run();
+  db.delete(itemBuys).where(eq(itemBuys.matchId, matchId)).run();
   if (rows.participants.length) db.insert(participants).values(rows.participants).run();
   if (rows.teams.length) db.insert(teams).values(rows.teams).run();
   for (let i = 0; i < rows.kills.length; i += 200) db.insert(killEvents).values(rows.kills.slice(i, i + 200)).run();
+  for (let i = 0; i < rows.itemBuys.length; i += 200) db.insert(itemBuys).values(rows.itemBuys.slice(i, i + 200)).run();
 }
 
 /** Stores the raw JSON and every table derived from it, in one transaction. */

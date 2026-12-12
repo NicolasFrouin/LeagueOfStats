@@ -1,3 +1,4 @@
+import type { ItemKind } from "./items.ts";
 import type { ParticipantStatKey, Platform, QuestRole } from "./riot.ts";
 
 export interface AccountDto {
@@ -67,6 +68,21 @@ export interface StatusDto {
   pollIntervalSeconds: number;
 }
 
+/**
+ * One tracked player's game, for the item stats: the final inventory, and the purchases that matter (finished items,
+ * boots, and everything bought in the first 90 seconds) as [item id, seconds]. `buys` is null without a timeline.
+ */
+export interface ItemGameDto {
+  matchId: string;
+  puuid: string;
+  championId: number;
+  win: boolean;
+  start: number;
+  duration: number;
+  items: number[];
+  buys: [number, number][] | null;
+}
+
 /** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */
 export interface ItemDetailsDto {
   version: string;
@@ -76,7 +92,8 @@ export interface ItemDetailsDto {
 export interface StaticDataDto {
   version: string;
   champions: Record<number, { key: string; name: string }>;
-  items: Record<number, { name: string; gold: number }>;
+  /** `kind` is missing from data cached before it existed. */
+  items: Record<number, { name: string; gold: number; kind?: ItemKind }>;
   runes: Record<number, { name: string; icon: string }>;
   spells: Record<number, { key: string; name: string }>;
   queues: Record<number, string>;

@@ -1,18 +1,60 @@
 import type { TimelineDetail } from "@los/shared";
-import type { killEvents, matches, participants, teams } from "../db/schema.ts";
-import type { MatchDto, ParticipantDto, TimelineDto } from "../riot/types.ts";
+import type { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
+import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
 import { questOf } from "./quests.ts";
 
 type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
 type ParticipantRow = typeof participants.$inferInsert;
 type TeamRow = typeof teams.$inferInsert;
 type KillRow = Omit<typeof killEvents.$inferInsert, "id">;
+type ItemBuyRow = typeof itemBuys.$inferInsert;
 
 export interface Extracted {
   match: MatchRow;
   participants: ParticipantRow[];
   teams: TeamRow[];
   kills: KillRow[];
+  itemBuys: ItemBuyRow[];
+}
+
+export interface Purchase {
+  t: number;
+  itemId: number;
+  sold: boolean;
+}
+
+/** Each participant's purchases in order: an undone purchase is removed, a sold item is flagged (and unflagged if the sale is undone). */
+export function purchasesOf(events: TimelineEventDto[]): Map<number, Purchase[]> {
+  const byPlayer = new Map<number, Purchase[]>();
+  const list = (pid: number) => byPlayer.get(pid) ?? byPlayer.set(pid, []).get(pid)!;
+  for (const e of events) {
+    const pid = e.participantId ?? 0;
+    if (!pid) continue;
+    switch (e.type) {
+      case "ITEM_PURCHASED":
+        if (e.itemId) list(pid).push({ t: e.timestamp, itemId: e.itemId, sold: false });
+        break;
+      case "ITEM_SOLD": {
+        const bought = list(pid).findLast((b) => b.itemId === e.itemId && !b.sold);
+        if (bought) bought.sold = true;
+        break;
+      }
+      case "ITEM_UNDO": {
+        const buys = list(pid);
+        if (e.beforeId && !e.afterId) {
+          // Undoing a purchase: beforeId is the item that was bought.
+          const index = buys.findLastIndex((b) => b.itemId === e.beforeId);
+          if (index >= 0) buys.splice(index, 1);
+        } else if (!e.beforeId && e.afterId) {
+          // Undoing a sale: the item is back in the inventory.
+          const sold = buys.findLast((b) => b.itemId === e.afterId && b.sold);
+          if (sold) sold.sold = false;
+        }
+        break;
+      }
+    }
+  }
+  return byPlayer;
 }
 
 /** A game that ended in a remake vote, or too short to count. */
@@ -144,6 +186,11 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
     }
   }
 
+  const buys: ItemBuyRow[] = [];
+  for (const [participantId, list] of events ? purchasesOf(events) : []) {
+    for (const b of list) buys.push({ matchId, participantId, itemId: b.itemId, t: b.t, sold: b.sold });
+  }
+
   return {
     match: {
       matchId,
@@ -160,6 +207,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
     participants: rows,
     teams: teamRows,
     kills,
+    itemBuys: buys,
   };
 }
 
@@ -226,28 +274,12 @@ export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number
             y: e.position?.y ?? null,
           });
           break;
-        case "ITEM_PURCHASED":
-          if (pid && e.itemId) (detail.builds[pid] ??= []).push({ t: e.timestamp, itemId: e.itemId, sold: false });
-          break;
-        case "ITEM_SOLD": {
-          const build = detail.builds[pid] ?? [];
-          const bought = build.findLast((b) => b.itemId === e.itemId && !b.sold);
-          if (bought) bought.sold = true;
-          break;
-        }
-        case "ITEM_UNDO": {
-          // Undoing a purchase: beforeId is the item that was bought, afterId 0.
-          if (!pid || !e.beforeId || e.afterId) break;
-          const build = detail.builds[pid] ?? [];
-          const index = build.findLastIndex((b) => b.itemId === e.beforeId);
-          if (index >= 0) build.splice(index, 1);
-          break;
-        }
         case "SKILL_LEVEL_UP":
           if (pid && e.skillSlot && e.levelUpType !== "EVOLVE") (detail.skills[pid] ??= []).push(e.skillSlot);
           break;
       }
     }
   });
+  for (const [pid, list] of purchasesOf(timeline.info.frames.flatMap((f) => f.events))) detail.builds[pid] = list;
   return detail;
 }

@@ -31,7 +31,7 @@ function WinsShape({ x = 0, y = 0, width = 0, height = 0, fill, payload }: Shape
   return <path d={barPath(x, y + gap, width, height - gap, !covered)} fill={fill} />;
 }
 
-function TopShape({ x = 0, y = 0, width = 0, height = 0, fill }: ShapeProps) {
+export function TopShape({ x = 0, y = 0, width = 0, height = 0, fill }: ShapeProps) {
   return <path d={barPath(x, y, width, height, true)} fill={fill} />;
 }
 

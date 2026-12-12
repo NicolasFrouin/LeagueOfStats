@@ -372,6 +372,17 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.json(q.teammates(db, parseFilters(c.req.query(), seen), new Set(seen)));
   });
 
+  /** Starting items (first 90 s), finished items and boots; the rest (components, potions later on) is left out. */
+  api.get("/items", async (c) => {
+    const kinds = (await staticData.get())?.items;
+    const keep = (itemId: number, t: number) => {
+      const kind = kinds?.[itemId]?.kind;
+      if (!kind) return true;
+      return kind === "legendary" || kind === "boots" || (t < 90_000 && kind !== "trinket");
+    };
+    return c.json(q.itemGames(db, parseFilters(c.req.query(), visible(c)), keep));
+  });
+
   api.get("/map-events", (c) => c.json(q.mapEvents(db, parseFilters(c.req.query(), visible(c)))));
 
   app.route("/api", api);

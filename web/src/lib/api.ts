@@ -3,6 +3,7 @@ import type {
   Credentials,
   InviteDto,
   InviteInfoDto,
+  ItemGameDto,
   InviteLinkDto,
   ManagedUserDto,
   MeDto,
@@ -105,6 +106,9 @@ export const useMastery = (query: string) =>
 
 export const useTeammates = (query: string) =>
   useQuery({ queryKey: ["teammates", query], queryFn: () => api<TeammatesDto>(withQuery("/teammates", query)), ...filtered });
+
+export const useItemGames = (query: string) =>
+  useQuery({ queryKey: ["item-games", query], queryFn: () => api<ItemGameDto[]>(withQuery("/items", query)), ...filtered });
 
 export const useMapEvents = (query: string) =>
   useQuery({ queryKey: ["map-events", query], queryFn: () => api<MapEventDto[]>(withQuery("/map-events", query)), ...filtered });

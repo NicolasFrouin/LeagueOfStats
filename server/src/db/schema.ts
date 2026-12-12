@@ -124,6 +124,20 @@ export const killEvents = sqliteTable(
 );
 
 /** Match ids waiting to be fetched. Priority 0 = new games found by polling, 1 = history backfill. */
+/** Every item each player bought, in order, from the timeline; undone purchases removed, sold ones flagged. */
+export const itemBuys = sqliteTable(
+  "item_buys",
+  {
+    matchId: text("match_id").notNull(),
+    participantId: integer("participant_id").notNull(),
+    itemId: integer("item_id").notNull(),
+    /** Milliseconds into the game. */
+    t: integer("t").notNull(),
+    sold: integer("sold", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [index("item_buys_match_idx").on(t.matchId, t.participantId)],
+);
+
 export const matchQueue = sqliteTable(
   "match_queue",
   {

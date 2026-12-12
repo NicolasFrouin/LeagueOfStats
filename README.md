@@ -63,7 +63,7 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 
 | Source | Kept |
 | --- | --- |
-| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, runes, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
 | league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now |
@@ -85,6 +85,9 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate
   after a win or a loss.
 - **Teammates**: who you play with and your win rate together, champions you meet.
+- **Items**: the finished items you build (how often, win rate, when), your first item, boots and
+  starting items, how fast you finish your 1st, 2nd and 3rd item, and win rate by first item timing.
+  Arena is left out; purchase times need a timeline.
 - **Map**: where you get kills and die.
 
 The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
