@@ -1,10 +1,10 @@
 import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
+import { Activity, BarChart3, Crown, Languages, LayoutDashboard, ListOrdered, LogOut, Map as MapIcon, Monitor, Moon, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
-import { useAccounts, useLive, useStatic, useStatus } from "../lib/api.ts";
+import { useAccounts, useAuth, useLive, useMe, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
 import { ChampionIcon, ProfileIcon } from "./icons.tsx";
@@ -66,6 +66,8 @@ export function Layout() {
   const accounts = useAccounts();
   const live = useLive();
   const status = useStatus(30_000);
+  const me = useMe().data?.user;
+  const { signOut } = useAuth();
   const [theme, setTheme] = useTheme();
   const liveSet = new Set((live.data ?? []).map((g) => g.puuid));
   const showFilters = !pathname.startsWith("/settings") && !/^\/matches\/./.test(pathname);
@@ -146,6 +148,17 @@ export function Layout() {
             <ThemeIcon size={16} />
             {t.theme.label(t.theme[theme])}
           </button>
+          {me && !status.data?.demo && (
+            <div className="mt-2 flex items-center gap-2 border-t border-line px-2.5 pt-3 text-sm">
+              <span className="min-w-0 flex-1 truncate text-ink-2">
+                {me.username}
+                <span className="ml-1.5 text-xs text-ink-3">{t.auth.roles[me.role]}</span>
+              </span>
+              <button onClick={() => signOut.mutate()} title={t.auth.signOut} aria-label={t.auth.signOut} className="rounded-md p-1 text-ink-2 hover:bg-surface-2 hover:text-ink">
+                <LogOut size={15} />
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 

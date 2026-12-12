@@ -15,6 +15,13 @@
       "when": 1797035672153,
       "tag": "0001_role_quests",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797078505336,
+      "tag": "0002_users",
+      "breakpoints": true
     }
   ]
 }

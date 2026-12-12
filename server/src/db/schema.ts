@@ -190,3 +190,43 @@ export const masterySnapshots = sqliteTable(
   },
   (t) => [index("mastery_snapshots_idx").on(t.puuid, t.championId, t.takenAt)],
 );
+
+/** People who sign in. The first one is the admin; the others see only the accounts the admin shares with them. */
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  /** Lowercase, unique. */
+  username: text("username").notNull().unique(),
+  /** Argon2id, from Bun.password. */
+  passwordHash: text("password_hash").notNull(),
+  role: text("role", { enum: ["admin", "member"] }).notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** One row per signed-in browser; `id` is the SHA-256 of the cookie's token, so the database never holds a usable token. */
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+/** The tracked accounts a member may see. Admins see every account and have no rows here. */
+export const userAccounts = sqliteTable(
+  "user_accounts",
+  {
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    puuid: text("puuid")
+      .notNull()
+      .references(() => accounts.puuid, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.puuid] })],
+);

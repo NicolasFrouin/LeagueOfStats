@@ -31,15 +31,15 @@ one port. To host it, see [Deploy on Coolify](#deploy-on-coolify).
    GitHub App or a deploy key).
 2. In Coolify: **New resource → Application**, pick the repository and branch, set the build pack
    to **Docker Compose** and the compose file to `/docker-compose.yml`.
-3. **Environment Variables**: set `RIOT_API_KEY` (Coolify will not deploy without it). The login
-   is generated on the first deploy: `SERVICE_USER_BASICAUTH` and `SERVICE_PASSWORD_BASICAUTH`
-   hold the username and password your browser will ask for. The other variables have defaults
-   (see `.env.example`).
+3. **Environment Variables**: set `RIOT_API_KEY` (Coolify will not deploy without it). The admin
+   account is generated on the first deploy: `SERVICE_USER_BASICAUTH` and `SERVICE_PASSWORD_BASICAUTH`
+   hold its username and password (sign in, then change them in **Settings › Your account**). The
+   other variables have defaults (see `.env.example`).
 4. **Domain**: with a wildcard domain on the server, Coolify generates one. Otherwise, set it in the
    `leagueofstats` service's **Domains** field, ending with the container port:
    `https://stats.example.com:3000`.
-5. **Deploy**. The container turns healthy once `/api/health` answers; then open the domain, log
-   in, and add your accounts in **Settings**.
+5. **Deploy**. The container turns healthy once `/api/health` answers; then open the domain, sign
+   in as the admin, and add your accounts in **Settings**.
 
 The database lives in the `leagueofstats-data` volume (`/data/leagueofstats.sqlite`), which
 redeploys keep; back it up like any volume. SQLite means one container: don't scale the service
@@ -93,6 +93,22 @@ URL, so any view can be bookmarked.
 A game played by several tracked accounts together is one game: it shows as one row with a line
 per account, and games, wins and time played count it once. Per-player averages (KDA, CS, damage)
 still count each account's own line.
+
+## Users
+
+Everyone signs in with a username and password. The first account is the **admin**: it is created
+from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start (on Coolify, the generated
+`SERVICE_USER_BASICAUTH` / `SERVICE_PASSWORD_BASICAUTH`), or, when those are empty, by the first
+person to open the app. Only the admin adds or removes League accounts and creates users; in
+**Settings › Users** it picks which League accounts each person sees. Everyone else sees only those
+accounts, on every page and in the API, and can change their own username and password.
+
+Passwords are hashed with Argon2id. A session is a random token in an HttpOnly, SameSite=Lax cookie
+(the database keeps only its SHA-256) that lasts 30 days from the last visit. Ten wrong passwords
+for a username lock it for 15 minutes. A password change signs that person out of their other
+browsers. The demo needs no sign-in and cannot be changed.
+
+## Display
 
 The interface follows the browser's language (English or French, English otherwise); the sidebar
 and **Settings › Display** can pin one. The language also switches champion, item, rune and spell

@@ -33,7 +33,18 @@ export type ErrorCode =
   | "demoReadOnly"
   | "keyMissing"
   | "keyRejected"
-  | "riotError";
+  | "riotError"
+  | "unauthenticated"
+  | "forbidden"
+  | "badCredentials"
+  | "tooManyAttempts"
+  | "invalidUsername"
+  | "usernameTaken"
+  | "weakPassword"
+  | "setupDone"
+  | "wrongPassword"
+  | "cannotDeleteSelf"
+  | "userNotFound";
 
 export interface ApiErrorBody {
   /** English message, for logs and anything that does not know the code. */

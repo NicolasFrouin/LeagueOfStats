@@ -1,11 +1,47 @@
-import { isPlatform, type AccountDto, type AddAccountRequest, type ApiErrorBody, type Platform, type StatusDto } from "@los/shared";
+import {
+  isPlatform,
+  normalizeUsername,
+  type AccountDto,
+  type AddAccountRequest,
+  type ApiErrorBody,
+  type CreateUserRequest,
+  type Credentials,
+  type MeDto,
+  type Platform,
+  type StatusDto,
+  type UpdateOwnAccountRequest,
+  type UpdateUserRequest,
+  type UserDto,
+} from "@los/shared";
 import { asc } from "drizzle-orm";
-import { Hono } from "hono";
-import { basicAuth } from "hono/basic-auth";
+import { Hono, type Context, type Next } from "hono";
 import { compress } from "hono/compress";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
+import { Throttle } from "../auth/throttle.ts";
+import {
+  checkPassword,
+  checkUsername,
+  createFirstAdmin,
+  createSession,
+  createUser,
+  deleteSession,
+  deleteSessions,
+  deleteUser,
+  findUser,
+  listUsers,
+  renameUser,
+  SESSION_DAYS,
+  sessionUser,
+  setPassword,
+  setShared,
+  toDto,
+  userCount,
+  verifyCredentials,
+  visiblePuuids,
+} from "../auth/users.ts";
 import type { Db } from "../db/client.ts";
 import { accounts } from "../db/schema.ts";
 import { RiotApiError, RiotAuthError } from "../riot/client.ts";
@@ -22,36 +58,200 @@ interface Deps {
   staticData: StaticData;
   demo: boolean;
   pollIntervalSeconds: number;
-  basicAuth?: { username: string; password: string };
+  /** False when the admin comes from ADMIN_USERNAME / ADMIN_PASSWORD: then nobody may claim it from the browser. */
+  setupAllowed?: boolean;
   webDist: string;
 }
 
-export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeconds, basicAuth: auth, webDist }: Deps) {
-  const app = new Hono();
-  if (auth) {
-    const guard = basicAuth(auth);
-    // The container healthcheck has no credentials.
-    app.use("*", (c, next) => (c.req.path === "/api/health" ? next() : guard(c, next)));
-  }
+type Env = { Variables: { user: UserDto; token?: string } };
+
+const COOKIE = "los_session";
+/** Demo data is generated: no sign-in, and everything that would change it is refused. */
+const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin" };
+/** Reachable signed out: the healthcheck and signing in itself. */
+const PUBLIC = new Set(["/health", "/auth/me", "/auth/login", "/auth/setup", "/auth/logout"]);
+const WINDOW = 15 * 60 * 1000;
+
+const refused = (error: string, code: ApiErrorBody["code"]): ApiErrorBody => ({ error, code });
+
+export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeconds, setupAllowed = true, webDist }: Deps) {
+  const app = new Hono<Env>();
   app.use("/api/*", compress());
 
-  const listAccounts = () => db.select().from(accounts).orderBy(asc(accounts.addedAt)).all();
-  const trackedPuuids = () => listAccounts().map((a) => a.puuid);
+  const failuresByName = new Throttle(10, WINDOW);
+  const failuresByAddress = new Throttle(30, WINDOW);
 
-  const api = new Hono();
+  const listAccounts = () => db.select().from(accounts).orderBy(asc(accounts.addedAt)).all();
+  const visible = (c: Context<Env>) => visiblePuuids(db, c.get("user"));
+
+  const https = (c: Context<Env>) =>
+    c.req.header("x-forwarded-proto")?.split(",")[0]?.trim() === "https" || new URL(c.req.url).protocol === "https:";
+  const startSession = (c: Context<Env>, token: string) =>
+    setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Lax", secure: https(c), path: "/", maxAge: SESSION_DAYS * 24 * 60 * 60 });
+  /** Behind Coolify's proxy the first forwarded address is the visitor's. */
+  const address = (c: Context<Env>) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("x-real-ip") || "direct";
+  const body = async <T,>(c: Context<Env>) => (await c.req.json().catch(() => ({}))) as Partial<T>;
+
+  const admin = async (c: Context<Env>, next: Next) => {
+    if (c.get("user").role !== "admin") return c.json(refused("Only the admin can do this.", "forbidden"), 403);
+    await next();
+  };
+  const writable = async (c: Context<Env>, next: Next) => {
+    if (demo) return c.json(refused("The demo cannot be changed.", "demoReadOnly"), 400);
+    await next();
+  };
+
+  const api = new Hono<Env>();
+
+  // A form on another site cannot post here with the visitor's cookie (SameSite=Lax), and a script cannot either:
+  // any request that changes something must come from this origin.
+  api.use("*", async (c, next) => {
+    const origin = c.req.header("origin");
+    if (origin && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+      const hosts = [c.req.header("x-forwarded-host"), c.req.header("host"), new URL(c.req.url).host].flatMap((h) => (h ? h.split(",").map((s) => s.trim()) : []));
+      let host = "";
+      try {
+        host = new URL(origin).host;
+      } catch {
+        // An unreadable Origin is refused below.
+      }
+      if (!hosts.includes(host)) return c.json(refused("Requests from another site are refused.", "forbidden"), 403);
+    }
+    await next();
+  });
+
+  api.use("*", async (c, next) => {
+    if (demo) {
+      c.set("user", DEMO_USER);
+      return next();
+    }
+    if (PUBLIC.has(c.req.path.replace(/^\/api/, ""))) return next();
+    const token = getCookie(c, COOKIE);
+    const session = sessionUser(db, token);
+    if (!session || !token) return c.json(refused("Sign in first.", "unauthenticated"), 401);
+    if (session.extended) startSession(c, token);
+    c.set("user", session.user);
+    c.set("token", token);
+    await next();
+  });
 
   api.get("/health", (c) => c.json({ ok: true }));
 
+  // --- Signing in ---
+
+  api.get("/auth/me", (c) => {
+    if (demo) return c.json({ user: DEMO_USER, setupRequired: false } satisfies MeDto);
+    const session = sessionUser(db, getCookie(c, COOKIE));
+    return c.json({ user: session?.user ?? null, setupRequired: !session && setupAllowed && userCount(db) === 0 } satisfies MeDto);
+  });
+
+  api.post("/auth/setup", async (c) => {
+    if (demo || !setupAllowed) return c.json(refused("The admin account already exists.", "setupDone"), 400);
+    const { username = "", password = "" } = await body<Credentials>(c);
+    const user = await createFirstAdmin(db, { username, password });
+    startSession(c, createSession(db, user.id));
+    return c.json({ user, setupRequired: false } satisfies MeDto, 201);
+  });
+
+  api.post("/auth/login", async (c) => {
+    if (demo) return c.json({ user: DEMO_USER, setupRequired: false } satisfies MeDto);
+    const credentials = await body<Credentials>(c);
+    const name = normalizeUsername(String(credentials.username ?? ""));
+    const from = address(c);
+    if (failuresByName.blocked(name) || failuresByAddress.blocked(from)) {
+      return c.json(refused("Too many attempts: wait 15 minutes.", "tooManyAttempts"), 429);
+    }
+    const user = await verifyCredentials(db, name, String(credentials.password ?? ""));
+    if (!user) {
+      failuresByName.fail(name);
+      failuresByAddress.fail(from);
+      return c.json(refused("Wrong username or password.", "badCredentials"), 401);
+    }
+    failuresByName.reset(name);
+    startSession(c, createSession(db, user.id));
+    return c.json({ user, setupRequired: false } satisfies MeDto);
+  });
+
+  api.post("/auth/logout", (c) => {
+    deleteSession(db, getCookie(c, COOKIE));
+    deleteCookie(c, COOKIE, { path: "/" });
+    return c.body(null, 204);
+  });
+
+  /** Your own username or password; the current password is asked again, and a new one signs your other browsers out. */
+  api.patch("/auth/account", writable, async (c) => {
+    const me = c.get("user");
+    const request = await body<UpdateOwnAccountRequest>(c);
+    const key = `account:${me.id}`;
+    if (failuresByName.blocked(key)) return c.json(refused("Too many attempts: wait 15 minutes.", "tooManyAttempts"), 429);
+    if (!(await verifyCredentials(db, me.username, String(request.currentPassword ?? "")))) {
+      failuresByName.fail(key);
+      return c.json(refused("Your current password is wrong.", "wrongPassword"), 400);
+    }
+    failuresByName.reset(key);
+    const username = request.username !== undefined ? checkUsername(request.username) : null;
+    const password = request.newPassword ? checkPassword(request.newPassword) : null;
+    if (username && username !== me.username) renameUser(db, me.id, username);
+    if (password) {
+      await setPassword(db, me.id, password);
+      deleteSessions(db, me.id, c.get("token"));
+    }
+    return c.json({ user: toDto(findUser(db, me.id)!), setupRequired: false } satisfies MeDto);
+  });
+
+  // --- Users (admin) ---
+
+  api.get("/users", admin, (c) => c.json(demo ? [] : listUsers(db)));
+
+  api.post("/users", admin, writable, async (c) => {
+    const request = await body<CreateUserRequest>(c);
+    const user = await createUser(db, {
+      username: String(request.username ?? ""),
+      password: String(request.password ?? ""),
+      role: "member",
+      puuids: Array.isArray(request.puuids) ? request.puuids.map(String) : [],
+    });
+    return c.json(user, 201);
+  });
+
+  api.patch("/users/:id", admin, writable, async (c) => {
+    const target = findUser(db, Number(c.req.param("id")));
+    if (!target) return c.json(refused("No such user.", "userNotFound"), 404);
+    const request = await body<UpdateUserRequest>(c);
+    // Your own password goes through /auth/account, which asks for the current one: a stolen session cannot lock you out.
+    if (request.password !== undefined && target.id === c.get("user").id) {
+      return c.json(refused("Change your own password in Your account.", "forbidden"), 403);
+    }
+    if (Array.isArray(request.puuids) && target.role === "member") setShared(db, target.id, request.puuids.map(String));
+    if (request.password !== undefined) {
+      await setPassword(db, target.id, String(request.password));
+      deleteSessions(db, target.id);
+    }
+    return c.body(null, 204);
+  });
+
+  api.delete("/users/:id", admin, writable, (c) => {
+    const id = Number(c.req.param("id"));
+    if (id === c.get("user").id) return c.json(refused("You cannot delete your own account.", "cannotDeleteSelf"), 400);
+    if (!findUser(db, id)) return c.json(refused("No such user.", "userNotFound"), 404);
+    deleteUser(db, id);
+    return c.body(null, 204);
+  });
+
+  // --- App data, limited to the accounts the user may see ---
+
+  /** Sync health; the server's own errors and rate limits are the admin's business only. */
   api.get("/status", (c) => {
     const counts = engine.queueCounts();
+    const isAdmin = c.get("user").role === "admin";
     const status: StatusDto = {
       demo,
       apiKeyConfigured: riot.configured,
       apiKeyValid: riot.keyValid,
-      lastError: engine.lastError,
-      lastErrorCode: engine.lastErrorCode,
+      lastError: isAdmin ? engine.lastError : null,
+      lastErrorCode: isAdmin ? engine.lastErrorCode : null,
       queue: { pending: counts.pending, done: counts.done, missing: counts.missing + counts.error },
-      rateLimits: riot.limiter.usage(),
+      rateLimits: isAdmin ? riot.limiter.usage() : [],
       ddragonVersion: staticData.version,
       pollIntervalSeconds,
     };
@@ -61,45 +261,46 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   api.get("/static", async (c) => {
     const data = await staticData.get(c.req.query("locale"));
     if (!data) return c.json({ error: "Data Dragon is unreachable and nothing is cached yet." }, 503);
-    c.header("Cache-Control", "public, max-age=3600");
+    c.header("Cache-Control", "private, max-age=3600");
     return c.json(data);
   });
 
   api.get("/static/items", async (c) => {
     const data = await staticData.items(c.req.query("patch"), c.req.query("locale"));
     if (!data) return c.json({ error: "Data Dragon is unreachable and nothing is cached yet." }, 503);
-    c.header("Cache-Control", "public, max-age=86400");
+    c.header("Cache-Control", "private, max-age=86400");
     return c.json(data);
   });
 
   api.get("/accounts", (c) => {
-    const list: AccountDto[] = listAccounts().map((a) => ({
-      puuid: a.puuid,
-      gameName: a.gameName,
-      tagLine: a.tagLine,
-      platform: a.platform as Platform,
-      profileIconId: a.profileIconId,
-      summonerLevel: a.summonerLevel,
-      colorSlot: a.colorSlot,
-      addedAt: a.addedAt,
-      lastSyncAt: a.lastSyncAt,
-      backfillDone: a.backfillDone,
-      matchesStored: engine.storedCount(a.puuid),
-      matchesPending: engine.queueCounts(a.puuid).pending,
-      lastError: a.lastError,
-    }));
+    const seen = new Set(visible(c));
+    const list: AccountDto[] = listAccounts()
+      .filter((a) => seen.has(a.puuid))
+      .map((a) => ({
+        puuid: a.puuid,
+        gameName: a.gameName,
+        tagLine: a.tagLine,
+        platform: a.platform as Platform,
+        profileIconId: a.profileIconId,
+        summonerLevel: a.summonerLevel,
+        colorSlot: a.colorSlot,
+        addedAt: a.addedAt,
+        lastSyncAt: a.lastSyncAt,
+        backfillDone: a.backfillDone,
+        matchesStored: engine.storedCount(a.puuid),
+        matchesPending: engine.queueCounts(a.puuid).pending,
+        lastError: a.lastError,
+      }));
     return c.json(list);
   });
 
-  api.post("/accounts", async (c) => {
-    if (demo) return c.json({ error: "Accounts cannot be added in demo mode.", code: "demoReadOnly" } satisfies ApiErrorBody, 400);
-    const body = (await c.req.json().catch(() => ({}))) as Partial<AddAccountRequest>;
-    const platform = body.platform && (body.platform === "auto" || isPlatform(body.platform)) ? body.platform : "auto";
+  api.post("/accounts", admin, writable, async (c) => {
+    const request = await body<AddAccountRequest>(c);
+    const platform = request.platform && (request.platform === "auto" || isPlatform(request.platform)) ? request.platform : "auto";
     try {
-      const puuid = await engine.addAccount(String(body.riotId ?? ""), platform);
+      const puuid = await engine.addAccount(String(request.riotId ?? ""), platform);
       return c.json({ puuid }, 201);
     } catch (error) {
-      if (error instanceof UserError) return c.json({ error: error.message, code: error.code, params: error.params } satisfies ApiErrorBody, 400);
       if (error instanceof RiotAuthError) return c.json({ error: error.message, code: error.code } satisfies ApiErrorBody, 502);
       if (error instanceof RiotApiError) {
         return c.json({ error: error.message, code: "riotError", params: { message: error.message } } satisfies ApiErrorBody, 502);
@@ -108,8 +309,8 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     }
   });
 
-  api.delete("/accounts/:puuid", (c) => {
-    engine.removeAccount(c.req.param("puuid"));
+  api.delete("/accounts/:puuid", admin, writable, (c) => {
+    engine.removeAccount(c.req.param("puuid") ?? "");
     return c.body(null, 204);
   });
 
@@ -118,37 +319,43 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.body(null, 202);
   });
 
-  api.get("/live", (c) => c.json([...engine.live.values()]));
+  api.get("/live", (c) => {
+    const seen = new Set(visible(c));
+    return c.json([...engine.live.values()].filter((game) => seen.has(game.puuid)));
+  });
 
-  api.get("/games", (c) => c.json(q.games(db, parseFilters(c.req.query(), trackedPuuids()))));
+  api.get("/games", (c) => c.json(q.games(db, parseFilters(c.req.query(), visible(c)))));
 
   api.get("/matches", (c) => {
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit") ?? 20)));
     const offset = Math.max(0, Number(c.req.query("offset") ?? 0));
-    return c.json(q.matchList(db, parseFilters(c.req.query(), trackedPuuids()), limit, offset));
+    return c.json(q.matchList(db, parseFilters(c.req.query(), visible(c)), limit, offset));
   });
 
+  /** Only games one of your accounts played in; the other tracked accounts in it show as anyone else. */
   api.get("/matches/:matchId", (c) => {
-    const slots = new Map(listAccounts().map((a) => [a.puuid, a.colorSlot]));
+    const seen = new Set(visible(c));
+    const slots = new Map(listAccounts().flatMap((a) => (seen.has(a.puuid) ? [[a.puuid, a.colorSlot] as const] : [])));
     const detail = q.matchDetail(db, c.req.param("matchId"), slots);
-    return detail ? c.json(detail) : c.json({ error: "Match not found" }, 404);
+    if (!detail || !detail.participants.some((p) => seen.has(p.puuid))) return c.json({ error: "Match not found" }, 404);
+    return c.json(detail);
   });
 
-  api.get("/ranked", (c) => c.json(q.ranked(db, parseFilters(c.req.query(), trackedPuuids()).puuids)));
+  api.get("/ranked", (c) => c.json(q.ranked(db, parseFilters(c.req.query(), visible(c)).puuids)));
 
-  api.get("/mastery", (c) => c.json(q.masteries(db, parseFilters(c.req.query(), trackedPuuids()).puuids)));
+  api.get("/mastery", (c) => c.json(q.masteries(db, parseFilters(c.req.query(), visible(c)).puuids)));
 
   api.get("/teammates", (c) => {
-    const tracked = trackedPuuids();
-    return c.json(q.teammates(db, parseFilters(c.req.query(), tracked), new Set(tracked)));
+    const seen = visible(c);
+    return c.json(q.teammates(db, parseFilters(c.req.query(), seen), new Set(seen)));
   });
 
-  api.get("/map-events", (c) => c.json(q.mapEvents(db, parseFilters(c.req.query(), trackedPuuids()))));
+  api.get("/map-events", (c) => c.json(q.mapEvents(db, parseFilters(c.req.query(), visible(c)))));
 
   app.route("/api", api);
   app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "Not found" }, 404) : serveWeb(c.req.path)));
   app.onError((error, c) => {
-    // A 401 from basic auth must keep its WWW-Authenticate header, or the browser never asks for a login.
+    if (error instanceof UserError) return c.json({ error: error.message, code: error.code, params: error.params } satisfies ApiErrorBody, 400);
     if (error instanceof HTTPException) return error.getResponse();
     console.error(error);
     return c.json({ error: error.message }, 500);

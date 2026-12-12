@@ -10,7 +10,7 @@ import { LiveBanner } from "../components/LiveBanner.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { useAccounts, useGames, useMatchList, useRanked, useStatic, useStatus } from "../lib/api.ts";
+import { useAccounts, useGames, useMatchList, useMe, useRanked, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { rangeStart, useFilters } from "../lib/filters.ts";
 import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
@@ -19,6 +19,7 @@ import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBu
 export function NoAccounts() {
   const t = useT();
   const status = useStatus();
+  const member = useMe().data?.user?.role === "member";
   const settings = (
     <Link to="/settings" className="text-accent underline">
       {t.nav.settings}
@@ -27,7 +28,7 @@ export function NoAccounts() {
   return (
     <Card>
       <EmptyState title={t.dashboard.noAccounts}>
-        {status.data?.apiKeyConfigured === false ? t.dashboard.noAccountsNoKey(settings) : t.dashboard.noAccountsBody(settings)}
+        {member ? t.settings.noneShared : status.data?.apiKeyConfigured === false ? t.dashboard.noAccountsNoKey(settings) : t.dashboard.noAccountsBody(settings)}
       </EmptyState>
     </Card>
   );

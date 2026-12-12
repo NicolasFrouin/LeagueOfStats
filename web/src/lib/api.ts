@@ -1,4 +1,10 @@
 import type {
+  CreateUserRequest,
+  Credentials,
+  ManagedUserDto,
+  MeDto,
+  UpdateOwnAccountRequest,
+  UpdateUserRequest,
   AccountDto,
   AddAccountRequest,
   ApiErrorBody,
@@ -15,7 +21,7 @@ import type {
   StatusDto,
   TeammatesDto,
 } from "@los/shared";
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useI18n } from "../i18n/index.tsx";
 
 /** An error the server explained: `code` and `params` let the UI word it in the viewer's language. */
@@ -29,6 +35,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Called when the server says the session is gone (expired, signed out elsewhere, password changed). */
+let onSignedOut = () => {};
+export const whenSignedOut = (handler: () => void) => {
+  onSignedOut = handler;
+};
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -36,6 +48,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ApiErrorBody | null;
+    if (response.status === 401 && body?.code === "unauthenticated") onSignedOut();
     throw new ApiError(body?.error ?? `${response.status} ${response.statusText}`, body?.code, body?.params);
   }
   return response.status === 204 || response.status === 202 ? (undefined as T) : ((await response.json()) as T);
@@ -123,5 +136,48 @@ export function useAccountMutations() {
       onSuccess: refresh,
     }),
     sync: useMutation({ mutationFn: () => api<void>("/sync", { method: "POST" }), onSuccess: refresh }),
+  };
+}
+
+export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<MeDto>("/auth/me"), staleTime: Infinity, retry: 1 });
+
+/**
+ * Switches who is signed in, and drops everything cached for the previous person. `me` is set, not cleared: the
+ * sign-in gate keeps watching that query, and a cleared one would leave it looking at a removed copy.
+ */
+export function switchUser(client: QueryClient, me: MeDto) {
+  client.setQueryData(["me"], me);
+  client.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
+}
+
+export function useAuth() {
+  const client = useQueryClient();
+  const enter = (me: MeDto) => switchUser(client, me);
+  return {
+    signIn: useMutation({ mutationFn: (body: Credentials) => api<MeDto>("/auth/login", { method: "POST", body: JSON.stringify(body) }), onSuccess: enter }),
+    setup: useMutation({ mutationFn: (body: Credentials) => api<MeDto>("/auth/setup", { method: "POST", body: JSON.stringify(body) }), onSuccess: enter }),
+    signOut: useMutation({
+      mutationFn: () => api<void>("/auth/logout", { method: "POST" }),
+      onSettled: () => enter({ user: null, setupRequired: false }),
+    }),
+    updateOwn: useMutation({
+      mutationFn: (body: UpdateOwnAccountRequest) => api<MeDto>("/auth/account", { method: "PATCH", body: JSON.stringify(body) }),
+      onSuccess: (me) => client.setQueryData(["me"], me),
+    }),
+  };
+}
+
+export const useUsers = (enabled: boolean) => useQuery({ queryKey: ["users"], queryFn: () => api<ManagedUserDto[]>("/users"), enabled });
+
+export function useUserMutations() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: ["users"] });
+  return {
+    create: useMutation({ mutationFn: (body: CreateUserRequest) => api<void>("/users", { method: "POST", body: JSON.stringify(body) }), onSuccess: refresh }),
+    update: useMutation({
+      mutationFn: ({ id, ...body }: UpdateUserRequest & { id: number }) => api<void>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: number) => api<void>(`/users/${id}`, { method: "DELETE" }), onSuccess: refresh }),
   };
 }

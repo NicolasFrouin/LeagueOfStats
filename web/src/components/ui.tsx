@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Check, Minus, X } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { useT } from "../i18n/index.tsx";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
@@ -42,6 +42,20 @@ export function Button({ className, variant = "default", ...props }: ButtonHTMLA
         className,
       )}
     />
+  );
+}
+
+/** A text input with its label above, for forms. */
+export function Field({ label, hint, className, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode }) {
+  return (
+    <label className={clsx("flex flex-col gap-1 text-sm", className)}>
+      <span className="text-xs text-ink-2">{label}</span>
+      <input
+        {...props}
+        className="h-9 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+      />
+      {hint && <span className="text-xs text-ink-3">{hint}</span>}
+    </label>
   );
 }
 

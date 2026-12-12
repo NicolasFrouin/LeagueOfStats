@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode } from "react";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout.tsx";
+import { Spinner } from "./components/ui.tsx";
 import { I18nProvider } from "./i18n/index.tsx";
+import { switchUser, useMe, whenSignedOut } from "./lib/api.ts";
 import "./index.css";
 import { Activity } from "./pages/Activity.tsx";
 import { ChampionDetail } from "./pages/ChampionDetail.tsx";
@@ -14,30 +16,45 @@ import { MatchDetail } from "./pages/MatchDetail.tsx";
 import { Matches } from "./pages/Matches.tsx";
 import { Ranked } from "./pages/Ranked.tsx";
 import { Settings } from "./pages/Settings.tsx";
+import { SignIn } from "./pages/SignIn.tsx";
 import { Teammates } from "./pages/Teammates.tsx";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
+// A session that ends (expired, password changed elsewhere) sends back to the sign-in page, with nothing cached.
+whenSignedOut(() => {
+  if (queryClient.getQueryData<{ user: unknown }>(["me"])?.user) switchUser(queryClient, { user: null, setupRequired: false });
+});
+
+/** Nothing of the app, not even its requests, until someone is signed in. */
+function SignedIn({ children }: { children: ReactNode }) {
+  const me = useMe();
+  if (me.isPending) return <Spinner />;
+  if (!me.data?.user) return <SignIn setup={!!me.data?.setupRequired} />;
+  return children;
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <I18nProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route index element={<Dashboard />} />
-              <Route path="matches" element={<Matches />} />
-              <Route path="matches/:matchId" element={<MatchDetail />} />
-              <Route path="champions" element={<Champions />} />
-              <Route path="champions/:championId" element={<ChampionDetail />} />
-              <Route path="ranked" element={<Ranked />} />
-              <Route path="activity" element={<Activity />} />
-              <Route path="teammates" element={<Teammates />} />
-              <Route path="map" element={<MapPage />} />
-              <Route path="settings" element={<Settings />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
+        <SignedIn>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route index element={<Dashboard />} />
+                <Route path="matches" element={<Matches />} />
+                <Route path="matches/:matchId" element={<MatchDetail />} />
+                <Route path="champions" element={<Champions />} />
+                <Route path="champions/:championId" element={<ChampionDetail />} />
+                <Route path="ranked" element={<Ranked />} />
+                <Route path="activity" element={<Activity />} />
+                <Route path="teammates" element={<Teammates />} />
+                <Route path="map" element={<MapPage />} />
+                <Route path="settings" element={<Settings />} />
+              </Route>
+            </Routes>
+          </BrowserRouter>
+        </SignedIn>
       </I18nProvider>
     </QueryClientProvider>
   </StrictMode>,

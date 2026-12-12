@@ -1,17 +1,21 @@
-import { MAX_ACCOUNTS, PLATFORMS, type ErrorCode, type Platform } from "@los/shared";
-import { AlertTriangle, CheckCircle2, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { MAX_ACCOUNTS, MIN_PASSWORD_LENGTH, PLATFORMS, type AccountDto, type ErrorCode, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
+import clsx from "clsx";
+import { AlertTriangle, CheckCircle2, KeyRound, LogOut, RefreshCw, Trash2, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ProfileIcon } from "../components/icons.tsx";
-import { AccountDot, Badge, Button, Card, CardHeader, PageTitle, Select } from "../components/ui.tsx";
+import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select } from "../components/ui.tsx";
 import { LanguageSelect } from "../components/Layout.tsx";
 import { useI18n, useT, type Messages } from "../i18n/index.tsx";
-import { ApiError, useAccountMutations, useAccounts, useStatus } from "../lib/api.ts";
+import { ApiError, useAccountMutations, useAccounts, useAuth, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
 import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
 
 /** The server's English message, unless it sent a code this language can word. */
 function errorText(t: Messages, code: ErrorCode | null | undefined, params: Record<string, string | number> = {}, fallback = "") {
   return code ? t.errors[code](params) : fallback;
 }
+
+const errorOf = (t: Messages, error: Error | null) =>
+  error instanceof ApiError ? errorText(t, error.code, error.params, error.message) : error?.message;
 
 export function Settings() {
   const t = useT();
@@ -20,15 +24,18 @@ export function Settings() {
   const { add, remove, sync } = useAccountMutations();
   const [riotId, setRiotId] = useState("");
   const [platform, setPlatform] = useState<Platform | "auto">("auto");
+  const me = useMe().data?.user ?? null;
+  const isAdmin = me?.role === "admin";
   const s = status.data;
   const list = accounts.data ?? [];
   const full = list.length >= MAX_ACCOUNTS;
+  const canEdit = isAdmin && !s?.demo;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     add.mutate({ riotId, platform }, { onSuccess: () => setRiotId("") });
   };
-  const addError = add.error instanceof ApiError ? errorText(t, add.error.code, add.error.params, add.error.message) : add.error?.message;
+  const addError = errorOf(t, add.error);
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -41,7 +48,7 @@ export function Settings() {
         </Card>
       )}
 
-      {s && !s.demo && (
+      {s && !s.demo && isAdmin && (
         <Card>
           <CardHeader title={t.settings.riotApi} subtitle={t.settings.riotApiSubtitle} />
           <div className="grid gap-4 px-4 pb-4 text-sm md:grid-cols-3">
@@ -112,8 +119,8 @@ export function Settings() {
 
       <Card>
         <CardHeader
-          title={t.settings.accounts(list.length, MAX_ACCOUNTS)}
-          subtitle={t.settings.accountsSubtitle}
+          title={isAdmin ? t.settings.accounts(list.length, MAX_ACCOUNTS) : t.nav.accounts}
+          subtitle={isAdmin ? t.settings.accountsSubtitle : t.settings.sharedSubtitle}
           actions={
             !s?.demo && (
               <Button variant="ghost" onClick={() => sync.mutate()} disabled={sync.isPending || !list.length}>
@@ -122,6 +129,7 @@ export function Settings() {
             )
           }
         />
+        {!isAdmin && accounts.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.settings.noneShared}</p>}
         <ul className="divide-y divide-line">
           {list.map((a) => (
             <li key={a.puuid} className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -146,7 +154,7 @@ export function Settings() {
                 </div>
                 {a.lastError && <div className="mt-0.5 text-xs text-bad-text">{a.lastError}</div>}
               </div>
-              {!s?.demo && (
+              {canEdit && (
                 <Button
                   variant="danger"
                   onClick={() => {
@@ -159,7 +167,7 @@ export function Settings() {
             </li>
           ))}
         </ul>
-        {!s?.demo && (
+        {canEdit && (
           <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
             <input
               value={riotId}
@@ -185,8 +193,222 @@ export function Settings() {
         )}
       </Card>
 
+      {canEdit && me && <UsersSettings me={me} accounts={list} />}
+      {me && !s?.demo && <OwnAccount me={me} />}
       <DisplaySettings />
     </div>
+  );
+}
+
+/** Toggle chips, one per tracked account: pressed means shared. */
+function AccountChips({ accounts, selected, onToggle, disabled }: { accounts: AccountDto[]; selected: string[]; onToggle: (puuid: string) => void; disabled?: boolean }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {accounts.map((a) => {
+        const on = selected.includes(a.puuid);
+        return (
+          <button
+            key={a.puuid}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => onToggle(a.puuid)}
+            className={clsx(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition disabled:opacity-50",
+              on ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-3 hover:bg-surface-2 hover:text-ink-2",
+            )}
+          >
+            {on ? <AccountDot slot={a.colorSlot} /> : <span className="size-2 rounded-full border border-ink-3" aria-hidden />}
+            {a.gameName}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const toggle = (list: string[], puuid: string) => (list.includes(puuid) ? list.filter((p) => p !== puuid) : [...list, puuid]);
+
+/** The admin's list of people: who sees which account, password resets, deletion, and a form to add someone. */
+function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }) {
+  const t = useT();
+  const users = useUsers(true);
+  const { create, update, remove } = useUserMutations();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [shared, setShared] = useState<string[]>([]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    create.mutate(
+      { username, password, puuids: shared },
+      {
+        onSuccess: () => {
+          setUsername("");
+          setPassword("");
+          setShared([]);
+        },
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader title={t.users.title} subtitle={t.users.subtitle} />
+      <ul className="divide-y divide-line border-t border-line">
+        {(users.data ?? []).map((u) => (
+          <UserRow key={u.id} user={u} me={me} accounts={accounts} onShare={(puuids) => update.mutate({ id: u.id, puuids })} onRemove={() => remove.mutate(u.id)} />
+        ))}
+      </ul>
+      {(update.error || remove.error) && <p className="px-4 pb-2 text-sm text-bad-text">{errorOf(t, update.error ?? remove.error)}</p>}
+      <form onSubmit={submit} className="space-y-3 border-t border-line px-4 py-4">
+        <div className="text-sm font-medium text-ink">{t.users.addTitle}</div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t.auth.username} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" autoCapitalize="none" />
+          <Field label={t.auth.password} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" hint={t.auth.passwordHint(MIN_PASSWORD_LENGTH)} />
+        </div>
+        <div className="space-y-1.5">
+          <div className="text-xs text-ink-2">{t.users.sees}</div>
+          {accounts.length ? <AccountChips accounts={accounts} selected={shared} onToggle={(puuid) => setShared(toggle(shared, puuid))} /> : <p className="text-sm text-ink-3">{t.users.noAccounts}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" type="submit" disabled={create.isPending || !username || !password}>
+            {create.isPending ? t.users.adding : t.users.add}
+          </Button>
+          {create.error && <span className="text-sm text-bad-text">{errorOf(t, create.error)}</span>}
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function UserRow({ user, me, accounts, onShare, onRemove }: { user: ManagedUserDto; me: UserDto; accounts: AccountDto[]; onShare: (puuids: string[]) => void; onRemove: () => void }) {
+  const t = useT();
+  const { update } = useUserMutations();
+  const [resetting, setResetting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [done, setDone] = useState(false);
+  const self = user.id === me.id;
+
+  const reset = (e: FormEvent) => {
+    e.preventDefault();
+    update.mutate(
+      { id: user.id, password },
+      {
+        onSuccess: () => {
+          setResetting(false);
+          setPassword("");
+          setDone(true);
+        },
+      },
+    );
+  };
+
+  return (
+    <li className="space-y-2 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium text-ink">{user.username}</span>
+        <Badge>{t.auth.roles[user.role]}</Badge>
+        {self && <span className="text-xs text-ink-3">({t.users.you})</span>}
+        <span className="text-xs text-ink-3">{user.lastSeenAt ? t.users.lastSeen(timeAgo(user.lastSeenAt)) : t.users.neverSeen}</span>
+        {!self && (
+          <span className="ml-auto flex gap-1">
+            <Button variant="ghost" onClick={() => setResetting(!resetting)}>
+              <KeyRound size={14} /> {t.users.resetPassword}
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (confirm(t.users.confirmRemove(user.username))) onRemove();
+              }}
+            >
+              <Trash2 size={14} /> {t.users.remove}
+            </Button>
+          </span>
+        )}
+      </div>
+      {user.role === "admin" ? (
+        <p className="text-sm text-ink-2">{t.users.seesAll}</p>
+      ) : accounts.length ? (
+        <AccountChips accounts={accounts} selected={user.puuids} onToggle={(puuid) => onShare(toggle(user.puuids, puuid))} />
+      ) : (
+        <p className="text-sm text-ink-3">{t.users.noAccounts}</p>
+      )}
+      {resetting && (
+        <form onSubmit={reset} className="flex flex-wrap items-end gap-2">
+          <Field
+            label={t.users.newPasswordFor(user.username)}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="new-password"
+            className="min-w-56 flex-1"
+            autoFocus
+          />
+          <Button variant="primary" type="submit" disabled={update.isPending || !password}>
+            {t.users.save}
+          </Button>
+          <Button variant="ghost" type="button" onClick={() => setResetting(false)}>
+            {t.users.cancel}
+          </Button>
+          {update.error && <span className="w-full text-sm text-bad-text">{errorOf(t, update.error)}</span>}
+        </form>
+      )}
+      {done && !resetting && <p className="text-sm text-good-text">{t.users.passwordReset}</p>}
+    </li>
+  );
+}
+
+/** Your username and password, and signing out. */
+function OwnAccount({ me }: { me: UserDto }) {
+  const t = useT();
+  const { updateOwn, signOut } = useAuth();
+  const [username, setUsername] = useState(me.username);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setSaved(false);
+    updateOwn.mutate(
+      { currentPassword, username, newPassword: newPassword || undefined },
+      {
+        onSuccess: () => {
+          setCurrentPassword("");
+          setNewPassword("");
+          setSaved(true);
+        },
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        title={t.account.title}
+        subtitle={t.account.subtitle}
+        actions={
+          <Button variant="ghost" onClick={() => signOut.mutate()}>
+            <LogOut size={14} /> {t.auth.signOut}
+          </Button>
+        }
+      />
+      <form onSubmit={submit} className="space-y-3 px-4 pb-4">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={t.auth.username} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" />
+          <Field label={t.account.newPassword} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" hint={t.account.keepPassword} />
+          <Field label={t.account.currentPassword} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" required />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" type="submit" disabled={updateOwn.isPending || !currentPassword || (username === me.username && !newPassword)}>
+            {updateOwn.isPending ? t.account.saving : t.account.save}
+          </Button>
+          {updateOwn.error && <span className="text-sm text-bad-text">{errorOf(t, updateOwn.error)}</span>}
+          {saved && !updateOwn.error && <span className="text-sm text-good-text">{t.account.saved}</span>}
+        </div>
+      </form>
+    </Card>
   );
 }
 

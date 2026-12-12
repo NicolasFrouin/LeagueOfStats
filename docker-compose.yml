@@ -10,10 +10,11 @@ services:
       - SERVICE_URL_LEAGUEOFSTATS_3000
       # Required. Coolify will not deploy until it is set.
       - RIOT_API_KEY=${RIOT_API_KEY:?Set RIOT_API_KEY}
-      # Coolify generates both on the first deploy (see Environment Variables): the app is never public.
-      # Leave them empty for no login, e.g. behind a VPN.
-      - BASIC_AUTH_USER=${SERVICE_USER_BASICAUTH}
-      - BASIC_AUTH_PASSWORD=${SERVICE_PASSWORD_BASICAUTH}
+      # The admin account, created on the first start. Coolify generates both on the first deploy (see Environment
+      # Variables), so the app is never open, not even for a moment. Once the admin exists they are not read again:
+      # change the username or password in Settings › Your account.
+      - ADMIN_USERNAME=${SERVICE_USER_BASICAUTH}
+      - ADMIN_PASSWORD=${SERVICE_PASSWORD_BASICAUTH}
       - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-120}
       - BACKFILL=${BACKFILL:-true}
       - BACKFILL_TIMELINES=${BACKFILL_TIMELINES:-true}

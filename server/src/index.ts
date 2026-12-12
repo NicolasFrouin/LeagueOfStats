@@ -1,4 +1,5 @@
 import { createApp } from "./api/app.ts";
+import { createFirstAdmin, userCount } from "./auth/users.ts";
 import { openDb } from "./db/client.ts";
 import { upgradeExtracted } from "./ingest/upgrade.ts";
 import { env } from "./env.ts";
@@ -15,6 +16,18 @@ const engine = new SyncEngine(db, riot, {
   backfillTimelines: env.backfillTimelines,
 });
 
+// With ADMIN_USERNAME and ADMIN_PASSWORD set, the admin exists before the site is reachable, and nobody can claim
+// it from the browser; without them, the first visitor creates it.
+const adminFromEnv = !env.demo && !!env.adminUsername && !!env.adminPassword;
+if (adminFromEnv && userCount(db) === 0) {
+  try {
+    const admin = await createFirstAdmin(db, { username: env.adminUsername, password: env.adminPassword });
+    console.log(`[auth] admin account "${admin.username}" created from ADMIN_USERNAME / ADMIN_PASSWORD`);
+  } catch (error) {
+    console.error(`[auth] could not create the admin account from ADMIN_USERNAME / ADMIN_PASSWORD: ${(error as Error).message}`);
+  }
+}
+
 const app = createApp({
   db,
   riot,
@@ -22,7 +35,7 @@ const app = createApp({
   staticData,
   demo: env.demo,
   pollIntervalSeconds: env.pollIntervalSeconds,
-  basicAuth: env.basicAuthUser && env.basicAuthPassword ? { username: env.basicAuthUser, password: env.basicAuthPassword } : undefined,
+  setupAllowed: !adminFromEnv,
   webDist: env.webDist,
 });
 

@@ -41,8 +41,9 @@ export const env = {
   pollIntervalSeconds: Math.max(30, Number(process.env.POLL_INTERVAL_SECONDS ?? 120)),
   backfill: bool(process.env.BACKFILL, true),
   backfillTimelines: bool(process.env.BACKFILL_TIMELINES, true),
-  basicAuthUser: process.env.BASIC_AUTH_USER ?? "",
-  basicAuthPassword: process.env.BASIC_AUTH_PASSWORD ?? "",
+  /** Creates the admin account on the first start (BASIC_AUTH_* is the name older deployments used). */
+  adminUsername: (process.env.ADMIN_USERNAME || process.env.BASIC_AUTH_USER || "").trim(),
+  adminPassword: process.env.ADMIN_PASSWORD || process.env.BASIC_AUTH_PASSWORD || "",
   dataDir,
   dbPath: process.env.DB_PATH
     ? resolve(ROOT_DIR, process.env.DB_PATH)
