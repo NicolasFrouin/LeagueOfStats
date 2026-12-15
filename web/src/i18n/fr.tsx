@@ -100,6 +100,7 @@ export const fr: Messages = {
     flex: "Classée Flexible",
     normal: "Normales",
     aram: "ARAM",
+    urf: "URF",
     arena: "Arène",
     other: "Autres modes",
   },

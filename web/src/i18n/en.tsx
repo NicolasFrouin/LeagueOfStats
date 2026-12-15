@@ -100,6 +100,7 @@ export const en = {
     flex: "Ranked Flex",
     normal: "Normal",
     aram: "ARAM",
+    urf: "URF",
     arena: "Arena",
     other: "Other modes",
   } satisfies Record<QueueGroup, string>,

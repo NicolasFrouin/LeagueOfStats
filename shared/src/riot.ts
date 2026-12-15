@@ -39,8 +39,10 @@ export const QUEUE_GROUPS = {
   ranked: { queues: [420, 440] },
   solo: { queues: [420] },
   flex: { queues: [440] },
-  normal: { queues: [400, 430, 490] },
+  normal: { queues: [400, 430, 480, 490] },
   aram: { queues: [450, 100, 720, 2400] },
+  // Riot gives each URF event its own queue, some never listed: the game mode catches those.
+  urf: { queues: [318, 900, 1010, 1900], modes: ["URF"] },
   arena: { queues: [1700, 1710, 1750], modes: ["CHERRY"] },
   other: { queues: null },
 } as const satisfies Record<string, { queues: readonly number[] | null; modes?: readonly string[] }>;

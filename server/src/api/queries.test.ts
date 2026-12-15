@@ -95,4 +95,20 @@ describe("queue filters", () => {
     expect(ids("other")).toEqual([]);
     expect(matchList(db, parseFilters({}, ["puuid-1"]), 20, 0).items[0].gameMode).toBe("CHERRY");
   });
+
+  test("Swiftplay counts as normal; URF counts as URF, even in a queue Riot never listed", () => {
+    const db = openDb(":memory:");
+    const game = (matchId: string, queueId: number, gameMode: string) => {
+      const m = match({ queueId, gameMode });
+      m.metadata.matchId = matchId;
+      storeMatch(db, m);
+    };
+    game("EUW1_1", 480, "SWIFTPLAY");
+    game("EUW1_2", 900, "URF");
+    game("EUW1_3", 740, "URF");
+    const ids = (queue: string) => games(db, parseFilters({ queue }, ["puuid-1"])).map((g) => g.matchId).sort();
+    expect(ids("normal")).toEqual(["EUW1_1"]);
+    expect(ids("urf")).toEqual(["EUW1_2", "EUW1_3"]);
+    expect(ids("other")).toEqual([]);
+  });
 });
