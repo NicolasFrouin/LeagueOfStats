@@ -101,8 +101,10 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   the date range.
 - **Map**: where you get kills and die.
 
-The filter bar (date range, account, queue, role, champion) applies to every page and lives in the
-URL, so any view can be bookmarked. The recap swaps the date range for a year.
+The filter bar (date range, account, queue, role, champions) applies to every page and lives in the
+URL, so any view can be bookmarked. Pick one or several champions in its champion picker (most
+played first, with a search), or from a champion's own page: every page then shows only the games
+on those champions. The recap swaps the date range for a year.
 
 A game played by several tracked accounts together is one game: it shows as one row with a line
 per account, and games, wins and time played count it once. Per-player averages (KDA, CS, damage)

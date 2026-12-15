@@ -101,8 +101,8 @@ export const useLiveScout = (puuid: string) =>
 /** Data that depends on the filter bar keeps showing the previous result while the next one loads. */
 const filtered = { placeholderData: keepPreviousData, staleTime: 30_000, refetchInterval: 120_000 } as const;
 
-export const useGames = (query: string) =>
-  useQuery({ queryKey: ["games", query], queryFn: () => api<GameRow[]>(withQuery("/games", query)), ...filtered });
+export const useGames = (query: string, enabled = true) =>
+  useQuery({ queryKey: ["games", query], queryFn: () => api<GameRow[]>(withQuery("/games", query)), ...filtered, enabled });
 
 export const useRanked = (query: string) =>
   useQuery({ queryKey: ["ranked", query], queryFn: () => api<RankedDto>(withQuery("/ranked", query)), ...filtered });

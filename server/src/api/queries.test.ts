@@ -96,6 +96,20 @@ describe("queue filters", () => {
     expect(matchList(db, parseFilters({}, ["puuid-1"]), 20, 0).items[0].gameMode).toBe("CHERRY");
   });
 
+  test("the champion filter keeps games on any of the champions asked", () => {
+    const db = openDb(":memory:");
+    for (const [matchId, championId] of [["EUW1_1", 1], ["EUW1_2", 2], ["EUW1_3", 3]] as const) {
+      const m = match({}, Array.from({ length: 10 }, (_, i) => participant(i + 1, i === 0 ? { championId } : {})));
+      m.metadata.matchId = matchId;
+      storeMatch(db, m);
+    }
+    const ids = (champion: string) => games(db, parseFilters({ champion }, ["puuid-1"])).map((g) => g.matchId).sort();
+    expect(ids("1,3")).toEqual(["EUW1_1", "EUW1_3"]);
+    expect(ids("2")).toEqual(["EUW1_2"]);
+    // Junk is ignored, not an error.
+    expect(ids("x,,-4")).toEqual(["EUW1_1", "EUW1_2", "EUW1_3"]);
+  });
+
   test("Swiftplay counts as normal; URF counts as URF, even in a queue Riot never listed", () => {
     const db = openDb(":memory:");
     const game = (matchId: string, queueId: number, gameMode: string) => {

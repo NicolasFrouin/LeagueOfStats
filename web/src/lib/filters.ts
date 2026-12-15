@@ -16,7 +16,8 @@ export interface UiFilters {
   account: string | null;
   queue: QueueGroup;
   range: RangeKey;
-  champion: number | null;
+  /** Games on any of these; empty means every champion. */
+  champions: number[];
   role: Position | null;
 }
 
@@ -39,13 +40,13 @@ export function useFilters() {
   const filters: UiFilters = useMemo(() => {
     const queue = params.get("queue") ?? "";
     const range = params.get("range") ?? "";
-    const champion = Number(params.get("champion"));
+    const champions = [...new Set((params.get("champion") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
     const role = params.get("role") ?? "";
     return {
       account: params.get("account"),
       queue: isQueueGroup(queue) ? queue : "all",
       range: range in RANGES ? (range as RangeKey) : DEFAULT_RANGE,
-      champion: champion > 0 ? champion : null,
+      champions,
       role: (POSITIONS as readonly string[]).includes(role) ? (role as Position) : null,
     };
   }, [params]);
@@ -56,6 +57,13 @@ export function useFilters() {
         (prev) => {
           const next = new URLSearchParams(prev);
           for (const [key, value] of Object.entries(patch)) {
+            // The champions keep the URL name they had when there could be only one, so old links still work.
+            if (key === "champions") {
+              const ids = value as number[];
+              if (ids.length) next.set("champion", ids.join(","));
+              else next.delete("champion");
+              continue;
+            }
             // Each filter has its own default: "all" for the queue, 90 days for the range (where "all" is a real choice).
             const isDefault = value === null || (key === "range" ? value === DEFAULT_RANGE : value === "all");
             if (isDefault) next.delete(key);
@@ -80,7 +88,7 @@ export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): st
   if (merged.queue !== "all") q.set("queue", merged.queue);
   const from = rangeStart(merged.range);
   if (from !== null) q.set("from", String(from));
-  if (merged.champion) q.set("champion", String(merged.champion));
+  if (merged.champions.length) q.set("champion", merged.champions.join(","));
   if (merged.role) q.set("role", merged.role);
   return q.toString();
 }

@@ -1,13 +1,13 @@
 import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users, X } from "lucide-react";
+import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
-import { useAccounts, useAuth, useLive, useMe, useStatic, useStatus } from "../lib/api.ts";
-import { championName } from "../lib/ddragon.ts";
+import { useAccounts, useAuth, useLive, useMe, useStatus } from "../lib/api.ts";
 import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
-import { ChampionIcon, ProfileIcon } from "./icons.tsx";
+import { ChampionFilter } from "./ChampionFilter.tsx";
+import { ProfileIcon } from "./icons.tsx";
 import { AccountDot, Segmented, Select } from "./ui.tsx";
 
 const NAV = [
@@ -205,7 +205,6 @@ function FilterBar() {
   // The recap picks a year instead.
   const { pathname } = useLocation();
   const accounts = useAccounts();
-  const { data: statics } = useStatic();
 
   return (
     <div className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
@@ -241,13 +240,7 @@ function FilterBar() {
             </option>
           ))}
         </Select>
-        {filters.champion && (
-          <button onClick={() => set({ champion: null })} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-accent-soft pr-2 pl-1 text-sm text-ink" title={t.filters.removeChampion}>
-            <ChampionIcon id={filters.champion} size={22} />
-            {championName(statics, filters.champion)}
-            <X size={14} className="text-ink-2" />
-          </button>
-        )}
+        <ChampionFilter />
       </div>
     </div>
   );

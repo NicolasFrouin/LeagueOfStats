@@ -5,7 +5,7 @@ export interface Filters {
   queue: QueueGroup;
   from: number | null;
   to: number | null;
-  championId: number | null;
+  championIds: number[];
   position: string | null;
   includeRemakes: boolean;
 }
@@ -15,7 +15,10 @@ const int = (value: string | undefined) => {
   return value && Number.isFinite(n) ? n : null;
 };
 
-/** Query string: accounts=puuid,puuid (empty = every tracked account), queue, from, to (epoch ms), champion, role, remakes=1. */
+/** "1,2,3": positive integers, each once, at most 50. */
+const ids = (value: string | undefined) => [...new Set((value ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 50);
+
+/** Query string: accounts=puuid,puuid (empty = every tracked account), queue, from, to (epoch ms), champion=id,id (any of them), role, remakes=1. */
 export function parseFilters(query: Record<string, string | undefined>, tracked: string[]): Filters {
   const requested = (query.accounts ?? "").split(",").filter(Boolean);
   const puuids = requested.length ? requested.filter((p) => tracked.includes(p)) : tracked;
@@ -26,7 +29,7 @@ export function parseFilters(query: Record<string, string | undefined>, tracked:
     queue,
     from: int(query.from),
     to: int(query.to),
-    championId: int(query.champion),
+    championIds: ids(query.champion),
     position,
     includeRemakes: query.remakes === "1",
   };
@@ -58,9 +61,9 @@ export function whereSql(f: Filters): { sql: string; params: (string | number)[]
     clauses.push("m.game_start < ?");
     params.push(f.to);
   }
-  if (f.championId !== null) {
-    clauses.push("p.champion_id = ?");
-    params.push(f.championId);
+  if (f.championIds.length) {
+    clauses.push(`p.champion_id IN (${f.championIds.map(() => "?").join(",")})`);
+    params.push(...f.championIds);
   }
   if (f.position) {
     clauses.push("p.position = ?");

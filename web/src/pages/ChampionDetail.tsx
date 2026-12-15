@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Filter, FilterX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { ChartCard } from "../charts/kit.tsx";
@@ -7,7 +7,7 @@ import { TooltipBox } from "../charts/kit.tsx";
 import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
-import { Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
+import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMapEvents, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -18,8 +18,9 @@ import { groupSummaries, rollingWinRate, summarize, timeBuckets } from "../lib/s
 export function ChampionDetail() {
   const t = useT();
   const id = Number(useParams().championId);
-  const { filters, search } = useFilters();
-  const query = toApiQuery(filters, { champion: id });
+  const { filters, search, set } = useFilters();
+  const query = toApiQuery(filters, { champions: [id] });
+  const inFilter = filters.champions.includes(id);
   const games = useGames(query);
   const mastery = useMastery(query);
   const events = useMapEvents(query);
@@ -56,9 +57,14 @@ export function ChampionDetail() {
             {points.length ? t.champion.mastery(compact(points.reduce((n, m) => n + m.points, 0)), Math.max(...points.map((m) => m.level))) : t.champion.noMastery}
           </p>
         </div>
-        <Link to={{ pathname: "/", search: new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(search)), champion: String(id) }).toString() }} className="ml-auto text-sm text-accent hover:underline">
-          {t.champion.filterApp(championName(statics, id))}
-        </Link>
+        <Button
+          className="ml-auto"
+          aria-pressed={inFilter}
+          onClick={() => set({ champions: inFilter ? filters.champions.filter((c) => c !== id) : [...filters.champions, id] })}
+        >
+          {inFilter ? <FilterX size={15} /> : <Filter size={15} />}
+          {inFilter ? t.champion.unfilterApp(championName(statics, id)) : t.champion.filterApp(championName(statics, id))}
+        </Button>
       </div>
 
       {!rows.length ? (
