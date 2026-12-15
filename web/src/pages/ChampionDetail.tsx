@@ -80,12 +80,12 @@ export function ChampionDetail() {
             />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <GamesOverTimeChart buckets={view.buckets.buckets} unit={view.buckets.unit} stale={games.isPlaceholderData} />
             <WinRateTrendChart points={view.trend} window={10} stale={games.isPlaceholderData} />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ChartCard
               title={t.champion.matchups}
               subtitle={t.champion.matchupsSubtitle}

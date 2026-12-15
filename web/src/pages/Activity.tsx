@@ -67,7 +67,7 @@ export function Activity() {
             />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <SessionGameChart buckets={view.bySessionGame} stale={stale} />
             <HourHeatmap grid={view.grid} stale={stale} />
           </div>

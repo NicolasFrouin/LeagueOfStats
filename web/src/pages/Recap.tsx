@@ -112,7 +112,7 @@ export function Recap() {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card className="pb-2">
           <CardHeader title={t.recap.records} subtitle={t.recap.recordsSubtitle} />
           <ul className="divide-y divide-line border-t border-line">

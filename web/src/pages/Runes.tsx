@@ -40,7 +40,7 @@ export function Runes() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader title={t.runes.keystones} subtitle={t.runes.keystonesSubtitle} />
               <table className="tnum w-full text-sm">

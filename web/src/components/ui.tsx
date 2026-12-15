@@ -4,7 +4,8 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAt
 import { useT } from "../i18n/index.tsx";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={clsx("rounded-xl border border-line bg-surface", className)}>{children}</section>;
+  // min-w-0: a card in a grid or flex row may shrink below its content; wide content scrolls inside it.
+  return <section className={clsx("min-w-0 rounded-xl border border-line bg-surface", className)}>{children}</section>;
 }
 
 export function CardHeader({ title, subtitle, actions }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {

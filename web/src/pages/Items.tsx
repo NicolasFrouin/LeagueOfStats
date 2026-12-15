@@ -128,7 +128,7 @@ export function Items() {
             </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <FirstItemTimingChart timing={s.timing} stale={games.isPlaceholderData} />
             <Card>
               <CardHeader title={t.items.starts} subtitle={t.items.startsSubtitle} />

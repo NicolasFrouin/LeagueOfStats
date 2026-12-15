@@ -140,7 +140,7 @@ export function Dashboard() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <WinRateTrendChart points={view.trend} window={20} stale={stale} />
             {lpSeries.length ? (
               <LpChart series={lpSeries} height={230} title={t.dashboard.soloLp} stale={ranked.isPlaceholderData} />
@@ -153,7 +153,7 @@ export function Dashboard() {
 
           <ProgressChart rows={rows} accounts={byPuuid} stale={stale} />
 
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ChartCard
               title={t.dashboard.topChampions}
               subtitle={t.dashboard.byGamesPlayed}
