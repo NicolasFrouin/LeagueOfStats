@@ -79,63 +79,66 @@ export function Layout() {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">
-        <div className="mb-5 flex items-center gap-2 px-2">
+      {/* The pages and accounts scroll between a fixed top and bottom, so settings and sign-out stay in reach with ten accounts. */}
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+        <div className="flex shrink-0 items-center gap-2 px-5 pt-4 pb-4">
           <BarChart3 size={20} className="text-accent" />
           <span className="text-[15px] font-semibold tracking-tight">LeagueOfStats</span>
           {status.data?.demo && <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold text-ink-2 uppercase">{t.nav.demo}</span>}
         </div>
-        <nav className="space-y-0.5">
-          {NAV.map(({ to, key, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={{ pathname: to, search }}
-              end={to === "/"}
-              className={({ isActive }) =>
-                clsx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm", isActive ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")
-              }
-            >
-              <Icon size={16} />
-              {t.nav[key]}
-            </NavLink>
-          ))}
-        </nav>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
+          <nav className="space-y-0.5">
+            {NAV.map(({ to, key, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={{ pathname: to, search }}
+                end={to === "/"}
+                className={({ isActive }) =>
+                  clsx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm", isActive ? "bg-accent-soft font-medium text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")
+                }
+              >
+                <Icon size={16} />
+                {t.nav[key]}
+              </NavLink>
+            ))}
+          </nav>
 
-        <div className="mt-6 mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{t.nav.accounts}</div>
-        <div className="space-y-0.5">
-          <button
-            onClick={() => set({ account: null })}
-            className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", !filters.account ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
-          >
-            <Users size={16} />
-            {t.nav.allAccounts}
-          </button>
-          {accounts.data?.map((a) => (
-            <div key={a.puuid} className={clsx("flex items-center rounded-lg", filters.account === a.puuid ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
-              <button onClick={() => set({ account: a.puuid })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-sm">
-                <span className="relative">
-                  <ProfileIcon id={a.profileIconId} size={22} />
-                  <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
-                    <AccountDot slot={a.colorSlot} size={8} />
+          <div className="mt-6 mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{t.nav.accounts}</div>
+          <div className="space-y-0.5">
+            <button
+              onClick={() => set({ account: null })}
+              className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", !filters.account ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
+            >
+              <Users size={16} />
+              {t.nav.allAccounts}
+            </button>
+            {accounts.data?.map((a) => (
+              <div key={a.puuid} className={clsx("flex items-center rounded-lg", filters.account === a.puuid ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
+                <button onClick={() => set({ account: a.puuid })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-sm">
+                  <span className="relative">
+                    <ProfileIcon id={a.profileIconId} size={22} />
+                    <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
+                      <AccountDot slot={a.colorSlot} size={8} />
+                    </span>
                   </span>
-                </span>
-                <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
-              </button>
-              {liveSet.has(a.puuid) && (
-                <NavLink
-                  to={{ pathname: `/live/${a.puuid}`, search }}
-                  title={t.live.scout}
-                  className="mr-1.5 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase hover:bg-good-soft"
-                >
-                  <span className="size-1.5 animate-pulse rounded-full bg-good" />
-                  {t.nav.live}
-                </NavLink>
-              )}
-            </div>
-          ))}
+                  <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
+                </button>
+                {liveSet.has(a.puuid) && (
+                  <NavLink
+                    to={{ pathname: `/live/${a.puuid}`, search }}
+                    title={t.live.scout}
+                    className="mr-1.5 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase hover:bg-good-soft"
+                  >
+                    <span className="size-1.5 animate-pulse rounded-full bg-good" />
+                    {t.nav.live}
+                  </NavLink>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="mt-auto space-y-0.5">
+        <div className="shrink-0 space-y-0.5 border-t border-line px-3 py-3">
           <NavLink
             to={{ pathname: "/settings", search }}
             className={({ isActive }) => clsx("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm", isActive ? "bg-accent-soft text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}
@@ -154,7 +157,7 @@ export function Layout() {
             {t.theme.label(t.theme[theme])}
           </button>
           {me && !status.data?.demo && (
-            <div className="mt-2 flex items-center gap-2 border-t border-line px-2.5 pt-3 text-sm">
+            <div className="mt-2 flex items-center gap-2 border-t border-line px-2.5 pt-2.5 text-sm">
               <span className="min-w-0 flex-1 truncate text-ink-2">
                 {me.username}
                 <span className="ml-1.5 text-xs text-ink-3">{t.auth.roles[me.role]}</span>
@@ -168,7 +171,7 @@ export function Layout() {
       </aside>
 
       <main className="min-w-0 flex-1">
-        <MobileNav search={search} />
+        <MobileNav search={search} themeLabel={t.theme.label(t.theme[theme])} ThemeIcon={ThemeIcon} onTheme={() => setTheme(nextTheme[theme])} />
         {showFilters && <FilterBar />}
         <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-6">
           <Outlet />
@@ -178,7 +181,8 @@ export function Layout() {
   );
 }
 
-function MobileNav({ search }: { search: string }) {
+/** Below the sidebar's width: the pages in a scrolling row, then the language and the theme (the sidebar's other settings live in Settings). */
+function MobileNav({ search, themeLabel, ThemeIcon, onTheme }: { search: string; themeLabel: string; ThemeIcon: typeof Monitor; onTheme: () => void }) {
   const t = useT();
   return (
     <nav className="flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:hidden">
@@ -194,6 +198,9 @@ function MobileNav({ search }: { search: string }) {
         </NavLink>
       ))}
       <LanguageSelect short className="ml-auto shrink-0 rounded-lg bg-transparent px-2 py-1.5 text-sm text-ink-2 outline-none" />
+      <button onClick={onTheme} title={themeLabel} aria-label={themeLabel} className="shrink-0 rounded-lg p-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">
+        <ThemeIcon size={16} />
+      </button>
     </nav>
   );
 }
