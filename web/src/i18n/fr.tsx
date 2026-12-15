@@ -8,6 +8,11 @@ const count = (n: number, one: string, other: string) => `${int(n)} ${Math.abs(n
 export const fr: Messages = {
   language: { label: "Langue", auto: (name) => `Automatique (${name})` },
   theme: { label: (mode) => `Thème : ${mode}`, system: "système", light: "clair", dark: "sombre" },
+  legal: {
+    riot: "LeagueOfStats n'est pas approuvé par Riot Games et ne reflète pas les points de vue ou les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion des propriétés de Riot Games. Riot Games et toutes les propriétés associées sont des marques commerciales ou des marques déposées de Riot Games, Inc.",
+    source: "Code source",
+    license: "licence AGPL-3.0",
+  },
 
   common: {
     victory: "Victoire",

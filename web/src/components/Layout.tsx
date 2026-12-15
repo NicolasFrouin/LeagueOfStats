@@ -8,6 +8,7 @@ import { useAccounts, useAuth, useLive, useMe, useStatus } from "../lib/api.ts";
 import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
 import { ChampionFilter } from "./ChampionFilter.tsx";
 import { ProfileIcon } from "./icons.tsx";
+import { LegalNotice } from "./LegalNotice.tsx";
 import { AccountDot, Segmented, Select } from "./ui.tsx";
 
 const NAV = [
@@ -175,6 +176,7 @@ export function Layout() {
         {showFilters && <FilterBar />}
         <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-6">
           <Outlet />
+          <LegalNotice className="mt-10 max-w-3xl border-t border-line pt-4" />
         </div>
       </main>
     </div>

@@ -2,6 +2,7 @@ import { MIN_PASSWORD_LENGTH, type ErrorCode } from "@los/shared";
 import { BarChart3 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { LanguageSelect } from "../components/Layout.tsx";
+import { LegalNotice } from "../components/LegalNotice.tsx";
 import { Button, Card, Field } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { ApiError, useAuth } from "../lib/api.ts";
@@ -62,6 +63,7 @@ export function SignIn({ setup }: { setup: boolean }) {
         <div className="mt-4 flex justify-center">
           <LanguageSelect className="rounded-lg bg-transparent px-2 py-1 text-sm text-ink-2 outline-none hover:bg-surface-2" />
         </div>
+        <LegalNotice className="mt-6 text-center" />
       </div>
     </div>
   );

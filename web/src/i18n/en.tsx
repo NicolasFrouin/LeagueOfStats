@@ -8,6 +8,11 @@ const count = (n: number, one: string, other: string) => `${int(n)} ${n === 1 ? 
 export const en = {
   language: { label: "Language", auto: (name: string) => `Automatic (${name})` },
   theme: { label: (mode: string) => `Theme: ${mode}`, system: "system", light: "light", dark: "dark" },
+  legal: {
+    riot: "LeagueOfStats isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.",
+    source: "Source code",
+    license: "AGPL-3.0 license",
+  },
 
   common: {
     victory: "Victory",

@@ -2,6 +2,7 @@ import { MIN_PASSWORD_LENGTH } from "@los/shared";
 import { BarChart3 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LanguageSelect } from "../components/Layout.tsx";
+import { LegalNotice } from "../components/LegalNotice.tsx";
 import { Button, Card, Field, Spinner } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { ApiError, useAcceptLink, useLinkInfo } from "../lib/api.ts";
@@ -89,6 +90,7 @@ function Frame({ children }: { children: ReactNode }) {
         <div className="mt-4 flex justify-center">
           <LanguageSelect className="rounded-lg bg-transparent px-2 py-1 text-sm text-ink-2 outline-none hover:bg-surface-2" />
         </div>
+        <LegalNotice className="mt-6 text-center" />
       </div>
     </div>
   );

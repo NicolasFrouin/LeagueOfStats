@@ -170,3 +170,14 @@ migrations apply when the server starts.
 | `bun run typecheck` | Types in every package |
 
 Configuration is in `.env.example`.
+
+## License
+
+[GNU AGPL-3.0](LICENSE). You can use, change and share this code. If you run a modified version
+that other people use over a network, you must offer them its source under the same license: the
+footer links to the source, so point `SOURCE_URL` in `web/src/components/LegalNotice.tsx` at your
+fork.
+
+LeagueOfStats isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games
+or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
+associated properties are trademarks or registered trademarks of Riot Games, Inc.
