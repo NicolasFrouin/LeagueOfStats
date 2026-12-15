@@ -98,7 +98,7 @@ export function ChartCard({
           </>
         }
       />
-      {legend && !showTable && <div className="flex flex-wrap gap-x-4 gap-y-1 px-4 pb-1 text-xs text-ink-2">{legend}</div>}
+      {legend && !showTable && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-1 text-xs text-ink-2">{legend}</div>}
       <div className="fade-stale min-h-0 flex-1 px-2 pb-3" data-stale={stale ? "true" : "false"}>
         {showTable && table ? <DataTable table={table} /> : children}
       </div>

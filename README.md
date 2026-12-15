@@ -99,7 +99,8 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   (each opens its game), streaks, multikills, totals, main role, favourite hour and day, rank
   journey, the people you played with most and the items you built most. It picks a year instead of
   the date range.
-- **Map**: where you get kills and die.
+- **Map**: where you get kills and die, grouped into hexagonal zones (size for how many, color for the
+  share of kills) or as single points; a single game starts as points.
 
 The filter bar (date range, account, queue, role, champions) applies to every page and lives in the
 URL, so any view can be bookmarked. Pick one or several champions in its champion picker (most
