@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Table2, BarChart3 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Card, CardHeader } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 
@@ -161,18 +161,30 @@ export function useHoverTip() {
   };
   const hide = () => setTip(null);
   const node = tip ? (
-    <div
-      className="pointer-events-none fixed z-50"
-      style={{
-        left: Math.min(tip.x + 12, window.innerWidth - 220),
-        top: Math.max(8, tip.y - 12),
-        transform: "translateY(-100%)",
-      }}
-    >
+    <PointerTip x={tip.x} y={tip.y}>
       {tip.content}
-    </div>
+    </PointerTip>
   ) : null;
   return { show, showAt, hide, node };
+}
+
+/** Above and right of the pointer; below or left of it when that side would leave the window. Measured on every move. */
+function PointerTip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const { offsetWidth: w, offsetHeight: h } = el;
+    const left = x + 12 + w <= window.innerWidth - 8 ? x + 12 : Math.max(8, x - 12 - w);
+    const top = y - 12 - h >= 8 ? y - 12 - h : Math.min(y + 16, window.innerHeight - h - 8);
+    setPlace((p) => (p && p.left === left && p.top === top ? p : { left, top }));
+  }, [x, y, children]);
+  return (
+    <div ref={ref} className="pointer-events-none fixed z-50" style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? undefined : "hidden" }}>
+      {children}
+    </div>
+  );
 }
 
 /** Color for a cell on the one-hue sequential scale; 0 stays on the empty-cell gray. */

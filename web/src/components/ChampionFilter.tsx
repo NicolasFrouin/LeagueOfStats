@@ -30,7 +30,7 @@ export function ChampionFilter() {
   const { data: statics } = useStatic();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +63,9 @@ export function ChampionFilter() {
     const r = trigger.current?.getBoundingClientRect();
     if (!r) return;
     const width = Math.min(PANEL_WIDTH, window.innerWidth - 32);
-    setPosition({ top: r.bottom + 6, left: Math.max(16, Math.min(r.left, window.innerWidth - width - 16)) });
+    // The panel stays fixed while the page scrolls, so it must end inside the window: its footer holds the OK button.
+    const maxHeight = Math.max(220, Math.min(448, window.innerHeight - r.bottom - 6 - 12));
+    setPosition({ top: r.bottom + 6, left: Math.max(16, Math.min(r.left, window.innerWidth - width - 16)), maxHeight });
   };
 
   useLayoutEffect(() => {
@@ -187,8 +189,8 @@ export function ChampionFilter() {
             ref={panel}
             role="dialog"
             aria-label={t.filters.champions}
-            className="fixed z-50 flex max-h-[min(28rem,calc(100vh-6rem))] flex-col rounded-xl border border-line bg-surface shadow-xl"
-            style={{ top: position.top, left: position.left, width: Math.min(PANEL_WIDTH, window.innerWidth - 32) }}
+            className="fixed z-50 flex flex-col rounded-xl border border-line bg-surface shadow-xl"
+            style={{ top: position.top, left: position.left, width: Math.min(PANEL_WIDTH, window.innerWidth - 32), maxHeight: position.maxHeight }}
           >
             <div className="border-b border-line p-2">
               <label className="flex h-9 items-center gap-2 rounded-lg bg-surface-2 px-2.5 focus-within:ring-2 focus-within:ring-accent">

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const WIDTH = 288;
 const GAP = 6;
+/** Room kept between a card and the window's edge. */
+const MARGIN = 8;
 
 /**
  * Shows a card next to its trigger: on hover with a mouse (after a short delay), on focus, and on tap with a touch
@@ -65,15 +67,38 @@ export function HoverCard({ content, children, className }: { content: () => Rea
   );
 }
 
-/** Below the trigger when there is room, above otherwise; always inside the viewport. */
+/**
+ * Below the trigger when the card fits there, above when it fits there, else held inside the window. The card is measured,
+ * and measured again when it grows (its data loads after it opens).
+ */
 function Placed({ anchor, children }: { anchor: DOMRect; children: ReactNode }) {
-  const below = window.innerHeight - anchor.bottom > 280 || anchor.top < 280;
-  const left = Math.max(8, Math.min(anchor.left + anchor.width / 2 - WIDTH / 2, window.innerWidth - WIDTH - 8));
+  const ref = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState<number | null>(null);
+  const left = Math.max(MARGIN, Math.min(anchor.left + anchor.width / 2 - WIDTH / 2, window.innerWidth - WIDTH - MARGIN));
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const place = () => {
+      const h = el.offsetHeight;
+      const below = anchor.bottom + GAP;
+      const above = anchor.top - GAP - h;
+      if (below + h <= window.innerHeight - MARGIN) setTop(below);
+      else if (above >= MARGIN) setTop(above);
+      else setTop(Math.max(MARGIN, window.innerHeight - h - MARGIN));
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [anchor]);
+
   return (
     <div
+      ref={ref}
       role="tooltip"
-      className="pointer-events-none fixed z-50"
-      style={{ left, width: WIDTH, ...(below ? { top: anchor.bottom + GAP } : { bottom: window.innerHeight - anchor.top + GAP }) }}
+      className="pointer-events-none fixed z-50 overflow-hidden"
+      style={{ left, width: WIDTH, top: top ?? 0, maxHeight: window.innerHeight - 2 * MARGIN, visibility: top === null ? "hidden" : undefined }}
     >
       {children}
     </div>
