@@ -74,7 +74,17 @@ describe("recapGames", () => {
       ["EUW1_1", "puuid-1"],
       ["EUW1_1", "puuid-2"],
     ]);
-    expect(rows[0]).toMatchObject({ win: true, teamId: 100, extras: {}, team: { dragon: 3 } });
+    expect(rows[0]).toMatchObject({
+      win: true,
+      teamId: 100,
+      position: "TOP",
+      vision: 20,
+      wardsPlaced: 8,
+      wardsKilled: 2,
+      controlWards: 2,
+      extras: { visionDiff: 0 },
+      team: { dragon: 3 },
+    });
   });
 });
 

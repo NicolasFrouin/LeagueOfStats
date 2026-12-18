@@ -70,7 +70,8 @@ describe("extract", () => {
         summoner2Casts: 4,
         gameEndedInSurrender: true,
         summonerLevel: 312,
-        challenges: { skillshotsHit: 50, snowballsHit: 6 },
+        visionWardsBoughtInGame: 3,
+        challenges: { skillshotsHit: 50, snowballsHit: 6, wardTakedowns: 5, wardTakedownsBefore20M: 2, wardsGuarded: 1, unseenRecalls: 4 },
       }),
     );
     const { participants } = extract(match({}, players));
@@ -83,9 +84,23 @@ describe("extract", () => {
       snowballsHit: 6,
       summonerLevel: 312,
       surrender: true,
+      controlWardsBought: 3,
+      wardTakedowns: 5,
+      wardTakedownsEarly: 2,
+      wardsGuarded: 1,
+      unseenRecalls: 4,
+      visionDiff: 0,
     });
-    // An older game with none of them keeps an empty object.
-    expect(extract(match()).participants[0].extras).toEqual({});
+    // An older game keeps only what every game has: here, the vision score against the lane opponent.
+    expect(extract(match()).participants[0].extras).toEqual({ visionDiff: 0 });
+  });
+
+  test("compares the vision score with the lane opponent, when there is exactly one", () => {
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1, { visionScore: (i + 1) * 10 }));
+    expect(extract(match({}, players)).participants[4]?.extras?.visionDiff).toBe(50 - 100);
+    // Two enemy supports: no single lane opponent.
+    players[5] = participant(6, { teamPosition: "UTILITY", individualPosition: "UTILITY" });
+    expect(extract(match({}, players)).participants[4]?.extras?.visionDiff).toBeUndefined();
   });
 });
 

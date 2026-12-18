@@ -297,6 +297,15 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.json(data);
   });
 
+  api.get("/static/champions/:id", async (c) => {
+    const id = Number(c.req.param("id"));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ error: "Unknown champion." }, 400);
+    const data = await staticData.champion(id, c.req.query("locale"));
+    if (!data) return c.json({ error: "Data Dragon is unreachable or does not know this champion." }, 503);
+    c.header("Cache-Control", "private, max-age=86400");
+    return c.json(data);
+  });
+
   api.get("/accounts", (c) => {
     const seen = new Set(visible(c));
     const list: AccountDto[] = listAccounts()

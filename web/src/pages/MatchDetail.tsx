@@ -1,10 +1,11 @@
 import { PARTICIPANT_STAT_GROUPS, TIME_STATS, type ParticipantDetail, type ParticipantStatGroup, type Position, type TeamDetail, type TimelineObjective } from "@los/shared";
 import clsx from "clsx";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { ChartCard, TooltipBox } from "../charts/kit.tsx";
 import { DamageByTypeChart, GoldDiffChart, LaneChart, MapPlot, mapTime, type DamageRow, type MapHighlight, type MapPoint } from "../charts/match.tsx";
+import { GAME_ICONS, GameIcon, objectiveIcon, statIcon, type GameIconName } from "../components/gameIcons.tsx";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "../components/icons.tsx";
 import { RunePage } from "../components/runes.tsx";
 import { AccountDot, Button, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../components/ui.tsx";
@@ -139,7 +140,17 @@ export function MatchDetail() {
       )}
 
       {teams.map((team) => (
-        <Scoreboard key={team.teamId} team={team} players={m.participants.filter((p) => p.teamId === team.teamId)} focus={focus} onFocus={setFocusId} patch={m.patch} duration={m.duration} remake={m.remake} />
+        <Scoreboard
+          key={team.teamId}
+          team={team}
+          players={m.participants.filter((p) => p.teamId === team.teamId)}
+          objectives={TEAM_OBJECTIVES.filter(([key]) => teams.some((x) => x.objectives[key] > 0))}
+          focus={focus}
+          onFocus={setFocusId}
+          patch={m.patch}
+          duration={m.duration}
+          remake={m.remake}
+        />
       ))}
 
       {timeline && (
@@ -201,6 +212,18 @@ export function MatchDetail() {
   );
 }
 
+/** A team's objectives in the scoreboard header, with their icon; only those either team took are shown. */
+const TEAM_OBJECTIVES = [
+  ["tower", "tower"],
+  ["inhibitor", "inhibitor"],
+  ["horde", "voidgrub"],
+  ["riftHerald", "herald"],
+  ["dragon", "dragon"],
+  ["baron", "baron"],
+  ["atakhan", "atakhan"],
+] as const satisfies readonly (readonly [Exclude<keyof TeamDetail["objectives"], "champion">, GameIconName])[];
+type TeamObjective = (typeof TEAM_OBJECTIVES)[number];
+
 /** Dragons by their element ("Infernal Drake"), buildings by lane and tier ("Bot outer tower"), the rest by type. */
 function objectiveLabel(t: ReturnType<typeof useT>, o: TimelineObjective) {
   if (o.type === "TOWER_BUILDING" || o.type === "INHIBITOR_BUILDING") return t.match.building(o.type, o.lane, o.tower);
@@ -232,7 +255,25 @@ function groupByMinute(builds: { t: number; itemId: number; sold: boolean }[]) {
   return [...groups.entries()];
 }
 
-function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: { team: TeamDetail; players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void; patch: string; duration: number; remake: boolean }) {
+function Scoreboard({
+  team,
+  players,
+  objectives,
+  focus,
+  onFocus,
+  patch,
+  duration,
+  remake,
+}: {
+  team: TeamDetail;
+  players: ParticipantDetail[];
+  objectives: TeamObjective[];
+  focus: ParticipantDetail;
+  onFocus: (id: number) => void;
+  patch: string;
+  duration: number;
+  remake: boolean;
+}) {
   const t = useT();
   const { data: statics } = useStatic();
   const maxDamage = Math.max(1, ...players.map((p) => p.damage));
@@ -242,10 +283,18 @@ function Scoreboard({ team, players, focus, onFocus, patch, duration, remake }: 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-2.5 text-sm">
         <Result win={team.win} remake={remake} />
         <span className="text-ink-2">{team.teamId === focus.teamId ? t.common.yourTeam : t.common.enemyTeam}</span>
-        <span className="tnum text-ink-2">
-          {t.match.teamSummary(o)}
-          {o.atakhan ? ` · ${t.objectives.ATAKHAN}` : ""}
-        </span>
+        <span className="tnum text-ink-2">{t.match.kills(o.champion)}</span>
+        {objectives.length > 0 && (
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {objectives.map(([key, icon]) => (
+              <li key={key} title={t.match.teamObjectives[key](o[key])} className={clsx("tnum inline-flex items-center gap-1 text-ink", !o[key] && "opacity-50")}>
+                <GameIcon src={GAME_ICONS[icon]} size={24} className="-my-1" />
+                <span aria-hidden>{o[key]}</span>
+                <span className="sr-only">{t.match.teamObjectives[key](o[key])}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {team.bans.length > 0 && (
           <span className="ml-auto flex items-center gap-1 text-xs text-ink-3">
             {t.match.bans}
@@ -418,6 +467,7 @@ function Objectives({
             <>
               <span className="tnum w-10 shrink-0 text-xs text-ink-3">{clock(o.t / 1000)}</span>
               <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: o.teamId === focusTeam ? "var(--div-pos)" : "var(--div-neg)" }} />
+              <GameIcon src={objectiveIcon(o.type, o.subType)} size={20} />
               <span className="min-w-0 truncate text-ink">{objectiveLabel(t, o)}</span>
               <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-ink-2">
                 {killer ? (
@@ -502,6 +552,8 @@ function AllStats({ players, focus, onFocus }: { players: ParticipantDetail[]; f
             {(Object.entries(PARTICIPANT_STAT_GROUPS) as [ParticipantStatGroup, readonly (keyof ParticipantDetail["stats"])[]][]).map(([group, keys]) => {
               const rows = keys.filter((key) => players.some((p) => p.stats[key] !== undefined));
               if (!rows.length) return null;
+              // A group with icons gives every row the room for one, so the labels line up.
+              const iconed = rows.some((key) => statIcon(key));
               return (
                 <tbody key={group}>
                   <tr>
@@ -515,7 +567,10 @@ function AllStats({ players, focus, onFocus }: { players: ParticipantDetail[]; f
                     return (
                       <tr key={key} className="border-t border-line">
                         <th scope="row" className="sticky left-0 z-10 bg-surface py-1.5 pr-3 pl-4 text-left font-normal whitespace-nowrap text-ink-2">
-                          {t.stats.labels[key]}
+                          <span className="flex items-center gap-1.5">
+                            {iconed && (key === "visionScore" ? <Eye aria-hidden size={16} className="shrink-0 text-ink-3" /> : <GameIcon src={statIcon(key)} size={16} />)}
+                            {t.stats.labels[key]}
+                          </span>
                         </th>
                         {values.map((v, i) => {
                           const top = v !== undefined && max > 0 && v === max;

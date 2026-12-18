@@ -63,11 +63,12 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 
 | Source | Kept |
 | --- | --- |
-| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions, pings, ability casts, multikills, damage by type, a few challenges (skillshots, scuttles, snowballs…) |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions, pings, ability casts, multikills, damage by type, wards (bought, destroyed, guarded) and vision score against the lane opponent, a few challenges (skillshots, scuttles, snowballs, unseen recalls…) |
 | league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
-| Data Dragon | Champion, item, rune and spell names and icons |
+| Data Dragon | Champion, ability, item, rune and spell names and icons |
+| CommunityDragon | Game art: ping, objective and scuttle crab icons, loaded by the browser from a pinned patch |
 
 Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
 LP per game is only shown when two snapshots bracket exactly that game; it is never guessed.
@@ -76,12 +77,14 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 
 - **Dashboard**: win rate, games and time played, KDA, streaks, games per day/week, rolling win
   rate, LP, progress over time (CS/min, gold lead at 10, damage/min, vision/min, deaths, kill
-  participation, as a rolling mean per account), top champions, roles, when you play, recent
-  matches, live game.
+  participation, as a rolling mean per account), top champions, roles, when you play, vision
+  (score, wards placed, bought and destroyed per game, against your lane opponent), pings per game,
+  recent matches, live game.
 - **Live game**: when an account is in a game, its scout shows the ten players with their rank,
   mastery on their champion, spells and runes, the games your accounts already played with or
   against them, and your record with or against each champion.
-- **Matches** and **match detail**: scoreboard, team gold lead, you against your lane opponent,
+- **Matches** and **match detail**: scoreboard (with each team's towers, dragons, grubs, heralds and
+  barons as icons), team gold lead, you against your lane opponent,
   build order, skill order, rune page, objectives (each tower and inhibitor by name; point at one to see it
   on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
@@ -97,7 +100,8 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   the stat shards of each row. Arena is left out.
 - **Recap**: a year in numbers: games, hours, win rate, games per month, top champions, records
   (each opens its game), streaks, totals, main role, favourite hour and day, pings by type (Riot
-  counts them since 2023), abilities cast and the ones you cast most, multikills and damage by type,
+  counts them since 2023), vision and wards on Summoner's Rift, abilities cast and the ones you cast
+  most (with their icon and name), multikills and damage by type,
   your team's objectives, blue and red side, surrenders, champions played, summoner levels gained,
   players met, ARAM snowballs, rank journey, the people you played with most and the items you
   built most. It picks a year instead of the date range. The match page lists each player's pings

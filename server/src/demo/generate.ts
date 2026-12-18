@@ -68,8 +68,21 @@ function extraStats(o: { minutes: number; role: string; kills: number; aram: boo
       skillshotsDodged: Math.round(o.minutes * (0.5 + extraRand() * 2.5)),
       scuttleCrabKills: o.role === "JUNGLE" ? xint(0, 4) : 0,
       takedownsBeforeJungleMinionSpawn: extraRand() < 0.08 ? 1 : 0,
+      ...(o.aram ? {} : wardStats(o.minutes, o.role)),
       ...(o.aram ? { snowballsHit: xint(0, 12), poroExplosions: extraRand() < 0.04 ? 1 : 0 } : {}),
     },
+  };
+}
+
+/** Ward fights: supports and junglers clear and guard far more wards. */
+function wardStats(minutes: number, role: string) {
+  const busy = role === "UTILITY" ? 3 : role === "JUNGLE" ? 1.6 : 1;
+  const takedowns = Math.round(minutes * 0.12 * busy * (0.4 + extraRand()));
+  return {
+    wardTakedowns: takedowns,
+    wardTakedownsBefore20M: Math.round(takedowns * Math.min(1, 20 / minutes) * (0.4 + extraRand() * 0.5)),
+    wardsGuarded: extraRand() < 0.3 * busy ? xint(1, 3) : 0,
+    unseenRecalls: xint(0, Math.round(minutes / 8)),
   };
 }
 

@@ -16,6 +16,7 @@ import type {
   ApiErrorBody,
   ErrorCode,
   GameRow,
+  ChampionSpellsDto,
   ItemDetailsDto,
   LiveGameDto,
   LiveScoutDto,
@@ -83,6 +84,17 @@ export function useItemDetails(patch: string | undefined, enabled: boolean) {
     staleTime: Infinity,
     retry: 1,
     enabled,
+  });
+}
+
+/** A champion's Q, W, E and R, for their names and icons. */
+export function useChampionSpells(championId: number) {
+  const { ddragonLocale } = useI18n();
+  return useQuery({
+    queryKey: ["champion-spells", championId, ddragonLocale],
+    queryFn: () => api<ChampionSpellsDto>(`/static/champions/${championId}?locale=${ddragonLocale}`),
+    staleTime: Infinity,
+    retry: 1,
   });
 }
 

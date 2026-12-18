@@ -38,6 +38,11 @@ export function runeIcon(data: StaticDataDto | undefined, id: number) {
   return icon ? `${CDN}/img/${icon}` : null;
 }
 
+/** An ability's icon, from the champion's Data Dragon file name ("AhriQ.png"). */
+export function abilityIcon(version: string, image: string) {
+  return `${CDN}/${version}/img/spell/${image}`;
+}
+
 export function profileIcon(data: StaticDataDto | undefined, id: number) {
   return data ? `${CDN}/${data.version}/img/profileicon/${id}.png` : null;
 }

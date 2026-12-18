@@ -391,7 +391,8 @@ export function recapGames(db: Db, f: Filters): RecapGameDto[] {
   const where = whereSql(f);
   const rows = db.$client
     .query(
-      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.team_id, p.gold, p.extras, m.queue_id, m.map_id, m.game_start, m.game_duration,
+      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.team_id, p.position, p.gold, p.vision, p.wards_placed, p.wards_killed, p.control_wards, p.extras,
+              m.queue_id, m.map_id, m.game_start, m.game_duration,
               t.dragon, t.baron, t.rift_herald, t.horde, t.atakhan, t.tower
        FROM participants p JOIN matches m ON m.match_id = p.match_id
        LEFT JOIN teams t ON t.match_id = p.match_id AND t.team_id = p.team_id
@@ -408,7 +409,12 @@ export function recapGames(db: Db, f: Filters): RecapGameDto[] {
     duration: r.game_duration,
     win: !!r.win,
     teamId: r.team_id,
+    position: r.position ?? "",
     gold: r.gold,
+    vision: r.vision ?? 0,
+    wardsPlaced: r.wards_placed ?? 0,
+    wardsKilled: r.wards_killed ?? 0,
+    controlWards: r.control_wards ?? 0,
     extras: JSON.parse(r.extras ?? "{}"),
     team: {
       dragon: r.dragon ?? 0,

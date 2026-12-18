@@ -2,6 +2,7 @@ import { POSITIONS, type AccountDto, type GameRow, type Position } from "@los/sh
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { BarList } from "../charts/BarList.tsx";
+import { PingsCard, VisionCard } from "../charts/game.tsx";
 import { HourHeatmap } from "../charts/heatmaps.tsx";
 import { ChartCard } from "../charts/kit.tsx";
 import { GamesOverTimeChart, LpChart, WinRateTrendChart } from "../charts/time.tsx";
@@ -10,10 +11,11 @@ import { LiveBanner } from "../components/LiveBanner.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { useAccounts, useGames, useMatchList, useMe, useRanked, useStatic, useStatus } from "../lib/api.ts";
+import { useAccounts, useGames, useMatchList, useMe, useRanked, useRecapGames, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { rangeStart, useFilters } from "../lib/filters.ts";
 import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
+import { recapExtras } from "../lib/recap.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
 import { ProgressChart } from "../charts/progress.tsx";
 
@@ -42,6 +44,7 @@ export function Dashboard() {
   const games = useGames(apiQuery);
   const ranked = useRanked(apiQuery);
   const recent = useMatchList(apiQuery);
+  const extraGames = useRecapGames(apiQuery);
   const { data: statics } = useStatic();
   const rows = games.data ?? [];
   const stale = games.isPlaceholderData;
@@ -58,6 +61,7 @@ export function Dashboard() {
       streaks: streaks(rows),
     };
   }, [rows, filters.range]);
+  const extras = useMemo(() => recapExtras(extraGames.data ?? []), [extraGames.data]);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
   if (games.isLoading) return <Spinner />;
@@ -176,6 +180,13 @@ export function Dashboard() {
             </ChartCard>
             <HourHeatmap grid={view.grid} stale={stale} />
           </div>
+
+          {extraGames.data && (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <VisionCard v={extras.vision} mode="average" stale={extraGames.isPlaceholderData} />
+              <PingsCard x={extras} stale={extraGames.isPlaceholderData} />
+            </div>
+          )}
 
           <Card>
             <CardHeader

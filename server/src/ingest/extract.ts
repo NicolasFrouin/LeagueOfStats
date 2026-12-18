@@ -82,6 +82,10 @@ function frameAt(timeline: TimelineDto | undefined, minute: number) {
 }
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const diff = (a: unknown, b: unknown) => {
+  const x = num(a), y = num(b);
+  return x !== undefined && y !== undefined ? x - y : undefined;
+};
 
 /** Several counters at once, or nothing when Riot left one out. */
 function counters<T extends number[]>(p: ParticipantDto, ...keys: string[]): T | undefined {
@@ -90,7 +94,7 @@ function counters<T extends number[]>(p: ParticipantDto, ...keys: string[]): T |
 }
 
 /** The recap's facts for one player, keeping only what Riot sent for this game. */
-export function extrasOf(p: ParticipantDto): ParticipantExtras {
+export function extrasOf(p: ParticipantDto, opponent?: ParticipantDto): ParticipantExtras {
   const c = p.challenges ?? {};
   const pings: Partial<Record<Ping, number>> = {};
   for (const ping of PINGS) {
@@ -114,6 +118,12 @@ export function extrasOf(p: ParticipantDto): ParticipantExtras {
     poros: num(c.poroExplosions),
     summonerLevel: num(p.summonerLevel),
     surrender: typeof p.gameEndedInSurrender === "boolean" ? p.gameEndedInSurrender : undefined,
+    controlWardsBought: num(p.visionWardsBoughtInGame),
+    wardTakedowns: num(c.wardTakedowns),
+    wardTakedownsEarly: num(c.wardTakedownsBefore20M),
+    wardsGuarded: num(c.wardsGuarded),
+    unseenRecalls: num(c.unseenRecalls),
+    visionDiff: opponent ? diff(p.visionScore, opponent.visionScore) : undefined,
   };
   return Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== undefined)) as ParticipantExtras;
 }
@@ -190,7 +200,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       xp10: f10?.xp ?? null,
       gold15: f15?.totalGold ?? null,
       ...questOf(p, events),
-      extras: extrasOf(p),
+      extras: extrasOf(p, opponents.length === 1 ? opponents[0] : undefined),
     };
   });
 

@@ -16,9 +16,9 @@ export interface Recap {
   championCount: number;
   months: { month: number; games: number; wins: number; seconds: number }[];
   bestMonth: number | null;
-  records: Record<"kills" | "kda" | "damage" | "cs" | "longest" | "fastestWin" | "timeDead", RecordGame | null>;
+  records: Record<"kills" | "kda" | "damage" | "cs" | "vision" | "longest" | "fastestWin" | "timeDead", RecordGame | null>;
   streaks: { longestWin: number; longestLoss: number };
-  totals: { kills: number; deaths: number; assists: number; timeDead: number; gold: number; wards: number; firstBloods: number; soloKills: number };
+  totals: { kills: number; deaths: number; assists: number; timeDead: number; gold: number; firstBloods: number; soloKills: number };
   role: { position: string; share: number } | null;
   hour: number | null;
   weekday: number | null;
@@ -89,6 +89,7 @@ export function recap(all: GameRow[], year: number): Recap {
       kda: best(rows, (r) => (r.kills + r.assists) / Math.max(1, r.deaths) + r.kills / 1000),
       damage: best(rows, (r) => r.damage),
       cs: best(rows, (r) => r.cs),
+      vision: best(rows, (r) => r.vision || null),
       longest: best(rows, (r) => r.duration),
       fastestWin: best(rows, (r) => (r.win ? r.duration : null), true),
       timeDead: best(rows, (r) => r.timeDead || null),
@@ -100,7 +101,6 @@ export function recap(all: GameRow[], year: number): Recap {
       assists: sum((r) => r.assists),
       timeDead: sum((r) => r.timeDead),
       gold: sum((r) => r.gold),
-      wards: sum((r) => r.wardsPlaced),
       firstBloods: rows.filter((r) => r.firstBlood).length,
       soloKills: sum((r) => r.soloKills),
     },
@@ -113,6 +113,18 @@ export function recap(all: GameRow[], year: number): Recap {
 
 const SUMMONERS_RIFT = 11;
 const EARLY_SURRENDER_SECONDS = 20 * 60;
+
+/** Vision counters, in the order the vision card lists them. */
+export const VISION_STATS = ["score", "wardsPlaced", "controlWards", "wardsKilled", "controlBought", "wardTakedowns", "wardTakedownsEarly", "wardsGuarded", "unseenRecalls", "visionDiff"] as const;
+export type VisionStat = (typeof VISION_STATS)[number];
+
+export interface VisionSummary {
+  /** Player games on Summoner's Rift, and their minutes. */
+  games: number;
+  minutes: number;
+  /** Each counter's total, and the games that had it: Riot added some later, and a lane opponent is not always known. */
+  stats: Record<VisionStat, { sum: number; games: number }>;
+}
 
 export interface RecapExtras {
   /** Player games that came with ping counts (Riot sends them since 2023). */
@@ -140,6 +152,7 @@ export interface RecapExtras {
   team: { dragon: number; horde: number; riftHerald: number; baron: number; atakhan: number; tower: number };
   sides: { blue: { games: number; wins: number }; red: { games: number; wins: number } };
   surrenders: { ours: number; oursEarly: number; theirs: number };
+  vision: VisionSummary;
 }
 
 const ARAM_QUEUES = new Set<number>(QUEUE_GROUPS.aram.queues);
@@ -157,6 +170,12 @@ export function recapExtras(rows: RecapGameDto[]): RecapExtras {
   const abilities = new Map<string, { championId: number; slot: number; count: number }>();
   const levels = new Map<string, { min: number; max: number }>();
   const aram = { games: 0, snowballsHit: 0, poros: 0 };
+  const vision: VisionSummary = { games: 0, minutes: 0, stats: Object.fromEntries(VISION_STATS.map((s) => [s, { sum: 0, games: 0 }])) as VisionSummary["stats"] };
+  const tally = (stat: VisionStat, value: number | undefined) => {
+    if (value === undefined) return;
+    vision.stats[stat].sum += value;
+    vision.stats[stat].games++;
+  };
   let pingGames = 0;
   let killingSprees = 0;
   let earlyTakedowns = 0;
@@ -190,6 +209,21 @@ export function recapExtras(rows: RecapGameDto[]): RecapExtras {
       aram.games++;
       aram.snowballsHit += x.snowballsHit ?? 0;
       aram.poros += x.poros ?? 0;
+    }
+    // Wards only matter on Summoner's Rift; ARAM and Arena would only pull the averages down.
+    if (r.mapId === SUMMONERS_RIFT) {
+      vision.games++;
+      vision.minutes += r.duration / 60;
+      tally("score", r.vision);
+      tally("wardsPlaced", r.wardsPlaced);
+      tally("controlWards", r.controlWards);
+      tally("wardsKilled", r.wardsKilled);
+      tally("controlBought", x.controlWardsBought);
+      tally("wardTakedowns", x.wardTakedowns);
+      tally("wardTakedownsEarly", x.wardTakedownsEarly);
+      tally("wardsGuarded", x.wardsGuarded);
+      tally("unseenRecalls", x.unseenRecalls);
+      tally("visionDiff", x.visionDiff);
     }
     if (x.summonerLevel) {
       const l = levels.get(r.puuid);
@@ -239,5 +273,6 @@ export function recapExtras(rows: RecapGameDto[]): RecapExtras {
     team,
     sides,
     surrenders,
+    vision,
   };
 }

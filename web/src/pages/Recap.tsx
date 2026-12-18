@@ -1,21 +1,23 @@
 import type { Position } from "@los/shared";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { BarList } from "../charts/BarList.tsx";
-import { ChartCard, LegendItem } from "../charts/kit.tsx";
+import { PingsCard, VisionCard } from "../charts/game.tsx";
+import { LegendItem } from "../charts/kit.tsx";
 import { MonthsChart } from "../charts/recap.tsx";
+import { Fact, Tile } from "../components/facts.tsx";
+import { GAME_ICONS, GameIcon, type GameIconName } from "../components/gameIcons.tsx";
 import { ChampionIcon, ItemIcon } from "../components/icons.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Select, Spinner, StatTile, WinRate } from "../components/ui.tsx";
 import { ladderName, useT } from "../i18n/index.tsx";
-import { useAccounts, useGames, useItemGames, useRanked, useRecapGames, useStatic, useTeammates } from "../lib/api.ts";
-import { championName } from "../lib/ddragon.ts";
+import { useAccounts, useChampionSpells, useGames, useItemGames, useRanked, useRecapGames, useStatic, useTeammates } from "../lib/api.ts";
+import { abilityIcon, championName } from "../lib/ddragon.ts";
 import { toApiQuery, useFilters } from "../lib/filters.ts";
-import { clock, compact, date, hourOfDay, hours, int, kdaRatio, pct, span, two, weekdays } from "../lib/format.ts";
+import { clock, compact, date, hourOfDay, hours, int, kdaRatio, pct, span, weekdays } from "../lib/format.ts";
 import { itemSummary } from "../lib/items.ts";
 import { recap, recapExtras, yearEnd, yearsOf, yearStart, type RecapExtras, type RecordGame } from "../lib/recap.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
-const RECORDS = ["kills", "kda", "damage", "cs", "longest", "fastestWin", "timeDead"] as const;
+const RECORDS = ["kills", "kda", "damage", "cs", "vision", "longest", "fastestWin", "timeDead"] as const;
 const KEYS = ["Q", "W", "E", "R"];
 
 /** A year in numbers, Spotify Wrapped style. The filter bar still scopes accounts, queue, role and champion; the year replaces the date range. */
@@ -152,7 +154,7 @@ export function Recap() {
             <Fact label={t.recap.firstBloods} value={int(r.totals.firstBloods)} />
             <Fact label={t.recap.soloKills} value={int(r.totals.soloKills)} />
             <Fact label={t.recap.timeDead} value={span(r.totals.timeDead * 1000)} />
-            <Fact label={t.recap.wards} value={int(r.totals.wards)} />
+            <Fact label={t.recap.gameLength} value={clock(s.seconds / s.games)} />
             {r.role && <Fact label={t.recap.mainRole} value={t.positions[r.role.position as Position] ?? r.role.position} sub={t.recap.roleShare(pct(r.role.share))} />}
             {r.hour !== null && <Fact label={t.recap.hour} value={hourOfDay(r.hour)} />}
             {r.weekday !== null && <Fact label={t.recap.weekday} value={weekdays()[r.weekday]} />}
@@ -163,11 +165,15 @@ export function Recap() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <PingsCard x={x} stale={recapGames.isPlaceholderData} />
-        <AbilitiesCard x={x} />
+        <VisionCard v={x.vision} mode="total" stale={recapGames.isPlaceholderData} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <AbilitiesCard x={x} />
         <FightsCard x={x} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ObjectivesCard x={x} />
         <Card className="pb-2">
           <CardHeader title={t.recap.more} />
@@ -262,45 +268,8 @@ export function Recap() {
   );
 }
 
-function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 px-4 py-2 text-sm">
-      <dt className="min-w-0 text-ink-2">
-        {label}
-        {sub && <span className="block text-xs text-ink-3">{sub}</span>}
-      </dt>
-      <dd className="tnum shrink-0 font-semibold whitespace-nowrap text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function PingsCard({ x, stale }: { x: RecapExtras; stale?: boolean }) {
-  const t = useT();
-  const perGame = (n: number) => two(n / Math.max(1, x.pingGames));
-  return (
-    <ChartCard
-      title={t.recap.pings}
-      subtitle={x.pingGames ? t.recap.pingsSubtitle(x.pingTotal, perGame(x.pingTotal)) : undefined}
-      stale={stale}
-      table={{
-        columns: [t.recap.ping, t.recap.pingCount, t.recap.perGame],
-        rows: x.pings.map((p) => [t.pings[p.ping], p.count, perGame(p.count)]),
-      }}
-    >
-      {x.pings.length ? (
-        <BarList
-          rows={x.pings.map((p) => ({ key: p.ping, label: t.pings[p.ping], value: p.count, display: int(p.count), detail: t.recap.perGameValue(perGame(p.count)) }))}
-        />
-      ) : (
-        <p className="px-4 pb-3 text-sm text-ink-3">{t.recap.noPings}</p>
-      )}
-    </ChartCard>
-  );
-}
-
 function AbilitiesCard({ x }: { x: RecapExtras }) {
   const t = useT();
-  const { data: statics } = useStatic();
   return (
     <Card className="pb-2">
       <CardHeader title={t.recap.abilities} subtitle={t.recap.abilitiesSubtitle} />
@@ -315,17 +284,42 @@ function AbilitiesCard({ x }: { x: RecapExtras }) {
           <h3 className="border-t border-line px-4 pt-3 pb-1 text-xs font-medium text-ink-2">{t.recap.topAbilities}</h3>
           <ul>
             {x.topAbilities.map((a) => (
-              <li key={`${a.championId}:${a.slot}`} className="flex items-center gap-3 px-4 py-1.5 text-sm">
-                <ChampionIcon id={a.championId} size={26} />
-                <span className="min-w-0 flex-1 truncate text-ink">{championName(statics, a.championId)}</span>
-                <kbd className="rounded border border-line bg-surface-2 px-1.5 font-mono text-xs text-ink">{KEYS[a.slot]}</kbd>
-                <span className="tnum w-16 text-right font-semibold text-ink">{int(a.count)}</span>
-              </li>
+              <AbilityRow key={`${a.championId}:${a.slot}`} {...a} />
             ))}
           </ul>
         </>
       )}
     </Card>
+  );
+}
+
+/** The ability's own icon and name, with its champion and key; the champion's name stands in until Data Dragon answers. */
+function AbilityRow({ championId, slot, count }: { championId: number; slot: number; count: number }) {
+  const { data: statics } = useStatic();
+  const spells = useChampionSpells(championId).data;
+  const spell = spells?.spells[slot];
+  const champion = championName(statics, championId);
+  return (
+    <li className="flex items-center gap-3 px-4 py-1.5 text-sm">
+      <span className="relative shrink-0">
+        {spell ? (
+          <img src={abilityIcon(spells.version, spell.image)} alt="" width={30} height={30} loading="lazy" className="size-[30px] rounded-md bg-surface-3" />
+        ) : (
+          <ChampionIcon id={championId} size={30} />
+        )}
+        {spell && (
+          <span className="absolute -right-1.5 -bottom-1.5 rounded-full ring-2 ring-surface">
+            <ChampionIcon id={championId} size={16} className="rounded-full" />
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-ink">{spell?.name ?? champion}</span>
+        {spell && <span className="block truncate text-xs text-ink-2">{champion}</span>}
+      </span>
+      <kbd className="rounded border border-line bg-surface-2 px-1.5 font-mono text-xs text-ink">{KEYS[slot]}</kbd>
+      <span className="tnum w-16 text-right font-semibold text-ink">{int(count)}</span>
+    </li>
   );
 }
 
@@ -383,22 +377,19 @@ function ObjectivesCard({ x }: { x: RecapExtras }) {
       <dl className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-3">
         {(
           [
-            [t.recap.dragons, x.team.dragon],
-            [t.recap.voidgrubs, x.team.horde],
-            [t.recap.heralds, x.team.riftHerald],
-            [t.recap.barons, x.team.baron],
-            [t.recap.atakhan, x.team.atakhan],
-            [t.recap.towers, x.team.tower],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="bg-surface px-4 py-2">
-            <dt className="text-xs text-ink-2">{label}</dt>
-            <dd className="tnum text-lg font-semibold text-ink">{int(value)}</dd>
-          </div>
+            ["dragon", t.recap.dragons, x.team.dragon],
+            ["voidgrub", t.recap.voidgrubs, x.team.horde],
+            ["herald", t.recap.heralds, x.team.riftHerald],
+            ["baron", t.recap.barons, x.team.baron],
+            ["atakhan", t.recap.atakhan, x.team.atakhan],
+            ["tower", t.recap.towers, x.team.tower],
+          ] as [GameIconName, string, number][]
+        ).map(([icon, label, value]) => (
+          <Tile key={icon} icon={<GameIcon src={GAME_ICONS[icon]} size={34} className="-mx-1" />} label={label} value={int(value)} />
         ))}
       </dl>
       <dl className="divide-y divide-line border-t border-line">
-        <Fact label={t.recap.scuttles} value={int(x.scuttles)} />
+        <Fact label={t.recap.scuttles} value={int(x.scuttles)} icon={<GameIcon src={GAME_ICONS.scuttle} size={22} className="rounded-full" />} />
         <Fact label={t.recap.blueSide} value={side(x.sides.blue)} sub={t.recap.sideGames(x.sides.blue.games)} />
         <Fact label={t.recap.redSide} value={side(x.sides.red)} sub={t.recap.sideGames(x.sides.red.games)} />
         <Fact label={t.recap.surrendered} value={int(x.surrenders.ours)} sub={x.surrenders.ours > 0 && t.recap.surrenderedEarly(x.surrenders.oursEarly)} />

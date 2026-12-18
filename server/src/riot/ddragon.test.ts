@@ -19,6 +19,11 @@ function fakeDDragon(calls: string[]) {
     if (url.endsWith("/api/versions.json")) return json(["16.24.1", "16.23.1"]);
     if (url.includes("/16.24.1/data/en_US/item.json")) return json(itemJson("Infinity Edge 16.24"));
     if (url.includes("/16.23.1/data/en_US/item.json")) return json(itemJson("Infinity Edge 16.23"));
+    if (url.endsWith("/16.24.1/data/en_US/champion.json")) return json({ data: { Ahri: { key: "103", id: "Ahri", name: "Ahri" } } });
+    if (url.endsWith("/16.24.1/data/en_US/champion/Ahri.json")) {
+      const spell = (name: string, file: string) => ({ name, image: { full: file } });
+      return json({ data: { Ahri: { spells: [spell("Orb of Deception", "AhriQ.png"), spell("Fox-Fire", "AhriW.png"), spell("Charm", "AhriE.png"), spell("Spirit Rush", "AhriR.png")] } } });
+    }
     if (url.includes("/16.24.1/data/en_US/")) return json(url.endsWith("runesReforged.json") ? [] : { data: {} });
     if (url.includes("queues.json")) return json([]);
     return new Response("not found", { status: 404 });
@@ -55,5 +60,24 @@ describe("StaticData.items", () => {
     const data = new StaticData(dir);
     writeFileSync(join(dir, "ddragon", "items-16.20.1-fr_FR.json"), JSON.stringify({ version: "16.20.1", items: {} }));
     expect(await data.items("16.20", "fr_FR")).toEqual({ version: "16.20.1", items: {} });
+  });
+});
+
+describe("StaticData.champion", () => {
+  test("returns a champion's abilities and asks Data Dragon once", async () => {
+    const calls: string[] = [];
+    fakeDDragon(calls);
+    const data = new StaticData(mkdtempSync(join(tmpdir(), "los-ddragon-")));
+    const ahri = await data.champion(103, "en_US");
+    expect(ahri?.version).toBe("16.24.1");
+    expect(ahri?.spells.map((s) => s.image)).toEqual(["AhriQ.png", "AhriW.png", "AhriE.png", "AhriR.png"]);
+    expect(ahri?.spells[0].name).toBe("Orb of Deception");
+    await data.champion(103, "en_US");
+    expect(calls.filter((url) => url.endsWith("/champion/Ahri.json"))).toHaveLength(1);
+  });
+
+  test("knows nothing of a champion Data Dragon does not list", async () => {
+    fakeDDragon([]);
+    expect(await new StaticData(mkdtempSync(join(tmpdir(), "los-ddragon-"))).champion(99999, "en_US")).toBeNull();
   });
 });

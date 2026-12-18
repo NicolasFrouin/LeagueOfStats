@@ -38,7 +38,7 @@ describe("recap", () => {
     row("a", "p1", "2026-03-04T21:00:00", { kills: 12, deaths: 1 }),
     row("a", "p2", "2026-03-04T21:00:00", { championId: 2, position: "JUNGLE" }),
     row("b", "p1", "2026-03-05T23:30:00", { win: false, duration: 2400, largestMultiKill: 5, pentaKills: 1 }),
-    row("c", "p1", "2026-07-01T15:00:00", { duration: 1200 }),
+    row("c", "p1", "2026-07-01T15:00:00", { duration: 1200, vision: 64 }),
     row("d", "p1", "2025-12-31T20:00:00"),
   ];
   const r = recap(rows, 2026);
@@ -57,6 +57,7 @@ describe("recap", () => {
     expect(r.records.longest?.value).toBe(2400);
     expect(r.records.fastestWin?.row.matchId).toBe("c");
     expect(r.records.timeDead?.value).toBe(60);
+    expect(r.records.vision?.row.matchId).toBe("c");
     expect(r.championCount).toBe(2);
     expect(r.totals.kills).toBe(12 + 5 + 5 + 5);
     expect(r.role).toEqual({ position: "MIDDLE", share: 3 / 4 });
@@ -74,7 +75,12 @@ const game = (matchId: string, puuid: string, patch: Partial<RecapGameDto> = {})
   duration: 1800,
   win: true,
   teamId: 100,
+  position: "UTILITY",
   gold: 10_000,
+  vision: 60,
+  wardsPlaced: 20,
+  wardsKilled: 5,
+  controlWards: 4,
   extras: {},
   team: { dragon: 2, baron: 1, riftHerald: 0, horde: 3, atakhan: 0, tower: 7 },
   ...patch,
@@ -84,7 +90,7 @@ describe("recapExtras", () => {
   const rows = [
     // Two tracked accounts in game a: their pings add up, their team's objectives count once.
     game("a", "p1", { extras: { pings: { onMyWay: 4, danger: 1 }, casts: [100, 20, 10, 5], goldSpent: 9_000, summonerLevel: 100, multikills: [2, 1, 0, 0] } }),
-    game("a", "p2", { championId: 2, extras: { pings: { onMyWay: 2 }, casts: [50, 0, 0, 0] } }),
+    game("a", "p2", { championId: 2, extras: { pings: { onMyWay: 2 }, casts: [50, 0, 0, 0], controlWardsBought: 5, wardsGuarded: 2, visionDiff: 12 } }),
     // Game b: lost by surrender before 20 minutes, on red side.
     game("b", "p1", { win: false, teamId: 200, duration: 1000, extras: { surrender: true, summonerLevel: 103, casts: [30, 0, 0, 0] } }),
     // An ARAM game: not on Summoner's Rift, so no objectives or side.
@@ -118,5 +124,15 @@ describe("recapExtras", () => {
     expect(x.gold).toEqual({ spent: 9_000, earned: 10_000 });
     expect(x.multikills).toEqual([2, 1, 0, 0]);
     expect(x.aram).toEqual({ games: 1, snowballsHit: 5, poros: 1 });
+  });
+
+  test("vision counts Summoner's Rift only, each counter over the games that had it", () => {
+    expect(x.vision.games).toBe(3);
+    expect(x.vision.minutes).toBe(30 + 30 + 1000 / 60);
+    expect(x.vision.stats.score).toEqual({ sum: 180, games: 3 });
+    expect(x.vision.stats.wardsKilled).toEqual({ sum: 15, games: 3 });
+    expect(x.vision.stats.controlBought).toEqual({ sum: 5, games: 1 });
+    expect(x.vision.stats.visionDiff).toEqual({ sum: 12, games: 1 });
+    expect(x.vision.stats.unseenRecalls).toEqual({ sum: 0, games: 0 });
   });
 });

@@ -123,6 +123,16 @@ export interface ParticipantExtras {
   summonerLevel?: number;
   /** The game ended in a surrender vote (a remake is not one). */
   surrender?: boolean;
+  controlWardsBought?: number;
+  /** Enemy wards destroyed or helped to destroy, in all and before 20 minutes. */
+  wardTakedowns?: number;
+  wardTakedownsEarly?: number;
+  /** Own wards saved from an enemy trying to clear them. */
+  wardsGuarded?: number;
+  /** Recalls the enemy never saw. */
+  unseenRecalls?: number;
+  /** Vision score minus the lane opponent's, when there is exactly one. */
+  visionDiff?: number;
 }
 
 /** One tracked player's game for the recap: the extra facts, and what the player's team took. */
@@ -137,9 +147,20 @@ export interface RecapGameDto {
   duration: number;
   win: boolean;
   teamId: number;
+  position: string;
   gold: number;
+  vision: number;
+  wardsPlaced: number;
+  wardsKilled: number;
+  controlWards: number;
   extras: ParticipantExtras;
   team: { dragon: number; baron: number; riftHerald: number; horde: number; atakhan: number; tower: number };
+}
+
+/** A champion's Q, W, E and R: names and Data Dragon icon files. */
+export interface ChampionSpellsDto {
+  version: string;
+  spells: { name: string; image: string }[];
 }
 
 /** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */

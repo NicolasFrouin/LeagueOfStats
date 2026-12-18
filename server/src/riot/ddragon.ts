@@ -1,4 +1,4 @@
-import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
+import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -17,6 +17,9 @@ interface DDragonChampion {
   id: string;
   name: string;
 }
+interface DDragonChampionSpells {
+  spells: { name: string; image: { full: string } }[];
+}
 interface DDragonItem extends DDragonItemFields {
   name: string;
   description?: string;
@@ -25,6 +28,7 @@ interface DDragonItem extends DDragonItemFields {
 /** Patches as the games name them ("16.24"); Data Dragon publishes each as "16.24.1". */
 export const PATCH_PATTERN = /^\d{1,2}\.\d{1,2}$/;
 const ITEM_CACHE_SIZE = 8;
+const CHAMPION_CACHE_SIZE = 200;
 interface DDragonRuneTree {
   id: number;
   key: string;
@@ -101,6 +105,8 @@ export class StaticData {
   private entries = new Map<string, Entry>();
   /** Item descriptions per patch and locale: a few in memory, all on disk (a patch's data never changes). */
   private itemSets = new Map<string, Promise<ItemDetailsDto | null>>();
+  /** Champion abilities, per patch, locale and champion, in memory only. */
+  private championSets = new Map<string, Promise<ChampionSpellsDto | null>>();
   private dir: string;
 
   constructor(dataDir: string) {
@@ -168,6 +174,28 @@ export class StaticData {
     }
     const latest = (await this.get(locale))?.version;
     return latest && latest !== version ? this.items(latest.split(".").slice(0, 2).join("."), locale) : null;
+  }
+
+  /** A champion's abilities on the latest patch: their names and icons. */
+  async champion(id: number, locale: string = DEFAULT_DDRAGON_LOCALE): Promise<ChampionSpellsDto | null> {
+    if (!StaticData.isSupported(locale)) locale = DEFAULT_DDRAGON_LOCALE;
+    const data = await this.get(locale);
+    const key = data?.champions[id]?.key;
+    if (!data || !key) return null;
+    const cacheKey = `${data.version}-${locale}-${key}`;
+    let set = this.championSets.get(cacheKey);
+    if (!set) {
+      set = getJson<{ data: Record<string, DDragonChampionSpells> }>(`${DDRAGON}/cdn/${data.version}/data/${locale}/champion/${key}.json`)
+        .then((json) => ({ version: data.version, spells: (json.data[key]?.spells ?? []).map((s) => ({ name: s.name, image: s.image.full })) }))
+        .catch((error) => {
+          console.warn(`[ddragon] champion ${cacheKey} failed: ${error.message}`);
+          this.championSets.delete(cacheKey);
+          return null;
+        });
+      this.championSets.set(cacheKey, set);
+      if (this.championSets.size > CHAMPION_CACHE_SIZE) this.championSets.delete(this.championSets.keys().next().value!);
+    }
+    return set;
   }
 
   async get(locale: string = DEFAULT_DDRAGON_LOCALE): Promise<StaticDataDto | null> {
