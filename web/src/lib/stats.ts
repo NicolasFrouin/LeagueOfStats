@@ -114,14 +114,16 @@ function startOfWeek(ms: number) {
 }
 
 /** Games per day (spans up to ~10 weeks) or per week, with empty buckets filled in so gaps show. */
-export function timeBuckets(all: GameRow[], from: number | null): { unit: "day" | "week"; buckets: TimeBucket[] } {
+/** Games per day (up to 70 days) or per week, over the period: up to now, or up to `to` (excluded) when zoomed in. */
+export function timeBuckets(all: GameRow[], period: { from: number | null; to: number | null }): { unit: "day" | "week"; buckets: TimeBucket[] } {
   const rows = distinctGames(all);
   if (!rows.length) return { unit: "day", buckets: [] };
-  const first = from ?? Math.min(...rows.map((r) => r.start));
-  const unit = Date.now() - first <= 70 * 86_400_000 ? "day" : "week";
+  const first = period.from ?? Math.min(...rows.map((r) => r.start));
+  const last = period.to !== null ? Math.min(period.to - 1, Date.now()) : Date.now();
+  const unit = last - first <= 70 * 86_400_000 ? "day" : "week";
   const floor = unit === "day" ? startOfDay : startOfWeek;
   const buckets = new Map<number, TimeBucket>();
-  for (let d = floor(first); d.getTime() <= Date.now(); unit === "day" ? d.setDate(d.getDate() + 1) : d.setDate(d.getDate() + 7)) {
+  for (let d = floor(first); d.getTime() <= last; unit === "day" ? d.setDate(d.getDate() + 1) : d.setDate(d.getDate() + 7)) {
     buckets.set(d.getTime(), { start: d.getTime(), wins: 0, losses: 0, seconds: 0 });
   }
   for (const r of rows) {

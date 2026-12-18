@@ -160,6 +160,13 @@ export const fr: Messages = {
     retreat: "Retraite",
   },
 
+  zoom: {
+    hint: "Glissez sur le graphique pour zoomer sur une période ; double-cliquez pour revenir",
+    reset: "Dézoomer",
+    active: (period) => `Zoom : ${period}`,
+    back: (range) => `Dézoomer, retour à ${range}`,
+  },
+
   vision: {
     title: "Vision",
     totalSubtitle: (games) => `Sur la Faille de l'invocateur cette année · ${count(games, "partie", "parties")}`,

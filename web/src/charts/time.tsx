@@ -1,12 +1,13 @@
 import { tierTicks, TIERS, type RankHistoryPoint } from "@los/shared";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
 import { accountColor, accountDashed, Segmented } from "../components/ui.tsx";
 import { ladderName, rankName, useT } from "../i18n/index.tsx";
 import { date, dateTime, hours, int, pct, shortDate } from "../lib/format.ts";
+import { usePeriodZoom } from "../lib/filters.ts";
 import type { TimeBucket } from "../lib/stats.ts";
-import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, yAxisProps } from "./kit.tsx";
+import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
 
 /** Bar path with a 4px rounded data-end and a square baseline. */
 function barPath(x: number, y: number, w: number, h: number, rounded: boolean) {
@@ -40,12 +41,19 @@ export function GamesOverTimeChart({ buckets, unit, stale }: { buckets: TimeBuck
   const [metric, setMetric] = useState<"games" | "hours">("games");
   const data = buckets.map((b) => ({ ...b, hours: b.seconds / 3600 }));
   const label = (time: number) => (unit === "day" ? shortDate(time) : t.charts.weekOf(shortDate(time)));
+  const period = usePeriodZoom();
+  const { drag, handlers } = useZoomDrag((lo, hi) => {
+    const end = new Date(data[hi].start);
+    end.setDate(end.getDate() + (unit === "day" ? 1 : 7));
+    period.zoom(data[lo].start, end.getTime());
+  });
 
   return (
     <ChartCard
       title={metric === "games" ? t.charts.gamesPer(unit) : t.charts.hoursPer(unit)}
       subtitle={metric === "games" ? t.charts.stacked : t.charts.fromDurations}
       stale={stale}
+      zoom={period}
       actions={
         <Segmented
           label={t.common.metric}
@@ -71,9 +79,10 @@ export function GamesOverTimeChart({ buckets, unit, stale }: { buckets: TimeBuck
       }}
     >
       <ResponsiveContainer width="100%" height={230}>
-        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="20%">
+        <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="20%" {...handlers}>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="start" {...axisProps} tickFormatter={(time) => shortDate(time)} minTickGap={24} />
+          {drag && <ReferenceArea x1={data[drag.lo].start} x2={data[drag.hi].start} {...zoomArea} />}
           <YAxis {...yAxisProps} allowDecimals={false} />
           <Tooltip
             cursor={{ fill: "var(--surface-2)" }}
@@ -109,20 +118,24 @@ export function GamesOverTimeChart({ buckets, unit, stale }: { buckets: TimeBuck
 export function WinRateTrendChart({ points, window, stale }: { points: { t: number; winRate: number; index: number }[]; window: number; stale?: boolean }) {
   const t = useT();
   const last = points.at(-1);
+  const period = usePeriodZoom();
+  const { drag, handlers } = useZoomDrag((lo, hi) => period.zoom(points[lo].t, points[hi].t + 1));
   return (
     <ChartCard
       title={t.charts.trendTitle}
       subtitle={last ? t.charts.trendSubtitle(window, pct(last.winRate)) : t.charts.trendRolling(window)}
       stale={stale}
+      zoom={period}
       table={{
         columns: [t.charts.gameNumber, t.common.date, t.charts.winRateLast(window)],
         rows: [...points].reverse().map((p) => [p.index, date(p.t), pct(p.winRate)]),
       }}
     >
       <ResponsiveContainer width="100%" height={230}>
-        <LineChart data={points} margin={{ top: 8, right: 40, left: 0, bottom: 0 }}>
+        <LineChart data={points} margin={{ top: 8, right: 40, left: 0, bottom: 0 }} {...handlers}>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="index" type="number" domain={["dataMin", "dataMax"]} {...axisProps} tickFormatter={(v) => `#${v}`} minTickGap={28} />
+          {drag && <ReferenceArea x1={points[drag.lo].index} x2={points[drag.hi].index} {...zoomArea} />}
           <YAxis {...yAxisProps} domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={(v) => pct(v)} />
           <ReferenceLine y={0.5} stroke="var(--ink-2)" strokeWidth={1.5} strokeDasharray="6 4" label={{ value: pct(0.5), position: "right", fill: "var(--ink-2)", fontSize: 11 }} />
           <Tooltip
@@ -174,12 +187,15 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
     : tierTicks(padded[0], padded[1]).filter((v) => v >= padded[0]);
   const tierName = (value: number) => (value >= 2800 ? t.apexTiers : t.tiers[TIERS[Math.floor(value / 400)] ?? "IRON"]);
   const divisionName = (value: number) => ladderName(t, value, { withLp: false });
+  const period = usePeriodZoom();
+  const { drag, handlers } = useZoomDrag((lo, hi) => period.zoom(data[lo].t, data[hi].t + 1));
 
   return (
     <ChartCard
       title={title ?? t.charts.lpTitle}
       subtitle={t.charts.lpSubtitle}
       stale={stale}
+      zoom={period}
       legend={series.length > 1 ? series.map((s) => <LegendItem key={s.puuid} color={accountColor(s.colorSlot)} dashed={accountDashed(s.colorSlot)} label={s.name} shape="line" />) : undefined}
       table={{
         columns: [t.common.date, t.common.account, t.common.rank, t.charts.winsLosses],
@@ -190,9 +206,10 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
       }}
     >
       <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 12, left: 8, bottom: 0 }} {...handlers}>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} {...axisProps} tickFormatter={(time) => shortDate(time)} minTickGap={36} />
+          {drag && <ReferenceArea x1={data[drag.lo].t} x2={data[drag.hi].t} {...zoomArea} />}
           <YAxis {...yAxisProps} width={72} domain={padded} ticks={ticks.length > 1 ? ticks : undefined} tickFormatter={narrow ? divisionName : tierName} />
           <Tooltip
             cursor={cursorLine}

@@ -1,13 +1,14 @@
 import type { AccountDto, GameRow } from "@los/shared";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useMemo, useState } from "react";
-import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
 import { accountColor, accountDashed, Select } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { dateTime, int, one, pct, shortDate, signed, two } from "../lib/format.ts";
+import { usePeriodZoom } from "../lib/filters.ts";
 import { firstVsLast, LOWER_IS_BETTER, PROGRESS_METRICS, progress, type ProgressMetric } from "../lib/progress.ts";
-import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, yAxisProps } from "./kit.tsx";
+import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
 
 const WINDOW = 20;
 
@@ -54,6 +55,8 @@ export function ProgressChart({ rows, accounts, stale }: { rows: GameRow[]; acco
   const compare = single ? firstVsLast(series[0].points) : null;
   const better = compare ? (LOWER_IS_BETTER.includes(metric) ? compare.last < compare.first : compare.last > compare.first) : false;
   const Arrow = compare && compare.last >= compare.first ? ArrowUpRight : ArrowDownRight;
+  const period = usePeriodZoom();
+  const { drag, handlers } = useZoomDrag((lo, hi) => period.zoom(data[lo].t!, data[hi].t! + 1));
 
   return (
     <ChartCard
@@ -74,6 +77,7 @@ export function ProgressChart({ rows, accounts, stale }: { rows: GameRow[]; acco
         )
       }
       stale={stale}
+      zoom={data.length ? period : undefined}
       actions={
         <Select aria-label={t.progress.metric} value={metric} onChange={(e) => setMetric(e.target.value as ProgressMetric)}>
           {PROGRESS_METRICS.map((m) => (
@@ -100,9 +104,10 @@ export function ProgressChart({ rows, accounts, stale }: { rows: GameRow[]; acco
         <div className="px-4 py-10 text-center text-sm text-ink-2">{t.progress.notEnough}</div>
       ) : (
         <ResponsiveContainer width="100%" height={260}>
-          <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
+          <ComposedChart data={data} margin={{ top: 8, right: 16, left: 4, bottom: 0 }} {...handlers}>
             <CartesianGrid {...gridProps} />
             <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} {...axisProps} tickFormatter={(v) => shortDate(v)} minTickGap={36} />
+            {drag && <ReferenceArea x1={data[drag.lo].t!} x2={data[drag.hi].t!} {...zoomArea} />}
             <YAxis {...yAxisProps} width={48} domain={["auto", "auto"]} tickFormatter={(v) => formatMetric(metric, v)} />
             <Tooltip
               cursor={cursorLine}

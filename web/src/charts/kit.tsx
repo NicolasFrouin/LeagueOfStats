@@ -1,6 +1,7 @@
 import clsx from "clsx";
-import { Table2, BarChart3 } from "lucide-react";
+import { Table2, BarChart3, ZoomIn, ZoomOut } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { MouseHandlerDataParam } from "recharts";
 import { Card, CardHeader } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 
@@ -50,6 +51,49 @@ export function TooltipBox({ title, rows, footer }: { title?: ReactNode; rows: T
   );
 }
 
+/**
+ * Drag across a chart to pick a stretch of it: `onPick` gets the first and last data index covered, when the drag
+ * covered more than one. Spread `handlers` on the Recharts chart and draw `drag` with a ReferenceArea (`zoomArea`).
+ */
+export function useZoomDrag(onPick: (lo: number, hi: number) => void) {
+  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null);
+  const current = useRef(drag);
+  const update = (next: { a: number; b: number } | null) => {
+    current.current = next;
+    setDrag(next);
+  };
+  const indexOf = (state: MouseHandlerDataParam | undefined) => {
+    const i = Number(state?.activeTooltipIndex);
+    return Number.isInteger(i) && i >= 0 ? i : null;
+  };
+  const handlers = {
+    onMouseDown: (state: MouseHandlerDataParam) => {
+      const i = indexOf(state);
+      if (i !== null) update({ a: i, b: i });
+    },
+    onMouseMove: (state: MouseHandlerDataParam) => {
+      const i = indexOf(state);
+      const d = current.current;
+      if (d && i !== null && i !== d.b) update({ ...d, b: i });
+    },
+    onMouseUp: () => {
+      const d = current.current;
+      update(null);
+      if (d && d.a !== d.b) onPick(Math.min(d.a, d.b), Math.max(d.a, d.b));
+    },
+    onMouseLeave: () => update(null),
+  };
+  return { drag: drag && drag.a !== drag.b ? { lo: Math.min(drag.a, drag.b), hi: Math.max(drag.a, drag.b) } : null, handlers };
+}
+
+/** The ReferenceArea props that show the stretch being dragged. */
+export const zoomArea = { fill: "var(--accent)", fillOpacity: 0.12, stroke: "var(--accent)", strokeOpacity: 0.5, ifOverflow: "hidden" } as const;
+
+export interface ChartZoom {
+  zoomed: boolean;
+  reset: () => void;
+}
+
 export interface TableView {
   columns: string[];
   rows: (string | number)[][];
@@ -64,6 +108,7 @@ export function ChartCard({
   legend,
   className,
   stale,
+  zoom,
   children,
 }: {
   title: ReactNode;
@@ -73,10 +118,20 @@ export function ChartCard({
   legend?: ReactNode;
   className?: string;
   stale?: boolean;
+  /** Dragging across the chart zooms in; a double click or the button zooms back out. */
+  zoom?: ChartZoom;
   children: ReactNode;
 }) {
   const [showTable, setShowTable] = useState(false);
   const t = useT();
+  const chart =
+    zoom && !showTable ? (
+      <div className="cursor-crosshair select-none" onDoubleClick={zoom.reset}>
+        {children}
+      </div>
+    ) : (
+      children
+    );
   return (
     <Card className={clsx("flex flex-col", className)}>
       <CardHeader
@@ -85,6 +140,18 @@ export function ChartCard({
         actions={
           <>
             {actions}
+            {zoom &&
+              !showTable &&
+              (zoom.zoomed ? (
+                <button onClick={zoom.reset} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-ink-2 hover:bg-surface-2 hover:text-ink">
+                  <ZoomOut size={14} aria-hidden />
+                  {t.zoom.reset}
+                </button>
+              ) : (
+                <span title={t.zoom.hint} className="p-1.5 text-ink-3">
+                  <ZoomIn size={15} aria-hidden />
+                </span>
+              ))}
             {table && (
               <button
                 onClick={() => setShowTable((v) => !v)}
@@ -100,7 +167,7 @@ export function ChartCard({
       />
       {legend && !showTable && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 pb-1 text-xs text-ink-2">{legend}</div>}
       <div className="fade-stale min-h-0 flex-1 px-2 pb-3" data-stale={stale ? "true" : "false"}>
-        {showTable && table ? <DataTable table={table} /> : children}
+        {showTable && table ? <DataTable table={table} /> : chart}
       </div>
     </Card>
   );

@@ -161,6 +161,14 @@ export const en = {
     retreat: "Retreat",
   } satisfies Record<Ping, string>,
 
+  zoom: {
+    hint: "Drag across the chart to zoom in on a period; double-click to zoom back out",
+    reset: "Zoom out",
+    /** The filter bar's chip while zoomed in. */
+    active: (period: string) => `Zoomed in: ${period}`,
+    back: (range: string) => `Zoom out, back to ${range}`,
+  },
+
   vision: {
     title: "Vision",
     totalSubtitle: (games: number) => `On Summoner's Rift this year · ${count(games, "game", "games")}`,

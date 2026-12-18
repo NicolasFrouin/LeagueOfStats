@@ -11,7 +11,7 @@ import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMapEvents, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { rangeStart, toApiQuery, useFilters } from "../lib/filters.ts";
+import { periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets } from "../lib/stats.ts";
 
@@ -33,10 +33,10 @@ export function ChampionDetail() {
     () => ({
       s: summarize(rows),
       trend: rollingWinRate(rows, 10),
-      buckets: timeBuckets(rows, rangeStart(filters.range)),
+      buckets: timeBuckets(rows, periodOf(filters)),
       matchups: groupSummaries(rows, (r) => r.opponentChampionId),
     }),
-    [rows, filters.range],
+    [rows, filters],
   );
 
   if (games.isLoading) return <Spinner />;

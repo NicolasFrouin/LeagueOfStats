@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type PointerEvent, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
@@ -7,17 +7,32 @@ import { MAP_BOUNDS, MAP_IMAGE } from "../lib/ddragon.ts";
 import { clock, compact, int, pct, signed } from "../lib/format.ts";
 import { hexbin, hexPath } from "../lib/hexbin.ts";
 import clsx from "clsx";
-import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useHoverTip, yAxisProps } from "./kit.tsx";
+import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useHoverTip, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
+
+/** Zooming a match chart only narrows that chart, to the minutes dragged across. */
+function useMinuteZoom<T extends { minute: number }>(all: T[]) {
+  const [range, setRange] = useState<[number, number] | null>(null);
+  const data = range ? all.filter((d) => d.minute >= range[0] && d.minute <= range[1]) : all;
+  const { drag, handlers } = useZoomDrag((lo, hi) => setRange([data[lo].minute, data[hi].minute]));
+  return {
+    data,
+    domain: (range ?? [0, "dataMax"]) as [number, number | "dataMax"],
+    zoom: { zoomed: range !== null, reset: () => setRange(null) },
+    handlers,
+    area: drag && <ReferenceArea x1={data[drag.lo].minute} x2={data[drag.hi].minute} {...zoomArea} />,
+  };
+}
 
 /** Gold lead of the given team over time: above zero in the diverging blue, below in red. */
 export function GoldDiffChart({ points, team }: { points: { minute: number; diff: number }[]; team: number }) {
   const t = useT();
   const id = useId().replace(/:/g, "");
-  const data = points.map((p) => ({ minute: p.minute, diff: team === 100 ? p.diff : -p.diff }));
+  const all = points.map((p) => ({ minute: p.minute, diff: team === 100 ? p.diff : -p.diff }));
+  const final = all.at(-1)?.diff ?? 0;
+  const { data, domain, zoom, handlers, area } = useMinuteZoom(all);
   const max = Math.max(0, ...data.map((d) => d.diff));
   const min = Math.min(0, ...data.map((d) => d.diff));
   const offset = max - min === 0 ? 0.5 : max / (max - min);
-  const final = data.at(-1)?.diff ?? 0;
 
   return (
     <ChartCard
@@ -29,10 +44,11 @@ export function GoldDiffChart({ points, team }: { points: { minute: number; diff
           <LegendItem color="var(--div-neg)" label={t.charts.behind} />
         </>
       }
-      table={{ columns: [t.common.minute, t.charts.goldLead], rows: data.map((d) => [d.minute, signed(d.diff)]) }}
+      table={{ columns: [t.common.minute, t.charts.goldLead], rows: all.map((d) => [d.minute, signed(d.diff)]) }}
+      zoom={zoom}
     >
       <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} {...handlers}>
           <defs>
             <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset={0} stopColor="var(--div-pos)" stopOpacity={0.14} />
@@ -48,9 +64,10 @@ export function GoldDiffChart({ points, team }: { points: { minute: number; diff
             </linearGradient>
           </defs>
           <CartesianGrid {...gridProps} />
-          <XAxis dataKey="minute" type="number" domain={[0, "dataMax"]} {...axisProps} tickFormatter={(m) => `${m}'`} />
+          <XAxis dataKey="minute" type="number" domain={domain} allowDataOverflow {...axisProps} tickFormatter={(m) => `${m}'`} />
           <YAxis {...yAxisProps} width={48} tickFormatter={(v) => compact(v)} />
           <ReferenceLine y={0} stroke="var(--axis)" />
+          {area}
           <Tooltip
             cursor={cursorLine}
             content={(p: TooltipContentProps) => {
@@ -74,7 +91,8 @@ export function LaneChart({ me, opponent, meLabel, opponentLabel }: { me: Frame[
   const t = useT();
   const METRICS = t.charts.laneMetrics;
   const [metric, setMetric] = useState<LaneMetric>("gold");
-  const data = me.map((f, i) => ({ minute: f.minute, me: f[metric], opp: opponent?.[i]?.[metric] ?? null }));
+  const all = me.map((f, i) => ({ minute: f.minute, me: f[metric], opp: opponent?.[i]?.[metric] ?? null }));
+  const { data, domain, zoom, handlers, area } = useMinuteZoom(all);
   return (
     <ChartCard
       title={opponent ? t.charts.laneTitle : t.charts.overTheGame}
@@ -86,12 +104,14 @@ export function LaneChart({ me, opponent, meLabel, opponentLabel }: { me: Frame[
           {opponent && <LegendItem color="var(--s2)" label={opponentLabel} shape="line" />}
         </>
       }
-      table={{ columns: [t.common.minute, meLabel, ...(opponent ? [opponentLabel, t.charts.diff] : [])], rows: data.map((d) => [d.minute, d.me, ...(d.opp !== null ? [d.opp, signed(d.me - d.opp)] : [])]) }}
+      table={{ columns: [t.common.minute, meLabel, ...(opponent ? [opponentLabel, t.charts.diff] : [])], rows: all.map((d) => [d.minute, d.me, ...(d.opp !== null ? [d.opp, signed(d.me - d.opp)] : [])]) }}
+      zoom={zoom}
     >
       <ResponsiveContainer width="100%" height={220}>
-        <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} {...handlers}>
           <CartesianGrid {...gridProps} />
-          <XAxis dataKey="minute" type="number" domain={[0, "dataMax"]} {...axisProps} tickFormatter={(m) => `${m}'`} />
+          <XAxis dataKey="minute" type="number" domain={domain} allowDataOverflow {...axisProps} tickFormatter={(m) => `${m}'`} />
+          {area}
           <YAxis {...yAxisProps} width={48} tickFormatter={(v) => compact(v)} />
           <Tooltip
             cursor={cursorLine}

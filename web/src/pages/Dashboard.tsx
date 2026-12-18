@@ -13,7 +13,7 @@ import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/u
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useMe, useRanked, useRecapGames, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { rangeStart, useFilters } from "../lib/filters.ts";
+import { inPeriod, periodName, periodOf, useFilters } from "../lib/filters.ts";
 import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { recapExtras } from "../lib/recap.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
@@ -53,14 +53,14 @@ export function Dashboard() {
     const summary = summarize(rows);
     return {
       summary,
-      buckets: timeBuckets(rows, rangeStart(filters.range)),
+      buckets: timeBuckets(rows, periodOf(filters)),
       trend: rollingWinRate(rows, 20),
       champions: groupSummaries(rows, (r) => r.championId).slice(0, 8),
       roles: groupSummaries(rows, (r: GameRow) => (r.position || null) as string | null),
       grid: hourWeekday(rows),
       streaks: streaks(rows),
     };
-  }, [rows, filters.range]);
+  }, [rows, filters]);
   const extras = useMemo(() => recapExtras(extraGames.data ?? []), [extraGames.data]);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
@@ -76,7 +76,7 @@ export function Dashboard() {
       puuid: x.account.puuid,
       name: x.account.gameName,
       colorSlot: x.account.colorSlot,
-      points: x.points.filter((p) => p.t >= (rangeStart(filters.range) ?? 0)),
+      points: x.points.filter((p) => inPeriod(p.t, periodOf(filters))),
     }))
     .filter((x) => x.points.length > 1);
 
@@ -92,7 +92,7 @@ export function Dashboard() {
         <>
           <div className="fade-stale grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-stale={stale}>
             <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
-            <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={t.filters.ranges[filters.range]} />
+            <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={filters.zoom ? periodName(filters.zoom) : t.filters.ranges[filters.range]} />
             <StatTile label={t.dashboard.timePlayed} value={hours(s.seconds)} sub={t.dashboard.minPerGame(s.seconds / 60 / Math.max(1, s.games))} />
             <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
             <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.dashboard.goldPerMin(s.goldPerMin)} />

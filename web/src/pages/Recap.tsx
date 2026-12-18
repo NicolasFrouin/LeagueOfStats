@@ -25,7 +25,7 @@ export function Recap() {
   const t = useT();
   const { filters, search } = useFilters();
   const accounts = useAccounts();
-  const base = toApiQuery(filters, { range: "all" });
+  const base = toApiQuery(filters, { range: "all", zoom: null });
   const games = useGames(base);
   const { data: statics } = useStatic();
 

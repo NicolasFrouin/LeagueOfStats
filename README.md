@@ -114,6 +114,11 @@ URL, so any view can be bookmarked. Pick one or several champions in its champio
 played first, with a search), or from a champion's own page: every page then shows only the games
 on those champions. The recap swaps the date range for a year.
 
+Drag across a time chart (games per day or week, win rate trend, LP, progress) to zoom in on that
+period: every page then shows only its games, and the filter bar shows the period instead of the
+range. Double-click a chart, click "Zoom out" or the period's × to go back to the range. On the match
+page, dragging across the gold or lane chart zooms that chart only.
+
 A game played by several tracked accounts together is one game: it shows as one row with a line
 per account, and games, wins and time played count it once. Per-player averages (KDA, CS, damage)
 still count each account's own line.

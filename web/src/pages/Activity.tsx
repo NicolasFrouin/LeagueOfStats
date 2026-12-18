@@ -4,7 +4,7 @@ import { GamesOverTimeChart, SessionGameChart } from "../charts/time.tsx";
 import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Result, Spinner, StatTile } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames } from "../lib/api.ts";
-import { rangeStart, toApiQuery, useFilters } from "../lib/filters.ts";
+import { periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { dateTime, hours, int, one, pct, span } from "../lib/format.ts";
 import { afterResult, hourWeekday, perDay, sessions, timeBuckets, winRateBySessionGame } from "../lib/stats.ts";
 import { NoAccounts } from "./Dashboard.tsx";
@@ -15,7 +15,7 @@ export function Activity() {
   const accounts = useAccounts();
   const games = useGames(apiQuery);
   // The calendar always shows a full year, whatever the date range.
-  const yearGames = useGames(toApiQuery(filters, { range: "1y" }));
+  const yearGames = useGames(toApiQuery(filters, { range: "1y", zoom: null }));
   const rows = games.data ?? [];
   const stale = games.isPlaceholderData;
 
@@ -27,11 +27,11 @@ export function Activity() {
       bySessionGame: winRateBySessionGame(list),
       after: afterResult(list),
       grid: hourWeekday(rows),
-      buckets: timeBuckets(rows, rangeStart(filters.range)),
+      buckets: timeBuckets(rows, periodOf(filters)),
       averageLength: lengths.length ? lengths.reduce((a, b) => a + b, 0) / lengths.length : 0,
       longest: list.reduce<(typeof list)[number] | null>((best, s) => (!best || s.end - s.start > best.end - best.start ? s : best), null),
     };
-  }, [rows, filters.range]);
+  }, [rows, filters]);
 
   const days = useMemo(() => perDay(yearGames.data ?? []), [yearGames.data]);
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));

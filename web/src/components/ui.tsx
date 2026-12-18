@@ -80,7 +80,8 @@ export function Segmented<T extends string>({
   onChange,
   label,
 }: {
-  value: T;
+  /** None is checked when null (the date range while zoomed in): clicking any option still picks it. */
+  value: T | null;
   options: { value: T; label: ReactNode }[];
   onChange: (value: T) => void;
   label: string;

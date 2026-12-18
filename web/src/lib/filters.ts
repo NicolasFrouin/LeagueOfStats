@@ -1,6 +1,7 @@
 import { isQueueGroup, POSITIONS, type Position, type QueueGroup } from "@los/shared";
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
+import { date, shortDate } from "./format.ts";
 
 /** Date ranges; their names are in the dictionaries (filters.ranges). */
 export const RANGES = {
@@ -12,10 +13,18 @@ export const RANGES = {
 } as const;
 export type RangeKey = keyof typeof RANGES;
 
+/** A stretch of time in epoch ms, `to` excluded. */
+export interface Period {
+  from: number;
+  to: number;
+}
+
 export interface UiFilters {
   account: string | null;
   queue: QueueGroup;
   range: RangeKey;
+  /** A period dragged across a chart: it replaces the range until it is reset or another range is picked. */
+  zoom: Period | null;
   /** Games on any of these; empty means every champion. */
   champions: number[];
   role: Position | null;
@@ -33,6 +42,27 @@ export function rangeStart(range: RangeKey): number | null {
   return start.getTime();
 }
 
+/** The period the filters cover: the zoom when there is one, else the range up to now. */
+export function periodOf(f: Pick<UiFilters, "range" | "zoom">): { from: number | null; to: number | null } {
+  return f.zoom ?? { from: rangeStart(f.range), to: null };
+}
+
+/** "4 Mar – 12 Apr 2026" (the year once when both ends share it), or one date when the period is a single day. */
+export function periodName(p: Period) {
+  const last = date(p.to - 1);
+  if (date(p.from) === last) return last;
+  const sameYear = new Date(p.from).getFullYear() === new Date(p.to - 1).getFullYear();
+  return `${sameYear ? shortDate(p.from) : date(p.from)} – ${last}`;
+}
+
+export const inPeriod = (t: number, p: { from: number | null; to: number | null }) => (p.from === null || t >= p.from) && (p.to === null || t < p.to);
+
+function parseZoom(from: string | null, to: string | null): Period | null {
+  const start = Number(from);
+  const end = Number(to);
+  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start > 0 && end > start ? { from: start, to: end } : null;
+}
+
 /** Filters live in the URL so every page, link and reload shows the same slice. */
 export function useFilters() {
   const [params, setParams] = useSearchParams();
@@ -46,6 +76,7 @@ export function useFilters() {
       account: params.get("account"),
       queue: isQueueGroup(queue) ? queue : "all",
       range: range in RANGES ? (range as RangeKey) : DEFAULT_RANGE,
+      zoom: parseZoom(params.get("from"), params.get("to")),
       champions,
       role: (POSITIONS as readonly string[]).includes(role) ? (role as Position) : null,
     };
@@ -63,6 +94,18 @@ export function useFilters() {
               if (ids.length) next.set("champion", ids.join(","));
               else next.delete("champion");
               continue;
+            }
+            // Picking a range ends a zoom; a zoom is two numbers in the URL.
+            if (key === "zoom" || key === "range") {
+              const zoom = key === "zoom" ? (value as Period | null) : null;
+              if (zoom) {
+                next.set("from", String(Math.round(zoom.from)));
+                next.set("to", String(Math.round(zoom.to)));
+              } else {
+                next.delete("from");
+                next.delete("to");
+              }
+              if (key === "zoom") continue;
             }
             // Each filter has its own default: "all" for the queue, 90 days for the range (where "all" is a real choice).
             const isDefault = value === null || (key === "range" ? value === DEFAULT_RANGE : value === "all");
@@ -86,9 +129,18 @@ export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): st
   const q = new URLSearchParams();
   if (merged.account) q.set("accounts", merged.account);
   if (merged.queue !== "all") q.set("queue", merged.queue);
-  const from = rangeStart(merged.range);
+  const { from, to } = periodOf(merged);
   if (from !== null) q.set("from", String(from));
+  if (to !== null) q.set("to", String(to));
   if (merged.champions.length) q.set("champion", merged.champions.join(","));
   if (merged.role) q.set("role", merged.role);
   return q.toString();
+}
+
+/** Zooming a chart narrows every page to the period dragged across; resetting goes back to the date range. */
+export function usePeriodZoom() {
+  const { filters, set } = useFilters();
+  const zoom = useCallback((from: number, to: number) => set({ zoom: { from, to } }), [set]);
+  const reset = useCallback(() => set({ zoom: null }), [set]);
+  return { zoomed: filters.zoom !== null, zoom, reset };
 }

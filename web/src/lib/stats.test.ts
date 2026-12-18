@@ -66,9 +66,18 @@ describe("a game two tracked accounts played together", () => {
   });
 
   test("counts once in the time charts", () => {
-    const { buckets } = timeBuckets(rows, new Date(2026, 11, 10).getTime());
+    const { buckets } = timeBuckets(rows, { from: new Date(2026, 11, 10).getTime(), to: null });
     expect(buckets.reduce((n, b) => n + b.wins + b.losses, 0)).toBe(2);
     expect(hourWeekday(rows).flat().reduce((n, c) => n + c.games, 0)).toBe(2);
+  });
+
+  test("a zoomed period gets buckets up to its end only, by day when short and by week when long", () => {
+    const days = timeBuckets(rows, { from: new Date(2024, 2, 4).getTime(), to: new Date(2024, 2, 7).getTime() });
+    expect(days.unit).toBe("day");
+    expect(days.buckets.map((b) => new Date(b.start).getDate())).toEqual([4, 5, 6]);
+    const weeks = timeBuckets(rows, { from: new Date(2024, 0, 1).getTime(), to: new Date(2024, 6, 1).getTime() });
+    expect(weeks.unit).toBe("week");
+    expect(weeks.buckets).toHaveLength(26);
   });
 });
 

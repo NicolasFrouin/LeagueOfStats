@@ -7,7 +7,7 @@ import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Seg
 import { rankName, useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useRanked, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { rangeStart, toApiQuery, useFilters } from "../lib/filters.ts";
+import { inPeriod, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { dateTime, int, one, pct, timeAgo } from "../lib/format.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
@@ -26,7 +26,7 @@ export function Ranked() {
   const games = useGames(toApiQuery(filters, { queue: QUEUES[queue].group }));
   const { data: statics } = useStatic();
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
-  const from = rangeStart(filters.range) ?? 0;
+  const period = periodOf(filters);
   const queueLabel = t.ranked.queues[queue];
 
   const withLp = useMemo(() => (games.data ?? []).filter((g) => g.lpDelta !== null), [games.data]);
@@ -39,7 +39,7 @@ export function Ranked() {
   if (ranked.isLoading) return <Spinner />;
 
   const series = (ranked.data?.accounts ?? [])
-    .map((r) => ({ account: byPuuid.get(r.puuid), points: (r.history[queue] ?? []).filter((p) => p.t >= from) }))
+    .map((r) => ({ account: byPuuid.get(r.puuid), points: (r.history[queue] ?? []).filter((p) => inPeriod(p.t, period)) }))
     .filter((x): x is { account: AccountDto; points: typeof x.points } => !!x.account && x.points.length > 1)
     .map((x) => ({ puuid: x.account.puuid, name: x.account.gameName, colorSlot: x.account.colorSlot, points: x.points }));
 

@@ -1,11 +1,11 @@
 import { LANGUAGES, POSITIONS, QUEUE_GROUPS, type Position, type QueueGroup } from "@los/shared";
 import clsx from "clsx";
-import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users } from "lucide-react";
+import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, ListOrdered, Gem, LogOut, Map as MapIcon, Monitor, Moon, Package, Settings, Sun, Swords, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
 import { useAccounts, useAuth, useLive, useMe, useStatus } from "../lib/api.ts";
-import { RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
+import { periodName, RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
 import { ChampionFilter } from "./ChampionFilter.tsx";
 import { ProfileIcon } from "./icons.tsx";
 import { LegalNotice } from "./LegalNotice.tsx";
@@ -219,12 +219,25 @@ function FilterBar() {
     <div className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-2 px-4 py-2.5 md:px-6">
         {!pathname.startsWith("/recap") && (
-          <Segmented
-            label={t.filters.dateRange}
-            value={filters.range}
-            onChange={(range: RangeKey) => set({ range })}
-            options={(Object.keys(RANGES) as RangeKey[]).map((value) => ({ value, label: t.filters.ranges[value] }))}
-          />
+          <>
+            <Segmented
+              label={t.filters.dateRange}
+              value={filters.zoom ? null : filters.range}
+              onChange={(range: RangeKey) => set({ range })}
+              options={(Object.keys(RANGES) as RangeKey[]).map((value) => ({ value, label: t.filters.ranges[value] }))}
+            />
+            {filters.zoom && (
+              <button
+                onClick={() => set({ zoom: null })}
+                aria-label={`${t.zoom.active(periodName(filters.zoom))}. ${t.zoom.back(t.filters.ranges[filters.range])}`}
+                title={t.zoom.back(t.filters.ranges[filters.range])}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent/40 bg-accent-soft px-2.5 text-xs font-medium text-ink hover:border-accent"
+              >
+                {periodName(filters.zoom)}
+                <X size={13} aria-hidden className="text-ink-2" />
+              </button>
+            )}
+          </>
         )}
         <Select aria-label={t.filters.account} value={filters.account ?? ""} onChange={(e) => set({ account: e.target.value || null })}>
           <option value="">{t.nav.allAccounts}</option>
