@@ -125,6 +125,20 @@ describe("queue filters", () => {
     expect(matchList(db, parseFilters({}, ["puuid-1"]), 20, 0).items[0].gameMode).toBe("CHERRY");
   });
 
+  test("adds up each game's pings, and has none for a game Riot sent no ping counts for", () => {
+    const db = openDb(":memory:");
+    const pinged = match({}, Array.from({ length: 10 }, (_, i) => participant(i + 1, i === 0 ? { onMyWayPings: 4, enemyMissingPings: 3, dangerPings: 0 } : {})));
+    storeMatch(db, pinged);
+    const old = match({ gameStartTimestamp: 1 });
+    old.metadata.matchId = "EUW1_0";
+    storeMatch(db, old);
+    const rows = games(db, parseFilters({}, ["puuid-1"]));
+    expect(rows.map((g) => [g.matchId, g.pings])).toEqual([
+      ["EUW1_1", 7],
+      ["EUW1_0", null],
+    ]);
+  });
+
   test("the champion filter keeps games on any of the champions asked", () => {
     const db = openDb(":memory:");
     for (const [matchId, championId] of [["EUW1_1", 1], ["EUW1_2", 2], ["EUW1_3", 3]] as const) {

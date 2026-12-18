@@ -392,6 +392,11 @@ export const en = {
     killedBy: (champion: string) => `killed by ${champion}`,
     towerOrMonster: "a tower or monster",
     kills: (n: number) => count(n, "kill", "kills"),
+    pings: (name: string) => `${name}'s pings`,
+    pingsSubtitle: (total: number, rank: number) =>
+      `${count(total, "ping", "pings")} in this game, ${rank === 1 ? "the most of all ten players" : `${rank === 2 ? "2nd" : rank === 3 ? "3rd" : `${rank}th`} of ten players`}`,
+    pingsByPlayer: "Every player",
+    noPings: (name: string) => `${name} did not ping in this game`,
     /** What a team took, for the icons beside the scoreboard ("3 dragons"). */
     teamObjectives: {
       tower: (n: number) => count(n, "tower", "towers"),
@@ -752,10 +757,13 @@ export const en = {
       visionPerMin: "Vision per minute",
       deaths: "Deaths per game",
       kp: "Kill participation",
-    } as Record<"csPerMin" | "gd10" | "damagePerMin" | "visionPerMin" | "deaths" | "kp", string>,
+      pings: "Pings per game",
+    } as Record<"csPerMin" | "gd10" | "damagePerMin" | "visionPerMin" | "deaths" | "kp" | "pings", string>,
     summary: (n: number, last: string, first: string) => `Last ${n} games: ${last} · first ${n}: ${first}`,
     better: "better",
     worse: "worse",
+    up: "up",
+    down: "down",
     thisGame: "this game",
     rolling: (window: number) => `Last ${window} games`,
     rollingLower: (window: number) => `last ${window} games`,

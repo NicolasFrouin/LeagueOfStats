@@ -229,6 +229,8 @@ export interface GameRow {
   /** When the quest completed, in ms into the game; null without a timeline. */
   questAt: number | null;
   opponentQuestAt: number | null;
+  /** Pings of every type; null for games Riot sent no ping counts for (before 2023). */
+  pings: number | null;
 }
 
 export interface MatchParticipantSummary {

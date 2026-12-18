@@ -42,6 +42,7 @@ const row = (matchId: string, puuid: string, overrides: Partial<GameRow> = {}): 
   questDone: null,
   questAt: null,
   opponentQuestAt: null,
+  pings: null,
   ...overrides,
 });
 

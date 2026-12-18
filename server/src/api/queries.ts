@@ -31,7 +31,8 @@ const GAME_COLUMNS = `
   p.wards_placed, p.control_wards, p.kp, p.damage_share, p.largest_multi_kill, p.penta_kills, p.solo_kills,
   p.time_dead, p.first_blood, o.champion_id AS opp_champion,
   p.gold10 - o.gold10 AS gd10, p.cs10 - o.cs10 AS csd10, p.xp10 - o.xp10 AS xpd10, p.gold15 - o.gold15 AS gd15,
-  p.role_bound_item, p.quest_role, p.quest_done, p.quest_at, o.quest_at AS opp_quest_at`;
+  p.role_bound_item, p.quest_role, p.quest_done, p.quest_at, o.quest_at AS opp_quest_at,
+  (SELECT SUM(value) FROM json_each(p.extras, '$.pings')) AS pings`;
 
 const GAME_FROM = `
   FROM participants p
@@ -79,6 +80,7 @@ function toGameRow(r: Row, deltas: Map<string, number>): GameRow {
     questDone: r.quest_done === null || r.quest_done === undefined ? null : !!r.quest_done,
     questAt: r.quest_at ?? null,
     opponentQuestAt: r.opp_quest_at ?? null,
+    pings: r.pings ?? null,
   };
 }
 

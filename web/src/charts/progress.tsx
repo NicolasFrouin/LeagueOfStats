@@ -1,4 +1,5 @@
 import type { AccountDto, GameRow } from "@los/shared";
+import clsx from "clsx";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis, useXAxisScale, useYAxisScale } from "recharts";
@@ -9,7 +10,7 @@ import { useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { dateTime, int, one, pct, shortDate, signed, two } from "../lib/format.ts";
 import { usePeriodZoom } from "../lib/filters.ts";
-import { firstVsLast, LOWER_IS_BETTER, PROGRESS_METRICS, progress, type ProgressMetric, type ProgressPoint } from "../lib/progress.ts";
+import { firstVsLast, LOWER_IS_BETTER, NEUTRAL, PROGRESS_METRICS, progress, type ProgressMetric, type ProgressPoint } from "../lib/progress.ts";
 import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, PointerTip, TooltipBox, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
 
 const WINDOW = 20;
@@ -32,6 +33,7 @@ export const formatMetric = (metric: ProgressMetric, v: number) => {
   switch (metric) {
     case "csPerMin":
     case "deaths":
+    case "pings":
       return one(v);
     case "gd10":
       return signed(Math.round(v));
@@ -108,9 +110,9 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
           <span className="inline-flex flex-wrap items-center gap-1">
             {t.progress.summary(compare.n, formatMetric(metric, compare.last), formatMetric(metric, compare.first))}
             {compare.last !== compare.first && (
-              <span className={better ? "inline-flex items-center text-good-text" : "inline-flex items-center text-bad-text"}>
+              <span className={clsx("inline-flex items-center", NEUTRAL.includes(metric) ? "text-ink-2" : better ? "text-good-text" : "text-bad-text")}>
                 <Arrow size={13} />
-                {better ? t.progress.better : t.progress.worse}
+                {NEUTRAL.includes(metric) ? (compare.last > compare.first ? t.progress.up : t.progress.down) : better ? t.progress.better : t.progress.worse}
               </span>
             )}
           </span>

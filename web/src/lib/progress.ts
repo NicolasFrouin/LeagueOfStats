@@ -1,10 +1,12 @@
 import type { GameRow } from "@los/shared";
 
-export const PROGRESS_METRICS = ["csPerMin", "gd10", "damagePerMin", "visionPerMin", "deaths", "kp"] as const;
+export const PROGRESS_METRICS = ["csPerMin", "gd10", "damagePerMin", "visionPerMin", "deaths", "kp", "pings"] as const;
 export type ProgressMetric = (typeof PROGRESS_METRICS)[number];
 
 /** Metrics where less is better. */
 export const LOWER_IS_BETTER: readonly ProgressMetric[] = ["deaths"];
+/** Metrics that are neither better nor worse higher up: the chart only says which way they went. */
+export const NEUTRAL: readonly ProgressMetric[] = ["pings"];
 
 export function metricOf(r: GameRow, metric: ProgressMetric): number | null {
   const minutes = r.duration / 60;
@@ -21,6 +23,8 @@ export function metricOf(r: GameRow, metric: ProgressMetric): number | null {
       return r.deaths;
     case "kp":
       return r.kp;
+    case "pings":
+      return r.pings;
   }
 }
 

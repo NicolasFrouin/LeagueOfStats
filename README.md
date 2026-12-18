@@ -77,7 +77,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 
 - **Dashboard**: win rate, games and time played, KDA, streaks, games per day/week, rolling win
   rate, LP, progress over time (CS/min, gold lead at 10, damage/min, vision/min, deaths, kill
-  participation, as a rolling mean per account), top champions, roles, when you play, vision
+  participation, pings per game, as a rolling mean per account; point at a game's dot to see it), top champions, roles, when you play, vision
   (score, wards placed, bought and destroyed per game, against your lane opponent), pings per game,
   recent matches, live game.
 - **Live game**: when an account is in a game, its scout shows the ten players with their rank,
@@ -85,7 +85,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   against them, and your record with or against each champion.
 - **Matches** and **match detail**: scoreboard (with each team's towers, dragons, grubs, heralds and
   barons as icons), team gold lead, you against your lane opponent,
-  build order, skill order, rune page, objectives (each tower and inhibitor by name; point at one to see it
+  build order, skill order, rune page, pings (the player's by type, and every player's total), objectives (each tower and inhibitor by name; point at one to see it
   on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
 - **Champions**: sortable stats per champion; each champion has its own page with lane matchups.

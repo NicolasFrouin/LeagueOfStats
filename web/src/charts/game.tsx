@@ -1,4 +1,6 @@
+import type { Ping } from "@los/shared";
 import { Eye } from "lucide-react";
+import type { ReactNode } from "react";
 import { Fact, Tile } from "../components/facts.tsx";
 import { GAME_ICONS, GameIcon, pingIcon } from "../components/gameIcons.tsx";
 import { Card, CardHeader, Delta } from "../components/ui.tsx";
@@ -9,11 +11,35 @@ import { ChartCard } from "./kit.tsx";
 
 const CONTROL_WARD_GOLD = 75;
 
+/** Ping types, most used first: each with its icon from the ping wheel, its count and a bar against the most used. */
+export function PingTiles({ pings, detail }: { pings: { ping: Ping; count: number }[]; detail?: (count: number) => ReactNode }) {
+  const t = useT();
+  const max = Math.max(1, ...pings.map((p) => p.count));
+  return (
+    <ul className="grid grid-cols-2 gap-x-5 gap-y-3 px-4 pt-1 pb-3 sm:grid-cols-3">
+      {pings.map((p) => (
+        <li key={p.ping} className="flex min-w-0 items-center gap-2.5">
+          <GameIcon src={pingIcon(p.ping)} size={30} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs text-ink-2">{t.pings[p.ping]}</div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="tnum text-sm font-semibold text-ink">{int(p.count)}</span>
+              {detail && <span className="tnum truncate text-[11px] text-ink-3">{detail(p.count)}</span>}
+            </div>
+            <div className="mt-1 h-1 rounded-full bg-surface-3">
+              <div className="h-1 rounded-full" style={{ width: `${Math.max(2, (p.count / max) * 100)}%`, background: "var(--s1)" }} />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Every ping type used, most used first, with its icon from the ping wheel and a bar against the most used. */
 export function PingsCard({ x, stale }: { x: Pick<RecapExtras, "pings" | "pingGames" | "pingTotal">; stale?: boolean }) {
   const t = useT();
   const perGame = (n: number) => two(n / Math.max(1, x.pingGames));
-  const max = Math.max(1, ...x.pings.map((p) => p.count));
   return (
     <ChartCard
       title={t.recap.pings}
@@ -25,23 +51,7 @@ export function PingsCard({ x, stale }: { x: Pick<RecapExtras, "pings" | "pingGa
       }}
     >
       {x.pings.length ? (
-        <ul className="grid grid-cols-2 gap-x-5 gap-y-3 px-4 pt-1 pb-3 sm:grid-cols-3">
-          {x.pings.map((p) => (
-            <li key={p.ping} className="flex min-w-0 items-center gap-2.5">
-              <GameIcon src={pingIcon(p.ping)} size={30} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs text-ink-2">{t.pings[p.ping]}</div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="tnum text-sm font-semibold text-ink">{int(p.count)}</span>
-                  <span className="tnum truncate text-[11px] text-ink-3">{t.recap.perGameValue(perGame(p.count))}</span>
-                </div>
-                <div className="mt-1 h-1 rounded-full bg-surface-3">
-                  <div className="h-1 rounded-full" style={{ width: `${Math.max(2, (p.count / max) * 100)}%`, background: "var(--s1)" }} />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <PingTiles pings={x.pings} detail={(n) => t.recap.perGameValue(perGame(n))} />
       ) : (
         <p className="px-4 pb-3 text-sm text-ink-3">{t.recap.noPings}</p>
       )}
