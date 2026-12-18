@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { date, hourOfDay, int, monthName, pct, weekdays } from "../lib/format.ts";
@@ -35,8 +35,9 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
         rows: grid.map((row, d) => [WEEKDAYS[d], ...row.map((c) => (mode === "games" ? c.games : c.games ? pct(c.wins / c.games) : "–"))]),
       }}
     >
-      <div className="overflow-x-auto px-2">
-        <div className="grid min-w-[440px] gap-[2px]" style={{ gridTemplateColumns: "32px repeat(24, minmax(0, 1fr))" }}>
+      {/* overflow-y-hidden: overflow-x alone makes the other axis scroll too, by a rounding pixel at some zoom levels. */}
+      <div className="overflow-x-auto overflow-y-hidden px-2">
+        <div className="grid min-w-[380px] gap-[2px]" style={{ gridTemplateColumns: "32px repeat(24, minmax(0, 1fr))" }}>
           {grid.map((row, d) => (
             <div key={d} className="contents">
               <div className="pr-1 text-right text-[11px] leading-[18px] text-ink-2">{WEEKDAYS[d]}</div>
@@ -101,18 +102,23 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
     const start = new Date(end);
     start.setDate(start.getDate() - 7 * 52 - ((start.getDay() + 6) % 7));
     const weeks: { t: number; games: number; wins: number; seconds: number; future: boolean }[][] = [];
-    const months: { index: number; label: string }[] = [];
+    const months = new Map<number, string>();
     for (const d = new Date(start); d <= end || weeks.at(-1)!.length < 7; d.setDate(d.getDate() + 1)) {
       if ((d.getDay() + 6) % 7 === 0) weeks.push([]);
       const t = d.getTime();
       const day = days.get(t);
       weeks.at(-1)!.push({ t, games: day?.games ?? 0, wins: day?.wins ?? 0, seconds: day?.seconds ?? 0, future: d > end });
-      if (d.getDate() === 1) months.push({ index: weeks.length - 1, label: monthName(d.getTime()) });
+      if (d.getDate() === 1) months.set(weeks.length - 1, monthName(d.getTime()));
     }
     return { weeks, max: Math.max(1, ...[...days.values()].map((v) => v.games)), months };
   }, [days]);
 
   const total = [...days.values()].reduce((s, d) => s + d.games, 0);
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [weeks.length]);
   return (
     <ChartCard
       title={t.charts.calendarTitle}
@@ -123,28 +129,31 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
         rows: [...days.entries()].sort((a, b) => b[0] - a[0]).map(([t, d]) => [date(t), d.games, d.wins]),
       }}
     >
-      <div className="overflow-x-auto px-2">
-        <div className="inline-flex flex-col gap-1">
-          <div className="relative h-3 text-[10px] text-ink-3">
-            {months.map((m) => (
-              <span key={`${m.index}-${m.label}`} className="absolute" style={{ left: 28 + m.index * 14 }}>
-                {m.label}
-              </span>
-            ))}
+      {/* The cells grow and shrink with the card; below the grid's minimum width (phones) it scrolls, starting at today. */}
+      <div ref={scroller} className="overflow-x-auto overflow-y-hidden px-2">
+        <div className="grid max-w-[880px] min-w-[500px] gap-[2px]" style={{ gridTemplateColumns: `26px repeat(${weeks.length}, minmax(0, 1fr))` }}>
+          <div />
+          {/* Clipped, so a month name near the end cannot stick out of the grid and make it scroll. */}
+          <div className="relative h-3 overflow-hidden" style={{ gridColumn: "2 / -1" }}>
+            {[...months].map(
+              ([w, name]) =>
+                w < weeks.length - 2 && (
+                  <span key={w} className="absolute top-0 text-[10px] leading-3 whitespace-nowrap text-ink-3" style={{ left: `calc(${w} * (100% + 2px) / ${weeks.length})` }}>
+                    {name}
+                  </span>
+                ),
+            )}
           </div>
-          <div className="flex gap-[2px]">
-            <div className="flex w-[26px] flex-col gap-[2px] text-[10px] leading-[12px] text-ink-3">
-              {WEEKDAYS.map((d, i) => (
-                <span key={d} className="h-3">{i % 2 === 0 ? d : ""}</span>
-              ))}
-            </div>
-            {weeks.map((week, w) => (
-              <div key={w} className="flex flex-col gap-[2px]">
-                {week.map((day) => (
+          {WEEKDAYS.map((name, d) => (
+            <Fragment key={name}>
+              <span className="self-center text-[10px] leading-none text-ink-3">{d % 2 === 0 ? name : ""}</span>
+              {weeks.map((week) => {
+                const day = week[d];
+                return (
                   <div
                     key={day.t}
                     tabIndex={day.future ? -1 : 0}
-                    className="size-3 rounded-[2px] outline-none hover:ring-1 hover:ring-ink-2 focus-visible:ring-2 focus-visible:ring-accent"
+                    className="aspect-square rounded-[2px] outline-none hover:ring-1 hover:ring-ink-2 focus-visible:ring-2 focus-visible:ring-accent"
                     style={{ background: day.future ? "transparent" : sequential(day.games / max) }}
                     onPointerMove={(e) =>
                       !day.future &&
@@ -154,10 +163,10 @@ export function CalendarHeatmap({ days, stale }: { days: Map<number, { games: nu
                     onPointerLeave={tip.hide}
                     onBlur={tip.hide}
                   />
-                ))}
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </Fragment>
+          ))}
         </div>
       </div>
       {tip.node}
