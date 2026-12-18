@@ -36,7 +36,7 @@ export function HourHeatmap({ grid, stale }: { grid: Cell[][]; stale?: boolean }
       }}
     >
       <div className="overflow-x-auto px-2">
-        <div className="grid min-w-[520px] gap-[2px]" style={{ gridTemplateColumns: "32px repeat(24, minmax(0, 1fr))" }}>
+        <div className="grid min-w-[440px] gap-[2px]" style={{ gridTemplateColumns: "32px repeat(24, minmax(0, 1fr))" }}>
           {grid.map((row, d) => (
             <div key={d} className="contents">
               <div className="pr-1 text-right text-[11px] leading-[18px] text-ink-2">{WEEKDAYS[d]}</div>
