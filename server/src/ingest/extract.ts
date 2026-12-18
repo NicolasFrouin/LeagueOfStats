@@ -1,4 +1,4 @@
-import type { TimelineDetail } from "@los/shared";
+import { PINGS, type ParticipantExtras, type Ping, type TimelineDetail } from "@los/shared";
 import type { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
 import { questOf } from "./quests.ts";
@@ -81,6 +81,43 @@ function frameAt(timeline: TimelineDto | undefined, minute: number) {
   return frames[Math.round((minute * 60_000) / interval)];
 }
 
+const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+/** Several counters at once, or nothing when Riot left one out. */
+function counters<T extends number[]>(p: ParticipantDto, ...keys: string[]): T | undefined {
+  const values = keys.map((k) => num(p[k]));
+  return values.every((v) => v !== undefined) ? (values as T) : undefined;
+}
+
+/** The recap's facts for one player, keeping only what Riot sent for this game. */
+export function extrasOf(p: ParticipantDto): ParticipantExtras {
+  const c = p.challenges ?? {};
+  const pings: Partial<Record<Ping, number>> = {};
+  for (const ping of PINGS) {
+    const v = num(p[`${ping}Pings`]);
+    if (v !== undefined) pings[ping] = v;
+  }
+  const summoners = counters<[number, number]>(p, "summoner1Casts", "summoner2Casts");
+  const extras: ParticipantExtras = {
+    pings: Object.keys(pings).length ? pings : undefined,
+    multikills: counters(p, "doubleKills", "tripleKills", "quadraKills", "pentaKills"),
+    killingSprees: num(p.killingSprees),
+    damageByType: counters(p, "physicalDamageDealtToChampions", "magicDamageDealtToChampions", "trueDamageDealtToChampions"),
+    goldSpent: num(p.goldSpent),
+    casts: counters(p, "spell1Casts", "spell2Casts", "spell3Casts", "spell4Casts"),
+    summonerCasts: summoners && summoners[0] + summoners[1],
+    skillshotsHit: num(c.skillshotsHit),
+    skillshotsDodged: num(c.skillshotsDodged),
+    scuttles: num(c.scuttleCrabKills),
+    earlyTakedowns: num(c.takedownsBeforeJungleMinionSpawn),
+    snowballsHit: num(c.snowballsHit),
+    poros: num(c.poroExplosions),
+    summonerLevel: num(p.summonerLevel),
+    surrender: typeof p.gameEndedInSurrender === "boolean" ? p.gameEndedInSurrender : undefined,
+  };
+  return Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== undefined)) as ParticipantExtras;
+}
+
 export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
   const { info } = match;
   const matchId = match.metadata.matchId;
@@ -153,6 +190,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       xp10: f10?.xp ?? null,
       gold15: f15?.totalGold ?? null,
       ...questOf(p, events),
+      extras: extrasOf(p),
     };
   });
 

@@ -138,10 +138,30 @@ export const PARTICIPANT_STAT_GROUPS = {
   income: ["goldEarned", "goldSpent", "totalMinionsKilled", "neutralMinionsKilled", "totalAllyJungleMinionsKilled", "totalEnemyJungleMinionsKilled"],
   objectives: ["turretTakedowns", "turretKills", "inhibitorKills", "dragonKills", "baronKills", "objectivesStolen"],
   abilities: ["spell1Casts", "spell2Casts", "spell3Casts", "spell4Casts", "summoner1Casts", "summoner2Casts"],
+  pings: [
+    "onMyWayPings",
+    "enemyMissingPings",
+    "assistMePings",
+    "dangerPings",
+    "getBackPings",
+    "pushPings",
+    "allInPings",
+    "enemyVisionPings",
+    "needVisionPings",
+    "visionClearedPings",
+    "holdPings",
+    "baitPings",
+    "commandPings",
+    "basicPings",
+    "retreatPings",
+  ],
 } as const;
 export type ParticipantStatGroup = keyof typeof PARTICIPANT_STAT_GROUPS;
 export type ParticipantStatKey = (typeof PARTICIPANT_STAT_GROUPS)[ParticipantStatGroup][number];
 export const PARTICIPANT_STAT_KEYS = Object.values(PARTICIPANT_STAT_GROUPS).flat() as ParticipantStatKey[];
+/** Ping types, as match-v5 names its counters without the "Pings" suffix. Riot started sending them in 2023. */
+export const PINGS = ["onMyWay", "enemyMissing", "assistMe", "danger", "getBack", "push", "allIn", "enemyVision", "needVision", "visionCleared", "hold", "bait", "command", "basic", "retreat"] as const;
+export type Ping = (typeof PINGS)[number];
 /** Stats counted in seconds. */
 export const TIME_STATS: readonly ParticipantStatKey[] = ["longestTimeSpentLiving", "totalTimeSpentDead", "totalTimeCCDealt"];
 

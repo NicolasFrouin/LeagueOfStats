@@ -5,6 +5,7 @@ import type {
   InviteInfoDto,
   ItemGameDto,
   RuneGameDto,
+  RecapGameDto,
   InviteLinkDto,
   ManagedUserDto,
   MeDto,
@@ -118,6 +119,9 @@ export const useItemGames = (query: string) =>
 
 export const useRuneGames = (query: string) =>
   useQuery({ queryKey: ["rune-games", query], queryFn: () => api<RuneGameDto[]>(withQuery("/runes", query)), ...filtered });
+
+export const useRecapGames = (query: string) =>
+  useQuery({ queryKey: ["recap-games", query], queryFn: () => api<RecapGameDto[]>(withQuery("/recap", query)), ...filtered });
 
 export const useMapEvents = (query: string) =>
   useQuery({ queryKey: ["map-events", query], queryFn: () => api<MapEventDto[]>(withQuery("/map-events", query)), ...filtered });

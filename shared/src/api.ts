@@ -1,5 +1,5 @@
 import type { ItemKind } from "./items.ts";
-import type { ParticipantStatKey, Platform, QuestRole } from "./riot.ts";
+import type { ParticipantStatKey, Ping, Platform, QuestRole } from "./riot.ts";
 
 export interface AccountDto {
   puuid: string;
@@ -96,6 +96,50 @@ export interface RuneGameDto {
   /** Primary tree runes (keystone first), then the two secondary ones. */
   runes: number[];
   shards: number[];
+}
+
+/**
+ * End-of-game facts the recap adds up, read from match-v5 when the game is extracted. A field is missing when Riot
+ * did not send it for that game (pings before 2023, challenges in some modes).
+ */
+export interface ParticipantExtras {
+  pings?: Partial<Record<Ping, number>>;
+  /** Doubles, triples, quadras and pentas. */
+  multikills?: [number, number, number, number];
+  killingSprees?: number;
+  /** Damage to champions: physical, magic, true. */
+  damageByType?: [number, number, number];
+  goldSpent?: number;
+  /** Q, W, E and R casts. */
+  casts?: [number, number, number, number];
+  summonerCasts?: number;
+  skillshotsHit?: number;
+  skillshotsDodged?: number;
+  scuttles?: number;
+  /** Takedowns before the jungle camps spawn. */
+  earlyTakedowns?: number;
+  snowballsHit?: number;
+  poros?: number;
+  summonerLevel?: number;
+  /** The game ended in a surrender vote (a remake is not one). */
+  surrender?: boolean;
+}
+
+/** One tracked player's game for the recap: the extra facts, and what the player's team took. */
+export interface RecapGameDto {
+  matchId: string;
+  puuid: string;
+  championId: number;
+  queueId: number;
+  mapId: number;
+  start: number;
+  /** Seconds. */
+  duration: number;
+  win: boolean;
+  teamId: number;
+  gold: number;
+  extras: ParticipantExtras;
+  team: { dragon: number; baron: number; riftHerald: number; horde: number; atakhan: number; tower: number };
 }
 
 /** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */
@@ -343,6 +387,8 @@ export interface TeammatesDto {
   }[];
   enemyChampions: { championId: number; games: number; wins: number }[];
   allyChampions: { championId: number; games: number; wins: number }[];
+  /** Distinct players met (tracked accounts left out): with you, against you, and both at some point. */
+  people: { met: number; allies: number; enemies: number; both: number };
 }
 
 export interface MapEventDto {

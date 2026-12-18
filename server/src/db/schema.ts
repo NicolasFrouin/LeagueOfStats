@@ -1,4 +1,5 @@
 import { blob, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { ParticipantExtras } from "@los/shared";
 
 export const accounts = sqliteTable("accounts", {
   puuid: text("puuid").primaryKey(),
@@ -87,6 +88,8 @@ export const participants = sqliteTable(
     questRole: text("quest_role"),
     questDone: integer("quest_done", { mode: "boolean" }),
     questAt: integer("quest_at"),
+    /** What the recap adds up (pings, casts, multikills…). Empty for games stored before they were extracted. */
+    extras: text("extras", { mode: "json" }).$type<ParticipantExtras>().notNull().default({}),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.participantId] }), index("participants_puuid_idx").on(t.puuid)],
 );

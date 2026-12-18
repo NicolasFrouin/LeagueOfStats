@@ -4,7 +4,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { games, matchDetail, matchList, teammates } from "./queries.ts";
+import { games, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -56,6 +56,25 @@ describe("teammates", () => {
     expect(friend).toMatchObject({ games: 2, wins: 2 });
     const enemy = result.enemyChampions.find((c) => c.championId === 8);
     expect(enemy).toMatchObject({ games: 2 });
+  });
+
+  test("counts the people met once each, leaving the tracked accounts out", () => {
+    const { db, tracked } = setup();
+    // Players 3-5 were with them, 6-10 against them; nobody switched sides.
+    expect(teammates(db, parseFilters({}, tracked), new Set(tracked)).people).toEqual({ met: 8, allies: 3, enemies: 5, both: 0 });
+  });
+});
+
+describe("recapGames", () => {
+  test("sends each tracked player's extras with what their team took", () => {
+    const { db, tracked } = setup();
+    const rows = recapGames(db, parseFilters({}, tracked));
+    expect(rows.map((r) => [r.matchId, r.puuid])).toEqual([
+      ["EUW1_2", "puuid-1"],
+      ["EUW1_1", "puuid-1"],
+      ["EUW1_1", "puuid-2"],
+    ]);
+    expect(rows[0]).toMatchObject({ win: true, teamId: 100, extras: {}, team: { dragon: 3 } });
   });
 });
 

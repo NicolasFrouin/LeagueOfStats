@@ -1,4 +1,4 @@
-import type { GameRow } from "@los/shared";
+import { PINGS, QUEUE_GROUPS, type GameRow, type Ping, type RecapGameDto } from "@los/shared";
 import { distinctGames, groupSummaries, streaks, summarize, type Summary } from "./stats.ts";
 
 export interface RecordGame {
@@ -12,11 +12,12 @@ export interface Recap {
   /** Days with at least one game. */
   days: number;
   champions: { championId: number; summary: Summary }[];
+  /** Distinct champions played. */
+  championCount: number;
   months: { month: number; games: number; wins: number; seconds: number }[];
   bestMonth: number | null;
-  records: Record<"kills" | "kda" | "damage" | "cs" | "longest" | "fastestWin", RecordGame | null>;
+  records: Record<"kills" | "kda" | "damage" | "cs" | "longest" | "fastestWin" | "timeDead", RecordGame | null>;
   streaks: { longestWin: number; longestLoss: number };
-  multikills: { quadra: number; penta: number };
   totals: { kills: number; deaths: number; assists: number; timeDead: number; gold: number; wards: number; firstBloods: number; soloKills: number };
   role: { position: string; share: number } | null;
   hour: number | null;
@@ -80,6 +81,7 @@ export function recap(all: GameRow[], year: number): Recap {
     champions: groupSummaries(rows, (r) => r.championId)
       .slice(0, 5)
       .map((c) => ({ championId: c.key, summary: c.summary })),
+    championCount: new Set(rows.map((r) => r.championId)).size,
     months,
     bestMonth,
     records: {
@@ -89,9 +91,9 @@ export function recap(all: GameRow[], year: number): Recap {
       cs: best(rows, (r) => r.cs),
       longest: best(rows, (r) => r.duration),
       fastestWin: best(rows, (r) => (r.win ? r.duration : null), true),
+      timeDead: best(rows, (r) => r.timeDead || null),
     },
     streaks: streaks(rows),
-    multikills: { quadra: rows.filter((r) => r.largestMultiKill === 4).length, penta: sum((r) => r.pentaKills) },
     totals: {
       kills: sum((r) => r.kills),
       deaths: sum((r) => r.deaths),
@@ -106,5 +108,136 @@ export function recap(all: GameRow[], year: number): Recap {
     hour: mostCommon(hours),
     weekday: mostCommon(games.map((g) => (new Date(g.start).getDay() + 6) % 7)),
     night: games.length ? hours.filter((h) => h >= 23 || h < 6).length / games.length : 0,
+  };
+}
+
+const SUMMONERS_RIFT = 11;
+const EARLY_SURRENDER_SECONDS = 20 * 60;
+
+export interface RecapExtras {
+  /** Player games that came with ping counts (Riot sends them since 2023). */
+  pingGames: number;
+  pingTotal: number;
+  /** Ping types used at least once, most used first. */
+  pings: { ping: Ping; count: number }[];
+  /** Doubles, triples, quadras, pentas. */
+  multikills: [number, number, number, number];
+  killingSprees: number;
+  earlyTakedowns: number;
+  /** Damage to champions: physical, magic, true. */
+  damageByType: [number, number, number];
+  /** Gold spent, and earned in the same games. */
+  gold: { spent: number; earned: number };
+  casts: { abilities: number; summoners: number; skillshotsHit: number; skillshotsDodged: number };
+  /** The abilities cast most, one champion and one key (0 = Q … 3 = R) each. */
+  topAbilities: { championId: number; slot: number; count: number }[];
+  scuttles: number;
+  /** ARAM games, and what only ARAM counts. */
+  aram: { games: number; snowballsHit: number; poros: number };
+  /** Summoner levels gained over the year, all tracked accounts together; null without levels. */
+  levels: number | null;
+  /** Objectives the player's team took on Summoner's Rift, each game once. */
+  team: { dragon: number; horde: number; riftHerald: number; baron: number; atakhan: number; tower: number };
+  sides: { blue: { games: number; wins: number }; red: { games: number; wins: number } };
+  surrenders: { ours: number; oursEarly: number; theirs: number };
+}
+
+const ARAM_QUEUES = new Set<number>(QUEUE_GROUPS.aram.queues);
+
+/**
+ * The recap's extra facts. Like the other totals, pings, casts and multikills are per player; the team's objectives,
+ * sides and surrenders count each game once even when two tracked accounts were in it.
+ */
+export function recapExtras(rows: RecapGameDto[]): RecapExtras {
+  const pings = new Map<Ping, number>();
+  const multikills: [number, number, number, number] = [0, 0, 0, 0];
+  const damageByType: [number, number, number] = [0, 0, 0];
+  const casts = { abilities: 0, summoners: 0, skillshotsHit: 0, skillshotsDodged: 0 };
+  const gold = { spent: 0, earned: 0 };
+  const abilities = new Map<string, { championId: number; slot: number; count: number }>();
+  const levels = new Map<string, { min: number; max: number }>();
+  const aram = { games: 0, snowballsHit: 0, poros: 0 };
+  let pingGames = 0;
+  let killingSprees = 0;
+  let earlyTakedowns = 0;
+  let scuttles = 0;
+
+  for (const r of rows) {
+    const x = r.extras;
+    if (x.pings) {
+      pingGames++;
+      for (const ping of PINGS) if (x.pings[ping]) pings.set(ping, (pings.get(ping) ?? 0) + x.pings[ping]!);
+    }
+    x.multikills?.forEach((n, i) => (multikills[i] += n));
+    x.damageByType?.forEach((n, i) => (damageByType[i] += n));
+    killingSprees += x.killingSprees ?? 0;
+    earlyTakedowns += x.earlyTakedowns ?? 0;
+    scuttles += x.scuttles ?? 0;
+    if (x.goldSpent !== undefined) {
+      gold.spent += x.goldSpent;
+      gold.earned += r.gold;
+    }
+    casts.summoners += x.summonerCasts ?? 0;
+    casts.skillshotsHit += x.skillshotsHit ?? 0;
+    casts.skillshotsDodged += x.skillshotsDodged ?? 0;
+    x.casts?.forEach((n, slot) => {
+      casts.abilities += n;
+      const key = `${r.championId}:${slot}`;
+      const a = abilities.get(key) ?? abilities.set(key, { championId: r.championId, slot, count: 0 }).get(key)!;
+      a.count += n;
+    });
+    if (ARAM_QUEUES.has(r.queueId)) {
+      aram.games++;
+      aram.snowballsHit += x.snowballsHit ?? 0;
+      aram.poros += x.poros ?? 0;
+    }
+    if (x.summonerLevel) {
+      const l = levels.get(r.puuid);
+      levels.set(r.puuid, { min: Math.min(l?.min ?? Infinity, x.summonerLevel), max: Math.max(l?.max ?? 0, x.summonerLevel) });
+    }
+  }
+
+  const team = { dragon: 0, horde: 0, riftHerald: 0, baron: 0, atakhan: 0, tower: 0 };
+  const sides = { blue: { games: 0, wins: 0 }, red: { games: 0, wins: 0 } };
+  const surrenders = { ours: 0, oursEarly: 0, theirs: 0 };
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const key = `${r.matchId}:${r.teamId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (r.extras.surrender) {
+      if (r.win) surrenders.theirs++;
+      else {
+        surrenders.ours++;
+        if (r.duration < EARLY_SURRENDER_SECONDS) surrenders.oursEarly++;
+      }
+    }
+    if (r.mapId !== SUMMONERS_RIFT) continue;
+    for (const k of Object.keys(team) as (keyof typeof team)[]) team[k] += r.team[k];
+    const side = r.teamId === 100 ? sides.blue : r.teamId === 200 ? sides.red : null;
+    if (side) {
+      side.games++;
+      if (r.win) side.wins++;
+    }
+  }
+
+  const pingList = [...pings.entries()].map(([ping, count]) => ({ ping, count })).sort((a, b) => b.count - a.count);
+  return {
+    pingGames,
+    pingTotal: pingList.reduce((s, p) => s + p.count, 0),
+    pings: pingList,
+    multikills,
+    killingSprees,
+    earlyTakedowns,
+    damageByType,
+    gold,
+    casts,
+    topAbilities: [...abilities.values()].sort((a, b) => b.count - a.count).slice(0, 5),
+    scuttles,
+    aram,
+    levels: levels.size ? [...levels.values()].reduce((s, l) => s + l.max - l.min, 0) : null,
+    team,
+    sides,
+    surrenders,
   };
 }

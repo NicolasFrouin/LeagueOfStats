@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `extras` text DEFAULT '{}' NOT NULL;

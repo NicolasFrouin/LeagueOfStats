@@ -52,6 +52,41 @@ describe("extract", () => {
     expect(participants[0].gold10).toBeNull();
     expect(kills).toEqual([]);
   });
+
+  test("keeps the recap's extras that Riot sent, and only those", () => {
+    const players = Array.from({ length: 10 }, (_, i) =>
+      participant(i + 1, {
+        onMyWayPings: 7,
+        enemyMissingPings: 0,
+        doubleKills: 2,
+        tripleKills: 1,
+        quadraKills: 0,
+        pentaKills: 0,
+        spell1Casts: 120,
+        spell2Casts: 40,
+        spell3Casts: 35,
+        spell4Casts: 9,
+        summoner1Casts: 3,
+        summoner2Casts: 4,
+        gameEndedInSurrender: true,
+        summonerLevel: 312,
+        challenges: { skillshotsHit: 50, snowballsHit: 6 },
+      }),
+    );
+    const { participants } = extract(match({}, players));
+    expect(participants[0].extras).toEqual({
+      pings: { onMyWay: 7, enemyMissing: 0 },
+      multikills: [2, 1, 0, 0],
+      casts: [120, 40, 35, 9],
+      summonerCasts: 7,
+      skillshotsHit: 50,
+      snowballsHit: 6,
+      summonerLevel: 312,
+      surrender: true,
+    });
+    // An older game with none of them keeps an empty object.
+    expect(extract(match()).participants[0].extras).toEqual({});
+  });
 });
 
 describe("timelineDetail", () => {

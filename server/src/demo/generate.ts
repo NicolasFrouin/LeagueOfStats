@@ -24,6 +24,55 @@ function rand() {
 }
 const between = (min: number, max: number) => min + rand() * (max - min);
 
+// The recap's extras (pings, challenges…) draw from their own sequence, so adding them left the rest of the demo as it was.
+let extraSeed = 7;
+function extraRand() {
+  extraSeed = (extraSeed + 0x6d2b79f5) | 0;
+  let t = extraSeed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const xint = (min: number, max: number) => Math.floor(min + extraRand() * (max - min + 1));
+
+/** Pings per minute: a few chatty players, most of them quiet. */
+const PING_RATES: [string, number][] = [
+  ["onMyWayPings", 0.12],
+  ["enemyMissingPings", 0.06],
+  ["assistMePings", 0.05],
+  ["dangerPings", 0.03],
+  ["getBackPings", 0.04],
+  ["pushPings", 0.02],
+  ["allInPings", 0.02],
+  ["enemyVisionPings", 0.015],
+  ["needVisionPings", 0.01],
+  ["visionClearedPings", 0.005],
+  ["holdPings", 0.01],
+  ["baitPings", 0.003],
+  ["commandPings", 0.08],
+  ["basicPings", 0.05],
+  ["retreatPings", 0.02],
+];
+
+/** The counters only the recap reads: pings, killing sprees and a few challenges. */
+function extraStats(o: { minutes: number; role: string; kills: number; aram: boolean; level: number; surrender: boolean }) {
+  const chatty = 0.3 + extraRand() * 2.4;
+  const pings = Object.fromEntries(PING_RATES.map(([key, rate]) => [key, Math.round(o.minutes * rate * chatty * (0.5 + extraRand()))]));
+  return {
+    ...pings,
+    killingSprees: Math.floor(o.kills / 4) + (o.kills >= 2 ? xint(0, 1) : 0),
+    summonerLevel: o.level,
+    gameEndedInSurrender: o.surrender,
+    challenges: {
+      skillshotsHit: Math.round(o.minutes * (1 + extraRand() * 4)),
+      skillshotsDodged: Math.round(o.minutes * (0.5 + extraRand() * 2.5)),
+      scuttleCrabKills: o.role === "JUNGLE" ? xint(0, 4) : 0,
+      takedownsBeforeJungleMinionSpawn: extraRand() < 0.08 ? 1 : 0,
+      ...(o.aram ? { snowballsHit: xint(0, 12), poroExplosions: extraRand() < 0.04 ? 1 : 0 } : {}),
+    },
+  };
+}
+
 /** The end-of-game stats the match page lists, roughly in line with the headline numbers. */
 function detailedStats(o: { minutes: number; role: string; kills: number; damage: number; taken: number; gold: number; cs: number }) {
   const split = (total: number) => {
@@ -290,6 +339,8 @@ async function main() {
   }
 
   let gameCounter = 7_100_000_000;
+  /** Each tracked account's summoner level, in 40ths: one level every 40 games. */
+  const levels = new Map<string, number>();
   for (const plan of plans) {
     gameCounter += int(3000, 90000);
     const matchId = `EUW1_${gameCounter}`;
@@ -399,7 +450,14 @@ async function main() {
         ...detailedStats({ minutes, role, kills, damage, taken, gold, cs }),
       });
     }
+    const surrender = !aram && (durationS < 17 * 60 + 1 || extraRand() < 0.12);
     for (const p of participantsDto) {
+      const own = p.puuid.startsWith("demo-puuid-");
+      if (own) levels.set(p.puuid, (levels.get(p.puuid) ?? 150 * 40) + 1);
+      const level = own ? Math.floor(levels.get(p.puuid)! / 40) : xint(30, 700);
+      const minutesPlayed = Math.floor(durationS / 60);
+      const extra = extraStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, aram, level, surrender });
+      Object.assign(p, { ...extra, challenges: { ...p.challenges, ...extra.challenges } });
       if (p.largestMultiKill === 5) p.pentaKills = 1;
       p.doubleKills = p.largestMultiKill >= 2 ? int(1, 3) : 0;
       p.tripleKills = p.largestMultiKill >= 3 ? 1 : 0;

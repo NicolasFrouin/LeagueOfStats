@@ -63,7 +63,7 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 
 | Source | Kept |
 | --- | --- |
-| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions |
+| match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions, pings, ability casts, multikills, damage by type, a few challenges (skillshots, scuttles, snowballs…) |
 | league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
@@ -96,9 +96,12 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Runes**: keystones (how often, win rate), your most used rune pages, trees, every other rune and
   the stat shards of each row. Arena is left out.
 - **Recap**: a year in numbers: games, hours, win rate, games per month, top champions, records
-  (each opens its game), streaks, multikills, totals, main role, favourite hour and day, rank
-  journey, the people you played with most and the items you built most. It picks a year instead of
-  the date range.
+  (each opens its game), streaks, totals, main role, favourite hour and day, pings by type (Riot
+  counts them since 2023), abilities cast and the ones you cast most, multikills and damage by type,
+  your team's objectives, blue and red side, surrenders, champions played, summoner levels gained,
+  players met, ARAM snowballs, rank journey, the people you played with most and the items you
+  built most. It picks a year instead of the date range. The match page lists each player's pings
+  too. ARAM: Mayhem games are not in Riot's public API, so they are not counted.
 - **Map**: where you get kills and die, grouped into hexagonal zones (size for how many, color for the
   share of kills) or as single points; a single game starts as points.
 
