@@ -136,8 +136,11 @@ export function timeBuckets(all: GameRow[], period: { from: number | null; to: n
   return { unit, buckets: [...buckets.values()] };
 }
 
-/** Win rate over the last `window` games, at each game (oldest first). */
-export function rollingWinRate(rows: GameRow[], window = 20) {
+/**
+ * Win rate over the last `window` games, at each game (oldest first). With `from`, the games before it only feed the
+ * first windows, and the points kept are numbered from 1.
+ */
+export function rollingWinRate(rows: GameRow[], window = 20, from: number | null = null) {
   const sorted = distinctGames(rows).sort((a, b) => a.start - b.start);
   const points: { t: number; winRate: number; index: number }[] = [];
   let wins = 0;
@@ -146,7 +149,8 @@ export function rollingWinRate(rows: GameRow[], window = 20) {
     if (i >= window) wins -= sorted[i - window].win ? 1 : 0;
     if (i >= Math.min(window, sorted.length) - 1) points.push({ t: r.start, winRate: wins / Math.min(i + 1, window), index: i + 1 });
   });
-  return points;
+  if (from === null) return points;
+  return points.filter((p) => p.t >= from).map((p, i) => ({ ...p, index: i + 1 }));
 }
 
 /** 7 x 24 grid (Monday first) of games and wins by local start time. */

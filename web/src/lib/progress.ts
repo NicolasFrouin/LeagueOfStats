@@ -27,18 +27,23 @@ export function metricOf(r: GameRow, metric: ProgressMetric): number | null {
 export interface ProgressPoint {
   t: number;
   matchId: string;
+  championId: number;
+  win: boolean;
   value: number;
   /** Mean of this game and the ones before it, `window` games at most; null until there are enough. */
   rolling: number | null;
 }
 
-/** One series per account, oldest game first: each player's own trend, not a mix of several. */
-export function progress(rows: GameRow[], metric: ProgressMetric, window = 20): { puuid: string; points: ProgressPoint[] }[] {
+/**
+ * One series per account, oldest game first: each player's own trend, not a mix of several. Pass the games before
+ * the period too, with the period's start as `from`, so its first games already have a full rolling mean.
+ */
+export function progress(rows: GameRow[], metric: ProgressMetric, window = 20, from: number | null = null): { puuid: string; points: ProgressPoint[] }[] {
   const byAccount = Map.groupBy(rows, (r) => r.puuid);
   return [...byAccount.entries()].map(([puuid, list]) => {
     const values = list
-      .map((r) => ({ t: r.start, matchId: r.matchId, value: metricOf(r, metric) }))
-      .filter((p): p is { t: number; matchId: string; value: number } => p.value !== null && Number.isFinite(p.value))
+      .map((r) => ({ t: r.start, matchId: r.matchId, championId: r.championId, win: r.win, value: metricOf(r, metric) }))
+      .filter((p): p is Omit<ProgressPoint, "rolling"> => p.value !== null && Number.isFinite(p.value))
       .sort((a, b) => a.t - b.t);
     const size = Math.min(window, values.length);
     let sum = 0;
@@ -47,7 +52,8 @@ export function progress(rows: GameRow[], metric: ProgressMetric, window = 20): 
       if (i >= window) sum -= values[i - window].value;
       return { ...p, rolling: i >= size - 1 ? sum / Math.min(i + 1, window) : null };
     });
-    return { puuid, points };
+    // Games before `from` only feed the first rolling means: a period's line starts with its first game.
+    return { puuid, points: from === null ? points : points.filter((p) => p.t >= from) };
   });
 }
 

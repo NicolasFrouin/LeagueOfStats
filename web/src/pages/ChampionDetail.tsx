@@ -11,7 +11,7 @@ import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMapEvents, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
+import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets } from "../lib/stats.ts";
 
@@ -28,15 +28,17 @@ export function ChampionDetail() {
   const accounts = useAccounts();
   const { data: statics } = useStatic();
   const rows = games.data ?? [];
+  const history = useGames(historyQuery({ ...filters, champions: [id] }));
+  const historyRows = history.data && !history.isPlaceholderData ? history.data : rows;
 
   const view = useMemo(
     () => ({
       s: summarize(rows),
-      trend: rollingWinRate(rows, 10),
+      trend: rollingWinRate(historyRows, 10, periodOf(filters).from),
       buckets: timeBuckets(rows, periodOf(filters)),
       matchups: groupSummaries(rows, (r) => r.opponentChampionId),
     }),
-    [rows, filters],
+    [rows, historyRows, filters],
   );
 
   if (games.isLoading) return <Spinner />;

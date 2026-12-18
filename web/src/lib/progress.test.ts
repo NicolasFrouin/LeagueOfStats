@@ -19,6 +19,15 @@ describe("progress", () => {
     expect(b.points.map((p) => p.rolling)).toEqual([10]);
   });
 
+  test("a period's first games already have a full window, fed by the games before it", () => {
+    const rows = [row("a", 1, 30), row("a", 2, 60), row("a", 3, 90), row("a", 4, 120)];
+    const [a] = progress(rows, "csPerMin", 3, 3);
+    expect(a.points.map((p) => [p.t, p.rolling])).toEqual([
+      [3, 6],
+      [4, 9],
+    ]);
+  });
+
   test("games without the metric are left out", () => {
     const [a] = progress([row("a", 1, 0, null), row("a", 2, 0, 250)], "gd10", 20);
     expect(a.points.map((p) => p.value)).toEqual([250]);

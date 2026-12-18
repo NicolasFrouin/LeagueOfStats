@@ -13,7 +13,7 @@ import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/u
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useMe, useRanked, useRecapGames, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { inPeriod, periodName, periodOf, useFilters } from "../lib/filters.ts";
+import { historyQuery, inPeriod, periodName, periodOf, useFilters } from "../lib/filters.ts";
 import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { recapExtras } from "../lib/recap.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
@@ -45,22 +45,26 @@ export function Dashboard() {
   const ranked = useRanked(apiQuery);
   const recent = useMatchList(apiQuery);
   const extraGames = useRecapGames(apiQuery);
+  // The games before the period too, for rolling means that start full at the period's first game.
+  const history = useGames(historyQuery(filters));
   const { data: statics } = useStatic();
   const rows = games.data ?? [];
   const stale = games.isPlaceholderData;
+  const historyRows = history.data && !history.isPlaceholderData ? history.data : rows;
+  const from = periodOf(filters).from;
 
   const view = useMemo(() => {
     const summary = summarize(rows);
     return {
       summary,
       buckets: timeBuckets(rows, periodOf(filters)),
-      trend: rollingWinRate(rows, 20),
+      trend: rollingWinRate(historyRows, 20, from),
       champions: groupSummaries(rows, (r) => r.championId).slice(0, 8),
       roles: groupSummaries(rows, (r: GameRow) => (r.position || null) as string | null),
       grid: hourWeekday(rows),
       streaks: streaks(rows),
     };
-  }, [rows, filters]);
+  }, [rows, historyRows, from, filters]);
   const extras = useMemo(() => recapExtras(extraGames.data ?? []), [extraGames.data]);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
@@ -155,7 +159,7 @@ export function Dashboard() {
             )}
           </div>
 
-          <ProgressChart rows={rows} accounts={byPuuid} stale={stale} />
+          <ProgressChart rows={historyRows} from={from} accounts={byPuuid} stale={stale} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ChartCard

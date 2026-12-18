@@ -236,7 +236,7 @@ export function useHoverTip() {
 }
 
 /** Above and right of the pointer; below or left of it when that side would leave the window. Measured on every move. */
-function PointerTip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+export function PointerTip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {

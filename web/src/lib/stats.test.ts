@@ -1,6 +1,6 @@
 import type { GameRow } from "@los/shared";
 import { describe, expect, test } from "bun:test";
-import { distinctGames, hourWeekday, summarize, timeBuckets } from "./stats.ts";
+import { distinctGames, hourWeekday, rollingWinRate, summarize, timeBuckets } from "./stats.ts";
 
 const row = (matchId: string, puuid: string, overrides: Partial<GameRow> = {}): GameRow => ({
   matchId,
@@ -92,5 +92,27 @@ describe("role quest summary", () => {
     expect(s.questRate).toBeCloseTo(2 / 3);
     expect(s.questAt).toBe(660_000);
     expect(s.questVsOpponent).toBe(-60_000);
+  });
+});
+
+describe("rolling win rate", () => {
+  // Wins on games 1 to 4, losses on 5 to 8, an hour apart.
+  const games = Array.from({ length: 8 }, (_, i) => row(`G${i + 1}`, "acc-1", { start: i * 3_600_000, win: i < 4 }));
+
+  test("starts once the window is full", () => {
+    expect(rollingWinRate(games, 4).map((p) => [p.index, p.winRate])).toEqual([
+      [4, 1],
+      [5, 0.75],
+      [6, 0.5],
+      [7, 0.25],
+      [8, 0],
+    ]);
+  });
+
+  test("in a period, its first game already counts the games before it, and points are numbered from 1", () => {
+    expect(rollingWinRate(games, 4, 6 * 3_600_000).map((p) => [p.index, p.winRate])).toEqual([
+      [1, 0.25],
+      [2, 0],
+    ]);
   });
 });

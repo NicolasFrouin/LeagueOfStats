@@ -137,6 +137,14 @@ export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): st
   return q.toString();
 }
 
+/** The filters' query without the period's start: rolling means need the games just before it. */
+export function historyQuery(f: UiFilters): string {
+  const q = new URLSearchParams(toApiQuery(f, { range: "all", zoom: null }));
+  const { to } = periodOf(f);
+  if (to !== null) q.set("to", String(to));
+  return q.toString();
+}
+
 /** Zooming a chart narrows every page to the period dragged across; resetting goes back to the date range. */
 export function usePeriodZoom() {
   const { filters, set } = useFilters();
