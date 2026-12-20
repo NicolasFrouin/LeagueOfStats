@@ -1,19 +1,22 @@
 import {
+  isAccountColor,
   isPlatform,
   normalizeUsername,
   type AcceptInviteRequest,
   type AccountDto,
   type AddAccountRequest,
   type ApiErrorBody,
+  type CreateFollowRequest,
   type Credentials,
   type MeDto,
   type Platform,
   type StatusDto,
+  type UpdateAccountRequest,
   type UpdateOwnAccountRequest,
   type UpdateUserRequest,
   type UserDto,
 } from "@los/shared";
-import { asc } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { Hono, type Context, type Next } from "hono";
 import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -47,6 +50,7 @@ import {
   verifyCredentials,
   visiblePuuids,
 } from "../auth/users.ts";
+import { createRequest, decideRequest, deleteRequest, findRequest, listRequests, pendingRequests, shareAccount } from "../auth/requests.ts";
 import type { Db } from "../db/client.ts";
 import { accounts } from "../db/schema.ts";
 import { demoLookup } from "../demo/live.ts";
@@ -79,6 +83,7 @@ const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin" };
 const PUBLIC = new Set(["/health", "/auth/me", "/auth/login", "/auth/setup", "/auth/logout"]);
 const isPublic = (path: string) => PUBLIC.has(path) || /^\/auth\/invite\/[^/]+$/.test(path);
 const WINDOW = 15 * 60 * 1000;
+const NOTE_LENGTH = 2000;
 
 const refused = (error: string, code: ApiErrorBody["code"]): ApiErrorBody => ({ error, code });
 
@@ -263,6 +268,52 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.body(null, 204);
   });
 
+  // --- Follow requests: members ask, the admin answers ---
+
+  api.get("/follow-requests", (c) => c.json(demo ? [] : listRequests(db, c.get("user"))));
+
+  api.post("/follow-requests", writable, async (c) => {
+    if (c.get("user").role === "admin") return c.json(refused("Add the account yourself.", "forbidden"), 403);
+    return c.json(createRequest(db, c.get("user"), await body<CreateFollowRequest>(c)), 201);
+  });
+
+  /** Tracks the account (or finds it, when it already is) and shares it with whoever asked. */
+  api.post("/follow-requests/:id/approve", admin, writable, async (c) => {
+    const request = findRequest(db, Number(c.req.param("id")));
+    if (!request) return c.json(refused("No such request.", "requestNotFound"), 404);
+    if (request.status !== "pending") return c.json(refused("This request was already answered.", "requestDecided"), 409);
+    const platform = isPlatform(request.platform) ? request.platform : "auto";
+    try {
+      const puuid = await engine.addAccount(request.riotId, platform, { reuse: true });
+      shareAccount(db, request.userId, puuid);
+      decideRequest(db, request.id, "approved");
+      return c.json({ puuid });
+    } catch (error) {
+      if (error instanceof RiotAuthError) return c.json({ error: error.message, code: error.code } satisfies ApiErrorBody, 502);
+      if (error instanceof RiotApiError) {
+        return c.json({ error: error.message, code: "riotError", params: { message: error.message } } satisfies ApiErrorBody, 502);
+      }
+      throw error;
+    }
+  });
+
+  api.post("/follow-requests/:id/decline", admin, writable, (c) => {
+    const request = findRequest(db, Number(c.req.param("id")));
+    if (!request) return c.json(refused("No such request.", "requestNotFound"), 404);
+    if (request.status !== "pending") return c.json(refused("This request was already answered.", "requestDecided"), 409);
+    decideRequest(db, request.id, "declined");
+    return c.body(null, 204);
+  });
+
+  /** A member withdraws one of theirs; the admin clears any. */
+  api.delete("/follow-requests/:id", writable, (c) => {
+    const me = c.get("user");
+    const request = findRequest(db, Number(c.req.param("id")));
+    if (!request || (me.role !== "admin" && request.userId !== me.id)) return c.json(refused("No such request.", "requestNotFound"), 404);
+    deleteRequest(db, request.id);
+    return c.body(null, 204);
+  });
+
   // --- App data, limited to the accounts the user may see ---
 
   /** Sync health; the server's own errors and rate limits are the admin's business only. */
@@ -279,6 +330,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
       rateLimits: isAdmin ? riot.limiter.usage() : [],
       ddragonVersion: staticData.version,
       pollIntervalSeconds,
+      followRequests: isAdmin && !demo ? pendingRequests(db) : 0,
     };
     return c.json(status);
   });
@@ -308,6 +360,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
 
   api.get("/accounts", (c) => {
     const seen = new Set(visible(c));
+    const isAdmin = c.get("user").role === "admin";
     const list: AccountDto[] = listAccounts()
       .filter((a) => seen.has(a.puuid))
       .map((a) => ({
@@ -317,7 +370,9 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
         platform: a.platform as Platform,
         profileIconId: a.profileIconId,
         summonerLevel: a.summonerLevel,
-        colorSlot: a.colorSlot,
+        color: a.color,
+        colorLocked: a.colorLocked,
+        ...(isAdmin ? { note: a.note } : {}),
         addedAt: a.addedAt,
         lastSyncAt: a.lastSyncAt,
         backfillDone: a.backfillDone,
@@ -341,6 +396,28 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
       }
       throw error;
     }
+  });
+
+  /** The color: the admin's, or a member's for an account shared with them while unlocked. The lock and the note: the admin's. */
+  api.patch("/accounts/:puuid", writable, async (c) => {
+    const puuid = c.req.param("puuid") ?? "";
+    const account = visible(c).includes(puuid) ? listAccounts().find((a) => a.puuid === puuid) : undefined;
+    if (!account) return c.json(refused("No such account.", "accountNotFound"), 404);
+    const isAdmin = c.get("user").role === "admin";
+    const request = await body<UpdateAccountRequest>(c);
+    const changes: Partial<typeof accounts.$inferInsert> = {};
+    if (request.color !== undefined) {
+      if (!isAccountColor(request.color)) return c.json(refused("Pick a palette color or a #rrggbb one.", "invalidColor"), 400);
+      if (account.colorLocked && !isAdmin) return c.json(refused("The admin locked this color.", "colorLocked"), 403);
+      changes.color = request.color.toLowerCase();
+    }
+    if (request.colorLocked !== undefined || request.note !== undefined) {
+      if (!isAdmin) return c.json(refused("Only the admin can do this.", "forbidden"), 403);
+      if (request.colorLocked !== undefined) changes.colorLocked = !!request.colorLocked;
+      if (request.note !== undefined) changes.note = String(request.note).slice(0, NOTE_LENGTH);
+    }
+    if (Object.keys(changes).length) db.update(accounts).set(changes).where(eq(accounts.puuid, puuid)).run();
+    return c.body(null, 204);
   });
 
   api.delete("/accounts/:puuid", admin, writable, (c) => {
@@ -379,8 +456,8 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   /** Only games one of your accounts played in; the other tracked accounts in it show as anyone else. */
   api.get("/matches/:matchId", (c) => {
     const seen = new Set(visible(c));
-    const slots = new Map(listAccounts().flatMap((a) => (seen.has(a.puuid) ? [[a.puuid, a.colorSlot] as const] : [])));
-    const detail = q.matchDetail(db, c.req.param("matchId"), slots);
+    const colors = new Map(listAccounts().flatMap((a) => (seen.has(a.puuid) ? [[a.puuid, a.color] as const] : [])));
+    const detail = q.matchDetail(db, c.req.param("matchId"), colors);
     if (!detail || !detail.participants.some((p) => seen.has(p.puuid))) return c.json({ error: "Match not found" }, 404);
     return c.json(detail);
   });

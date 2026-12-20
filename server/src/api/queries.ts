@@ -153,7 +153,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
   return { items, total };
 }
 
-export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, number>): MatchDetailDto | null {
+export function matchDetail(db: Db, matchId: string, colors: Map<string, string>): MatchDetailDto | null {
   const m = db.$client.query("SELECT * FROM matches WHERE match_id = ?").get(matchId) as Row | null;
   if (!m) return null;
   const ps = db.$client.query("SELECT * FROM participants WHERE match_id = ? ORDER BY participant_id").all(matchId) as Row[];
@@ -193,12 +193,12 @@ export function matchDetail(db: Db, matchId: string, colorSlots: Map<string, num
     questRole: (p.quest_role as QuestRole | null) ?? null,
     questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
     questAt: p.quest_at ?? null,
-    colorSlot: colorSlots.get(p.puuid) ?? null,
+    color: colors.get(p.puuid) ?? null,
     stats: statsOf(raw.get(p.participant_id)),
   }));
 
   const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));
-  const tracked = participants.filter((p) => p.colorSlot !== null).map((p) => p.puuid);
+  const tracked = participants.filter((p) => p.color !== null).map((p) => p.puuid);
   const deltas = lpDeltas(db, tracked);
 
   return {

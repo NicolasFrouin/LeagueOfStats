@@ -1,35 +1,29 @@
-import { INVITE_DAYS, MAX_ACCOUNTS, PLATFORMS, RESET_HOURS, type AccountDto, type ErrorCode, type InviteLinkDto, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
+import { INVITE_DAYS, PLATFORMS, RESET_HOURS, type AccountDto, type FollowRequestDto, type InviteLinkDto, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
 import clsx from "clsx";
-import { AlertTriangle, Check, CheckCircle2, Copy, KeyRound, Link2, LogOut, RefreshCw, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock as ClockIcon, Copy, KeyRound, Link2, Lock, LogOut, RefreshCw, Send, Trash2, X, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { AccountNote, ColorPicker, LockToggle, NoteButton } from "../components/AccountControls.tsx";
 import { ProfileIcon } from "../components/icons.tsx";
 import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select } from "../components/ui.tsx";
 import { LanguageSelect } from "../components/Layout.tsx";
-import { useI18n, useT, type Messages } from "../i18n/index.tsx";
-import { ApiError, linkUrl, useAccountMutations, useAccounts, useAuth, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
+import { useI18n, useT } from "../i18n/index.tsx";
+import { linkUrl, useAccountMutations, useAccounts, useAuth, useFollowRequestMutations, useFollowRequests, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
+import { errorOf, errorText } from "../lib/errors.ts";
 import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
-
-/** The server's English message, unless it sent a code this language can word. */
-function errorText(t: Messages, code: ErrorCode | null | undefined, params: Record<string, string | number> = {}, fallback = "") {
-  return code ? t.errors[code](params) : fallback;
-}
-
-const errorOf = (t: Messages, error: Error | null) =>
-  error instanceof ApiError ? errorText(t, error.code, error.params, error.message) : error?.message;
 
 export function Settings() {
   const t = useT();
   const status = useStatus(5_000);
   const accounts = useAccounts();
-  const { add, remove, sync } = useAccountMutations();
+  const { add, sync } = useAccountMutations();
   const [riotId, setRiotId] = useState("");
   const [platform, setPlatform] = useState<Platform | "auto">("auto");
   const me = useMe().data?.user ?? null;
   const isAdmin = me?.role === "admin";
   const s = status.data;
   const list = accounts.data ?? [];
-  const full = list.length >= MAX_ACCOUNTS;
-  const canEdit = isAdmin && !s?.demo;
+  const writable = !!s && !s.demo;
+  const canEdit = isAdmin && writable;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -119,7 +113,7 @@ export function Settings() {
 
       <Card>
         <CardHeader
-          title={isAdmin ? t.settings.accounts(list.length, MAX_ACCOUNTS) : t.nav.accounts}
+          title={isAdmin ? t.settings.accounts(list.length) : t.nav.accounts}
           subtitle={isAdmin ? t.settings.accountsSubtitle : t.settings.sharedSubtitle}
           actions={
             !s?.demo && (
@@ -132,39 +126,7 @@ export function Settings() {
         {!isAdmin && accounts.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.settings.noneShared}</p>}
         <ul className="divide-y divide-line">
           {list.map((a) => (
-            <li key={a.puuid} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="relative">
-                <ProfileIcon id={a.profileIconId} size={36} />
-                <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
-                  <AccountDot slot={a.colorSlot} size={10} />
-                </span>
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">
-                  {a.gameName}
-                  <span className="text-ink-3">#{a.tagLine}</span>
-                  <Badge className="ml-2">{PLATFORMS[a.platform]?.label ?? a.platform}</Badge>
-                  <span className="ml-2 text-xs text-ink-3">{t.settings.level(a.summonerLevel)}</span>
-                </div>
-                <div className="tnum text-xs text-ink-2">
-                  {t.settings.stored(a.matchesStored)}
-                  {a.matchesPending ? t.settings.toFetch(a.matchesPending) : ""}
-                  {a.backfillDone ? t.settings.historyComplete : t.settings.fetchingHistory}
-                  {a.lastSyncAt ? t.settings.checked(timeAgo(a.lastSyncAt)) : ""}
-                </div>
-                {a.lastError && <div className="mt-0.5 text-xs text-bad-text">{a.lastError}</div>}
-              </div>
-              {canEdit && (
-                <Button
-                  variant="danger"
-                  onClick={() => {
-                    if (confirm(t.settings.confirmRemove(`${a.gameName}#${a.tagLine}`))) remove.mutate(a.puuid);
-                  }}
-                >
-                  <Trash2 size={14} /> {t.settings.remove}
-                </Button>
-              )}
-            </li>
+            <AccountRow key={a.puuid} account={a} isAdmin={isAdmin} writable={writable} />
           ))}
         </ul>
         {canEdit && (
@@ -173,30 +135,236 @@ export function Settings() {
               value={riotId}
               onChange={(e) => setRiotId(e.target.value)}
               placeholder={t.settings.riotIdPlaceholder}
-              disabled={full}
+              aria-label={t.settings.riotIdPlaceholder}
               className="h-8 min-w-56 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent"
             />
-            <Select aria-label={t.settings.server} value={platform} onChange={(e) => setPlatform(e.target.value as Platform | "auto")} disabled={full}>
-              <option value="auto">{t.settings.detectServer}</option>
-              {Object.entries(PLATFORMS).map(([id, p]) => (
-                <option key={id} value={id}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
-            <Button variant="primary" type="submit" disabled={full || !riotId.includes("#") || add.isPending}>
+            <ServerSelect value={platform} onChange={setPlatform} />
+            <Button variant="primary" type="submit" disabled={!riotId.includes("#") || add.isPending}>
               {add.isPending ? t.settings.adding : t.settings.add}
             </Button>
-            {full && <span className="text-xs text-ink-2">{t.settings.full}</span>}
             {addError && <span className="w-full text-sm text-bad-text">{addError}</span>}
           </form>
         )}
       </Card>
 
+      {canEdit && <FollowRequestsAdmin />}
+      {writable && !isAdmin && <AskToFollow />}
       {canEdit && me && <UsersSettings me={me} accounts={list} />}
       {me && !s?.demo && <OwnAccount me={me} />}
       <DisplaySettings />
     </div>
+  );
+}
+
+const inputClass = "h-8 rounded-lg border border-line bg-surface px-2.5 text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent";
+
+function ServerSelect({ value, onChange }: { value: Platform | "auto"; onChange: (value: Platform | "auto") => void }) {
+  const t = useT();
+  return (
+    <Select aria-label={t.settings.server} value={value} onChange={(e) => onChange(e.target.value as Platform | "auto")}>
+      <option value="auto">{t.settings.detectServer}</option>
+      {Object.entries(PLATFORMS).map(([id, p]) => (
+        <option key={id} value={id}>
+          {p.label}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/**
+ * A tracked account: its color (anyone it is shared with may change it, unless the admin locked it), and for the
+ * admin the lock, a private note and removal.
+ */
+function AccountRow({ account: a, isAdmin, writable }: { account: AccountDto; isAdmin: boolean; writable: boolean }) {
+  const t = useT();
+  const { remove } = useAccountMutations();
+  const [editingNote, setEditingNote] = useState(false);
+  const canEdit = isAdmin && writable;
+  return (
+    <li className="px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="relative">
+          <ProfileIcon id={a.profileIconId} size={36} />
+          <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
+            <AccountDot color={a.color} size={10} />
+          </span>
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">
+            {a.gameName}
+            <span className="text-ink-3">#{a.tagLine}</span>
+            <Badge className="ml-2">{PLATFORMS[a.platform]?.label ?? a.platform}</Badge>
+            <span className="ml-2 text-xs text-ink-3">{t.settings.level(a.summonerLevel)}</span>
+          </div>
+          <div className="tnum text-xs text-ink-2">
+            {t.settings.stored(a.matchesStored)}
+            {a.matchesPending ? t.settings.toFetch(a.matchesPending) : ""}
+            {a.backfillDone ? t.settings.historyComplete : t.settings.fetchingHistory}
+            {a.lastSyncAt ? t.settings.checked(timeAgo(a.lastSyncAt)) : ""}
+          </div>
+          {a.lastError && <div className="mt-0.5 text-xs text-bad-text">{a.lastError}</div>}
+        </div>
+        <div className="flex items-center gap-0.5">
+          {writable && (isAdmin || !a.colorLocked) && <ColorPicker account={a} />}
+          {!isAdmin && a.colorLocked && (
+            <span className="flex size-8 items-center justify-center text-ink-3" title={t.settings.colorLockedForYou}>
+              <Lock size={15} aria-hidden />
+              <span className="sr-only">{t.settings.colorLockedForYou}</span>
+            </span>
+          )}
+          {canEdit && <LockToggle account={a} />}
+          {canEdit && <NoteButton account={a} onClick={() => setEditingNote((v) => !v)} />}
+          {canEdit && (
+            <Button
+              variant="danger"
+              className="ml-1"
+              onClick={() => {
+                if (confirm(t.settings.confirmRemove(`${a.gameName}#${a.tagLine}`))) remove.mutate(a.puuid);
+              }}
+            >
+              <Trash2 size={14} /> {t.settings.remove}
+            </Button>
+          )}
+        </div>
+      </div>
+      {isAdmin && (
+        <div className="pl-12">
+          <AccountNote account={a} editing={editingNote} onDone={() => setEditingNote(false)} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** A request's state, in words and an icon, never color alone. */
+function RequestStatus({ request }: { request: FollowRequestDto }) {
+  const t = useT();
+  const Icon = request.status === "pending" ? ClockIcon : request.status === "approved" ? CheckCircle2 : XCircle;
+  return (
+    <Badge className={clsx(request.status === "approved" && "text-good-text", request.status === "declined" && "text-bad-text")}>
+      <Icon size={12} aria-hidden /> {t.requests.status[request.status]}
+    </Badge>
+  );
+}
+
+function RequestTitle({ request }: { request: FollowRequestDto }) {
+  const [name, tag] = request.riotId.split("#");
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="font-medium text-ink">
+        {name}
+        <span className="text-ink-3">#{tag}</span>
+      </span>
+      {request.platform !== "auto" && <Badge>{PLATFORMS[request.platform]?.label ?? request.platform}</Badge>}
+      <RequestStatus request={request} />
+    </div>
+  );
+}
+
+/** The admin's inbox: approving adds the account (or reuses it if already tracked) and shares it with whoever asked. */
+function FollowRequestsAdmin() {
+  const t = useT();
+  const requests = useFollowRequests(true);
+  const { approve, decline, remove } = useFollowRequestMutations();
+  const list = requests.data ?? [];
+  const waiting = list.filter((r) => r.status === "pending").length;
+  const error = approve.error ?? decline.error ?? remove.error;
+  return (
+    <Card>
+      <CardHeader title={t.requests.title} subtitle={t.requests.adminSubtitle} actions={waiting ? <Badge className="bg-accent-soft text-ink">{t.requests.waiting(waiting)}</Badge> : null} />
+      {requests.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.requests.none}</p>}
+      {!!list.length && (
+        <ul className="divide-y divide-line border-t border-line">
+          {list.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <RequestTitle request={r} />
+                <div className="text-xs text-ink-2">{t.requests.from(r.username, timeAgo(r.createdAt))}</div>
+                {r.message && <p className="mt-1 text-sm whitespace-pre-wrap text-ink-2">{r.message}</p>}
+              </div>
+              {r.status === "pending" ? (
+                <span className="flex gap-1">
+                  <Button variant="primary" disabled={approve.isPending} onClick={() => approve.mutate(r.id)}>
+                    <Check size={14} /> {approve.isPending && approve.variables === r.id ? t.requests.approving : t.requests.approve}
+                  </Button>
+                  <Button variant="ghost" disabled={decline.isPending} onClick={() => decline.mutate(r.id)}>
+                    <X size={14} /> {t.requests.decline}
+                  </Button>
+                </span>
+              ) : (
+                <Button variant="ghost" onClick={() => remove.mutate(r.id)}>
+                  <Trash2 size={14} /> {t.requests.remove}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p className="border-t border-line px-4 py-2 text-sm text-bad-text">{errorOf(t, error)}</p>}
+    </Card>
+  );
+}
+
+/** A member asks the admin to follow a player, and sees what became of their requests. */
+function AskToFollow() {
+  const t = useT();
+  const requests = useFollowRequests(true);
+  const { create, remove } = useFollowRequestMutations();
+  const [riotId, setRiotId] = useState("");
+  const [platform, setPlatform] = useState<Platform | "auto">("auto");
+  const [message, setMessage] = useState("");
+  const list = requests.data ?? [];
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    create.mutate(
+      { riotId, platform, message },
+      {
+        onSuccess: () => {
+          setRiotId("");
+          setMessage("");
+        },
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader title={t.requests.askTitle} subtitle={t.requests.askSubtitle} />
+      <form onSubmit={submit} className="space-y-2 px-4 pb-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <input value={riotId} onChange={(e) => setRiotId(e.target.value)} placeholder={t.settings.riotIdPlaceholder} aria-label={t.settings.riotIdPlaceholder} className={clsx(inputClass, "min-w-56 flex-1")} />
+          <ServerSelect value={platform} onChange={setPlatform} />
+        </div>
+        <input value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} placeholder={t.requests.messagePlaceholder} aria-label={t.requests.message} className={clsx(inputClass, "w-full")} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" type="submit" disabled={!riotId.includes("#") || create.isPending}>
+            <Send size={14} /> {create.isPending ? t.requests.sending : t.requests.send}
+          </Button>
+          {create.error && <span className="text-sm text-bad-text">{errorOf(t, create.error)}</span>}
+        </div>
+      </form>
+      {!!list.length && (
+        <div className="border-t border-line px-4 py-3">
+          <div className="mb-1.5 text-xs text-ink-2">{t.requests.mine}</div>
+          <ul className="space-y-2">
+            {list.map((r) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="min-w-0 flex-1">
+                  <RequestTitle request={r} />
+                  <div className="text-xs text-ink-3">{t.requests.sent(timeAgo(r.createdAt))}</div>
+                </div>
+                <Button variant="ghost" onClick={() => remove.mutate(r.id)}>
+                  {r.status === "pending" ? t.requests.withdraw : t.requests.remove}
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {remove.error && <p className="mt-1 text-sm text-bad-text">{errorOf(t, remove.error)}</p>}
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -218,7 +386,7 @@ function AccountChips({ accounts, selected, onToggle, disabled }: { accounts: Ac
               on ? "border-accent bg-accent-soft text-ink" : "border-line text-ink-3 hover:bg-surface-2 hover:text-ink-2",
             )}
           >
-            {on ? <AccountDot slot={a.colorSlot} /> : <span className="size-2 rounded-full border border-ink-3" aria-hidden />}
+            {on ? <AccountDot color={a.color} /> : <span className="size-2 rounded-full border border-ink-3" aria-hidden />}
             {a.gameName}
           </button>
         );

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
 import { useAccounts, useAuth, useLive, useMe, useStatus } from "../lib/api.ts";
-import { periodName, RANGES, useFilters, type RangeKey } from "../lib/filters.ts";
+import { periodName, RANGES, toggleAccount, useFilters, type RangeKey } from "../lib/filters.ts";
+import { AccountFilter } from "./AccountFilter.tsx";
 import { ChampionFilter } from "./ChampionFilter.tsx";
 import { ProfileIcon } from "./icons.tsx";
 import { LegalNotice } from "./LegalNotice.tsx";
@@ -74,13 +75,17 @@ export function Layout() {
   const { signOut } = useAuth();
   const [theme, setTheme] = useTheme();
   const liveSet = new Set((live.data ?? []).map((g) => g.puuid));
+  const all = (accounts.data ?? []).map((a) => a.puuid);
+  // Accounts no longer tracked (an old link, a removed account) do not count.
+  const picked = filters.accounts.filter((p) => all.includes(p));
+  const requests = status.data?.followRequests ?? 0;
   const showFilters = !pathname.startsWith("/settings") && !/^\/(matches|live)\/./.test(pathname);
   const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
   const ThemeIcon = theme === "system" ? Monitor : theme === "light" ? Sun : Moon;
 
   return (
     <div className="flex min-h-screen">
-      {/* The pages and accounts scroll between a fixed top and bottom, so settings and sign-out stay in reach with ten accounts. */}
+      {/* The pages and accounts scroll between a fixed top and bottom, so settings and sign-out stay in reach however many accounts there are. */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="flex shrink-0 items-center gap-2 px-5 pt-4 pb-4">
           <BarChart3 size={20} className="text-accent" />
@@ -107,19 +112,26 @@ export function Layout() {
           <div className="mt-6 mb-1.5 px-2.5 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">{t.nav.accounts}</div>
           <div className="space-y-0.5">
             <button
-              onClick={() => set({ account: null })}
-              className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", !filters.account ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
+              onClick={() => set({ accounts: [] })}
+              aria-pressed={!picked.length}
+              className={clsx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm", !picked.length ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}
             >
               <Users size={16} />
               {t.nav.allAccounts}
             </button>
             {accounts.data?.map((a) => (
-              <div key={a.puuid} className={clsx("flex items-center rounded-lg", filters.account === a.puuid ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
-                <button onClick={() => set({ account: a.puuid })} className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-sm">
+              <div key={a.puuid} className={clsx("flex items-center rounded-lg", picked.includes(a.puuid) ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
+                {/* A click keeps only this account; with Ctrl, Cmd or Shift it joins or leaves the selection. */}
+                <button
+                  onClick={(e) => set({ accounts: e.ctrlKey || e.metaKey || e.shiftKey ? toggleAccount(picked, a.puuid, all) : [a.puuid] })}
+                  aria-pressed={picked.includes(a.puuid)}
+                  title={t.nav.multiSelect}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left text-sm"
+                >
                   <span className="relative">
                     <ProfileIcon id={a.profileIconId} size={22} />
                     <span className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-surface">
-                      <AccountDot slot={a.colorSlot} size={8} />
+                      <AccountDot color={a.color} size={8} />
                     </span>
                   </span>
                   <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
@@ -146,7 +158,10 @@ export function Layout() {
           >
             <Settings size={16} />
             {t.nav.settings}
-            {status.data && !status.data.demo && status.data.queue.pending > 0 && <span className="tnum ml-auto text-xs text-ink-3">{t.nav.toFetch(status.data.queue.pending)}</span>}
+            <span className="ml-auto flex items-center gap-2">
+              {status.data && !status.data.demo && status.data.queue.pending > 0 && <span className="tnum text-xs text-ink-3">{t.nav.toFetch(status.data.queue.pending)}</span>}
+              {requests > 0 && <RequestsBadge count={requests} />}
+            </span>
           </NavLink>
           <label className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink">
             <Languages size={16} />
@@ -172,7 +187,7 @@ export function Layout() {
       </aside>
 
       <main className="min-w-0 flex-1">
-        <MobileNav search={search} themeLabel={t.theme.label(t.theme[theme])} ThemeIcon={ThemeIcon} onTheme={() => setTheme(nextTheme[theme])} />
+        <MobileNav search={search} themeLabel={t.theme.label(t.theme[theme])} ThemeIcon={ThemeIcon} onTheme={() => setTheme(nextTheme[theme])} requests={requests} />
         {showFilters && <FilterBar />}
         <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-6">
           <Outlet />
@@ -184,7 +199,7 @@ export function Layout() {
 }
 
 /** Below the sidebar's width: the pages in a scrolling row, then the language and the theme (the sidebar's other settings live in Settings). */
-function MobileNav({ search, themeLabel, ThemeIcon, onTheme }: { search: string; themeLabel: string; ThemeIcon: typeof Monitor; onTheme: () => void }) {
+function MobileNav({ search, themeLabel, ThemeIcon, onTheme, requests }: { search: string; themeLabel: string; ThemeIcon: typeof Monitor; onTheme: () => void; requests: number }) {
   const t = useT();
   return (
     <nav className="flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 lg:hidden">
@@ -197,6 +212,7 @@ function MobileNav({ search, themeLabel, ThemeIcon, onTheme }: { search: string;
         >
           <Icon size={15} />
           {t.nav[key]}
+          {key === "settings" && requests > 0 && <RequestsBadge count={requests} />}
         </NavLink>
       ))}
       <LanguageSelect short className="ml-auto shrink-0 rounded-lg bg-transparent px-2 py-1.5 text-sm text-ink-2 outline-none" />
@@ -204,6 +220,17 @@ function MobileNav({ search, themeLabel, ThemeIcon, onTheme }: { search: string;
         <ThemeIcon size={16} />
       </button>
     </nav>
+  );
+}
+
+/** The admin's follow requests waiting for an answer: a number, and its meaning for screen readers. */
+function RequestsBadge({ count }: { count: number }) {
+  const t = useT();
+  return (
+    <span title={t.requests.waiting(count)} className="tnum rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-white">
+      {count}
+      <span className="sr-only"> {t.requests.waiting(count)}</span>
+    </span>
   );
 }
 
@@ -239,14 +266,7 @@ function FilterBar() {
             )}
           </>
         )}
-        <Select aria-label={t.filters.account} value={filters.account ?? ""} onChange={(e) => set({ account: e.target.value || null })}>
-          <option value="">{t.nav.allAccounts}</option>
-          {accounts.data?.map((a) => (
-            <option key={a.puuid} value={a.puuid}>
-              {a.gameName}#{a.tagLine}
-            </option>
-          ))}
-        </Select>
+        <AccountFilter />
         <Select aria-label={t.filters.queue} value={filters.queue} onChange={(e) => set({ queue: e.target.value as QueueGroup })}>
           {(Object.keys(QUEUE_GROUPS) as QueueGroup[]).map((value) => (
             <option key={value} value={value}>

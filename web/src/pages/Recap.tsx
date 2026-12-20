@@ -134,7 +134,7 @@ export function Recap() {
                     <span className="min-w-0 flex-1">
                       <span className="block text-ink">{t.recap.record[key]}</span>
                       <span className="flex items-center gap-1.5 text-xs text-ink-2">
-                        {account && byPuuid.size > 1 && <AccountDot slot={account.colorSlot} />}
+                        {account && byPuuid.size > 1 && <AccountDot color={account.color} />}
                         {championName(statics, rec.row.championId)} · {date(rec.row.start)} · {rec.row.kills}/{rec.row.deaths}/{rec.row.assists}
                       </span>
                     </span>
@@ -211,7 +211,7 @@ export function Recap() {
               {journeys.map(({ account, first, last }) => (
                 <li key={account!.puuid} className="px-4 py-2 text-sm">
                   <div className="flex items-center gap-2 text-xs text-ink-2">
-                    <AccountDot slot={account!.colorSlot} />
+                    <AccountDot color={account!.color} />
                     {account!.gameName}#{account!.tagLine}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-ink">

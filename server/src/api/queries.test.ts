@@ -106,7 +106,7 @@ describe("matchDetail", () => {
     const players = Array.from({ length: 10 }, (_, i) => participant(i + 1));
     Object.assign(players[0], { magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12, notAStat: 5 });
     storeMatch(db, match({}, players));
-    const detail = matchDetail(db, "EUW1_1", new Map([["puuid-1", 1]]))!;
+    const detail = matchDetail(db, "EUW1_1", new Map([["puuid-1", "s1"]]))!;
     const stats = detail.participants[0].stats;
     expect(stats).toMatchObject({ kills: players[0].kills, totalDamageDealtToChampions: 15_000, magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12 });
     expect(stats).not.toHaveProperty("notAStat");

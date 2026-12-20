@@ -103,7 +103,7 @@ function PlayerLine({
           <div className="flex items-center gap-1.5 text-[11px] text-ink-2">
             {showAccount && account && (
               <>
-                <AccountDot slot={account.colorSlot} />
+                <AccountDot color={account.color} />
                 <span className="truncate">{account.gameName}</span>
               </>
             )}

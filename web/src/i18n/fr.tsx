@@ -1,4 +1,3 @@
-import { MAX_ACCOUNTS } from "@los/shared";
 import { int } from "../lib/format.ts";
 import type { Messages } from "./en.tsx";
 
@@ -83,6 +82,7 @@ export const fr: Messages = {
     settings: "Paramètres",
     accounts: "Comptes",
     allAccounts: "Tous les comptes",
+    multiSelect: "Ctrl, Cmd ou Maj + clic pour en choisir plusieurs",
     live: "En jeu",
     demo: "Démo",
     toFetch: (n) => `${int(n)} à récupérer`,
@@ -91,7 +91,9 @@ export const fr: Messages = {
   filters: {
     dateRange: "Période",
     ranges: { "7d": "7 jours", "30d": "30 jours", "90d": "90 jours", "1y": "1 an", all: "Tout" },
-    account: "Compte",
+    accounts: "Comptes",
+    accountCount: (n) => count(n, "compte", "comptes"),
+    onlyThis: "Seulement celui-ci",
     queue: "File",
     role: "Rôle",
     allRoles: "Tous les rôles",
@@ -222,11 +224,11 @@ export const fr: Messages = {
     noAccounts: "Aucun compte suivi pour l'instant",
     noAccountsNoKey: (settings) => (
       <>
-        Ajoutez votre clé d'API Riot dans <code>.env</code> (<code>RIOT_API_KEY=…</code>) et redémarrez le serveur, puis ajoutez jusqu'à {MAX_ACCOUNTS} comptes dans {settings}.
+        Ajoutez votre clé d'API Riot dans <code>.env</code> (<code>RIOT_API_KEY=…</code>) et redémarrez le serveur, puis ajoutez les comptes à suivre dans {settings}.
         Envie de jeter un œil d'abord ? Lancez <code>bun run demo</code>.
       </>
     ),
-    noAccountsBody: (settings) => <>Ajoutez jusqu'à {MAX_ACCOUNTS} comptes dans {settings}. Leur historique est récupéré en arrière-plan.</>,
+    noAccountsBody: (settings) => <>Ajoutez les comptes à suivre dans {settings}. Leur historique est récupéré en arrière-plan.</>,
     timePlayed: "Temps de jeu",
     minPerGame: (n) => `${int(n)} min par partie`,
     csPerMinute: "CS par minute",
@@ -603,7 +605,7 @@ export const fr: Messages = {
     patchData: (version) => `Données du patch ${version}`,
     notLoaded: "Non chargé",
     rateLimits: "Utilisation des limites de requêtes, par hôte",
-    accounts: (n, max) => `Comptes (${n}/${max})`,
+    accounts: (n) => `Comptes (${int(n)})`,
     accountsSubtitle: "Chaque compte garde sa couleur partout dans l'application",
     syncNow: "Synchroniser",
     level: (n) => `niveau ${n}`,
@@ -619,9 +621,42 @@ export const fr: Messages = {
     detectServer: "Détecter le serveur",
     adding: "Ajout…",
     add: "Ajouter le compte",
-    full: "Retirez un compte pour en ajouter un autre.",
-    sharedSubtitle: "Les comptes que l'admin partage avec vous",
+    sharedSubtitle: "Les comptes que l'admin partage avec vous ; changez leur couleur, sauf si l'admin l'a verrouillée",
     noneShared: "L'admin n'a encore partagé aucun compte avec vous.",
+    color: (name) => `Couleur de ${name}`,
+    customColor: "Couleur personnalisée",
+    lockColor: "Verrouiller la couleur",
+    unlockColor: "Déverrouiller la couleur",
+    colorLockedHint: "Verrouillée : les membres ne peuvent plus la changer",
+    colorLockedForYou: "Couleur verrouillée par l'admin",
+    note: "Note",
+    noteLabel: (name) => `Votre note sur ${name}`,
+    notePlaceholder: "Vous seul voyez cette note",
+    editNote: "Enregistrer la note",
+    cancel: "Annuler",
+    palette: ["Bleu", "Orange", "Turquoise", "Ambre", "Rose", "Vert", "Violet", "Rouge"],
+  },
+
+  requests: {
+    title: "Demandes de suivi",
+    adminSubtitle: "Les joueurs que des membres vous demandent de suivre. Approuver ajoute le compte et le partage avec qui l'a demandé.",
+    askTitle: "Demander à suivre un joueur",
+    askSubtitle: "Une fois la demande approuvée par l'admin, le compte est ajouté et partagé avec vous.",
+    message: "Message pour l'admin",
+    messagePlaceholder: "Facultatif : de qui s'agit-il ?",
+    send: "Envoyer la demande",
+    sending: "Envoi…",
+    none: "Aucune demande en attente.",
+    mine: "Vos demandes",
+    from: (name, ago) => `de ${name} · ${ago}`,
+    sent: (ago) => `envoyée ${ago}`,
+    approve: "Approuver",
+    approving: "Ajout…",
+    decline: "Refuser",
+    withdraw: "Retirer",
+    remove: "Effacer",
+    status: { pending: "En attente", approved: "Approuvée", declined: "Refusée" },
+    waiting: (n) => count(n, "demande en attente", "demandes en attente"),
   },
 
   auth: {
@@ -698,7 +733,11 @@ export const fr: Messages = {
 
   errors: {
     invalidRiotId: () => "Utilisez le Riot ID complet, par exemple « Nom#EUW ».",
-    tooManyAccounts: (p) => `Vous pouvez suivre jusqu'à ${p.max} comptes.`,
+    invalidColor: () => "Choisissez une couleur de la palette ou une couleur personnalisée.",
+    colorLocked: () => "L'admin a verrouillé cette couleur.",
+    requestNotFound: () => "Cette demande n'existe plus.",
+    requestDecided: () => "Cette demande a déjà reçu une réponse.",
+    tooManyRequests: (p) => `Vous pouvez avoir ${p.max} demandes en attente à la fois.`,
     accountNotFound: (p) => `Aucun compte Riot nommé ${p.riotId}.`,
     alreadyTracked: () => "Ce compte est déjà suivi.",
     serverNotDetected: () => "Impossible de détecter le serveur : choisissez-le dans la liste.",

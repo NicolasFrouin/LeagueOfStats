@@ -10,7 +10,7 @@ import { ChampionIcon } from "./icons.tsx";
 import { AccountDot } from "./ui.tsx";
 
 /** "Now playing": one strip per tracked account currently in a game (spectator-v5). */
-export function LiveBanner({ account }: { account: string | null }) {
+export function LiveBanner({ accounts: picked }: { accounts: string[] }) {
   const t = useT();
   const live = useLive();
   const accounts = useAccounts();
@@ -22,7 +22,7 @@ export function LiveBanner({ account }: { account: string | null }) {
     return () => clearInterval(timer);
   }, []);
 
-  const games = (live.data ?? []).filter((g) => !account || g.puuid === account);
+  const games = (live.data ?? []).filter((g) => !picked.length || picked.includes(g.puuid));
   if (!games.length) return null;
 
   return (
@@ -39,7 +39,7 @@ export function LiveBanner({ account }: { account: string | null }) {
             <ChampionIcon id={g.championId} size={36} className="rounded-lg" />
             <div>
               <div className="flex items-center gap-1.5 text-sm font-semibold">
-                <AccountDot slot={a?.colorSlot} />
+                <AccountDot color={a?.color} />
                 {a?.gameName ?? t.live.account} · {championName(statics, g.championId)}
               </div>
               <div className="text-xs text-ink-2">

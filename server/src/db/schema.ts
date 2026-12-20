@@ -8,7 +8,12 @@ export const accounts = sqliteTable("accounts", {
   platform: text("platform").notNull(),
   profileIconId: integer("profile_icon_id").notNull().default(0),
   summonerLevel: integer("summoner_level").notNull().default(0),
-  colorSlot: integer("color_slot").notNull(),
+  /** A palette color ("s1"…"s8", which follow the light or dark theme) or a custom "#rrggbb"; everyone sees the same. */
+  color: text("color").notNull().default("s1"),
+  /** Set by the admin: members can no longer change the color. */
+  colorLocked: integer("color_locked", { mode: "boolean" }).notNull().default(false),
+  /** The admin's own note on this account; members never see it. */
+  note: text("note").notNull().default(""),
   addedAt: integer("added_at").notNull(),
   lastSyncAt: integer("last_sync_at"),
   backfillCursor: integer("backfill_cursor").notNull().default(0),
@@ -267,4 +272,23 @@ export const invites = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
   },
   (t) => [index("invites_user_idx").on(t.userId)],
+);
+
+/** A member asking the admin to track a Riot account; approving it adds the account (if needed) and shares it with them. */
+export const followRequests = sqliteTable(
+  "follow_requests",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    riotId: text("riot_id").notNull(),
+    /** A platform id, or "auto" to let the server find it. */
+    platform: text("platform").notNull(),
+    message: text("message").notNull().default(""),
+    status: text("status", { enum: ["pending", "approved", "declined"] }).notNull().default("pending"),
+    createdAt: integer("created_at").notNull(),
+    decidedAt: integer("decided_at"),
+  },
+  (t) => [index("follow_requests_user_idx").on(t.userId)],
 );

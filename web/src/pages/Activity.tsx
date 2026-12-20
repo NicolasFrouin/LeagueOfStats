@@ -82,7 +82,7 @@ export function Activity() {
                 return (
                   <div key={`${s.puuid}-${s.start}`} className="flex flex-wrap items-center gap-4 px-4 py-2.5 text-sm">
                     <span className="flex w-44 items-center gap-2 text-ink">
-                      <AccountDot slot={byPuuid.get(s.puuid)?.colorSlot} />
+                      <AccountDot color={byPuuid.get(s.puuid)?.color} />
                       {dateTime(s.start)}
                     </span>
                     <span className="tnum w-32 text-ink-2">

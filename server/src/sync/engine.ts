@@ -1,4 +1,4 @@
-import { isPlatform, MAX_ACCOUNTS, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
+import { isPlatform, PALETTE_COLORS, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { accounts, mastery, masterySnapshots, matches, matchQueue, participants } from "../db/schema.ts";
@@ -316,16 +316,16 @@ export class SyncEngine {
     return true;
   }
 
-  async addAccount(riotId: string, requested: Platform | "auto") {
+  /** Tracks a Riot account and returns its puuid. With `reuse`, an account already tracked is returned instead of refused. */
+  async addAccount(riotId: string, requested: Platform | "auto", { reuse = false } = {}) {
     const [gameName, tagLine] = riotId.split("#").map((s) => s.trim());
     if (!gameName || !tagLine) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
-    const count = this.db.select({ n: sql<number>`count(*)` }).from(accounts).get()?.n ?? 0;
-    if (count >= MAX_ACCOUNTS) throw new UserError("tooManyAccounts", `You can track up to ${MAX_ACCOUNTS} accounts.`, { max: MAX_ACCOUNTS });
 
     const lookupPlatform: Platform = requested === "auto" ? "euw1" : requested;
     const riotAccount = await this.riot.accountByRiotId(lookupPlatform, gameName, tagLine);
     if (!riotAccount) throw new UserError("accountNotFound", `No Riot account named ${gameName}#${tagLine}.`, { riotId: `${gameName}#${tagLine}` });
     if (this.db.select().from(accounts).where(eq(accounts.puuid, riotAccount.puuid)).get()) {
+      if (reuse) return riotAccount.puuid;
       throw new UserError("alreadyTracked", "This account is already tracked.");
     }
 
@@ -337,8 +337,10 @@ export class SyncEngine {
         server: PLATFORMS[platform].label,
       });
 
-    const used = new Set(this.db.select({ slot: accounts.colorSlot }).from(accounts).all().map((r) => r.slot));
-    const colorSlot = Array.from({ length: MAX_ACCOUNTS }, (_, i) => i + 1).find((slot) => !used.has(slot)) ?? 1;
+    // The palette color fewest accounts have, the first one on a tie: no two accounts share one until all eight are taken.
+    const uses = new Map<string, number>(PALETTE_COLORS.map((c) => [c, 0]));
+    for (const { color } of this.db.select({ color: accounts.color }).from(accounts).all()) if (uses.has(color)) uses.set(color, uses.get(color)! + 1);
+    const color = PALETTE_COLORS.reduce((best, c) => (uses.get(c)! < uses.get(best)! ? c : best));
 
     this.db
       .insert(accounts)
@@ -349,7 +351,7 @@ export class SyncEngine {
         platform,
         profileIconId: summoner.profileIconId,
         summonerLevel: summoner.summonerLevel,
-        colorSlot,
+        color,
         addedAt: Date.now(),
         backfillDone: !this.options.backfill,
       })

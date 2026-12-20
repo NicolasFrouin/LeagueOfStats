@@ -1,4 +1,4 @@
-import { MAX_ACCOUNTS, type ErrorCode, type ParticipantStatGroup, type ParticipantStatKey, type Ping, type Position, type QueueGroup, type Tier } from "@los/shared";
+import { type ErrorCode, type ParticipantStatGroup, type ParticipantStatKey, type Ping, type Position, type QueueGroup, type Tier } from "@los/shared";
 import type { Clock, DateFormat } from "../lib/format.ts";
 import type { ReactNode } from "react";
 import { int } from "../lib/format.ts";
@@ -83,6 +83,7 @@ export const en = {
     settings: "Settings",
     accounts: "Accounts",
     allAccounts: "All accounts",
+    multiSelect: "Ctrl, Cmd or Shift-click to pick several",
     live: "Live",
     demo: "Demo",
     toFetch: (n: number) => `${int(n)} to fetch`,
@@ -91,7 +92,9 @@ export const en = {
   filters: {
     dateRange: "Date range",
     ranges: { "7d": "7 days", "30d": "30 days", "90d": "90 days", "1y": "1 year", all: "All time" },
-    account: "Account",
+    accounts: "Accounts",
+    accountCount: (n: number) => count(n, "account", "accounts"),
+    onlyThis: "Only this one",
     queue: "Queue",
     role: "Role",
     allRoles: "All roles",
@@ -224,11 +227,11 @@ export const en = {
     noAccounts: "No account tracked yet",
     noAccountsNoKey: (settings: ReactNode) => (
       <>
-        Add your Riot API key to <code>.env</code> (<code>RIOT_API_KEY=…</code>) and restart the server, then add up to {MAX_ACCOUNTS} accounts in {settings}. Want to look
+        Add your Riot API key to <code>.env</code> (<code>RIOT_API_KEY=…</code>) and restart the server, then add the accounts to follow in {settings}. Want to look
         around first? Run <code>bun run demo</code>.
       </>
     ),
-    noAccountsBody: (settings: ReactNode) => <>Add up to {MAX_ACCOUNTS} accounts in {settings}. Their history is fetched in the background.</>,
+    noAccountsBody: (settings: ReactNode) => <>Add the accounts to follow in {settings}. Their history is fetched in the background.</>,
     timePlayed: "Time played",
     minPerGame: (n: number) => `${int(n)} min per game`,
     csPerMinute: "CS per minute",
@@ -606,7 +609,7 @@ export const en = {
     patchData: (version: string) => `Patch data ${version}`,
     notLoaded: "Not loaded",
     rateLimits: "Rate limit use, per routing host",
-    accounts: (n: number, max: number) => `Accounts (${n}/${max})`,
+    accounts: (n: number) => `Accounts (${int(n)})`,
     accountsSubtitle: "Each account keeps its color everywhere in the app",
     syncNow: "Sync now",
     level: (n: number) => `level ${n}`,
@@ -622,9 +625,42 @@ export const en = {
     detectServer: "Detect server",
     adding: "Adding…",
     add: "Add account",
-    full: "Remove an account to add another.",
-    sharedSubtitle: "The accounts the admin shares with you",
+    sharedSubtitle: "The accounts the admin shares with you; change their color unless the admin locked it",
     noneShared: "The admin has not shared any account with you yet.",
+    color: (name: string) => `Color of ${name}`,
+    customColor: "Custom color",
+    lockColor: "Lock the color",
+    unlockColor: "Unlock the color",
+    colorLockedHint: "Locked: members cannot change it",
+    colorLockedForYou: "Color locked by the admin",
+    note: "Note",
+    noteLabel: (name: string) => `Your note on ${name}`,
+    notePlaceholder: "Only you see this note",
+    editNote: "Save the note",
+    cancel: "Cancel",
+    palette: ["Blue", "Orange", "Teal", "Amber", "Pink", "Green", "Purple", "Red"],
+  },
+
+  requests: {
+    title: "Follow requests",
+    adminSubtitle: "Players members asked you to follow. Approving adds the account and shares it with whoever asked.",
+    askTitle: "Ask to follow a player",
+    askSubtitle: "Once the admin approves, the account is added and shared with you.",
+    message: "Message for the admin",
+    messagePlaceholder: "Optional: who is it?",
+    send: "Send the request",
+    sending: "Sending…",
+    none: "No request waiting.",
+    mine: "Your requests",
+    from: (name: string, ago: string) => `from ${name} · ${ago}`,
+    sent: (ago: string) => `sent ${ago}`,
+    approve: "Approve",
+    approving: "Adding…",
+    decline: "Decline",
+    withdraw: "Withdraw",
+    remove: "Remove",
+    status: { pending: "Waiting", approved: "Approved", declined: "Declined" },
+    waiting: (n: number) => count(n, "request waiting", "requests waiting"),
   },
 
   auth: {
@@ -701,7 +737,11 @@ export const en = {
 
   errors: {
     invalidRiotId: () => 'Use the full Riot ID, like "Name#EUW".',
-    tooManyAccounts: (p) => `You can track up to ${p.max} accounts.`,
+    invalidColor: () => "Pick a palette color or a custom one.",
+    colorLocked: () => "The admin locked this color.",
+    requestNotFound: () => "This request no longer exists.",
+    requestDecided: () => "This request was already answered.",
+    tooManyRequests: (p) => `You can have ${p.max} requests waiting at once.`,
     accountNotFound: (p) => `No Riot account named ${p.riotId}.`,
     alreadyTracked: () => "This account is already tracked.",
     serverNotDetected: () => "Could not detect the server: pick it in the list.",

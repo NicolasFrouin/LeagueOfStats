@@ -84,7 +84,7 @@ describe("SyncEngine", () => {
     const t = setup([]);
     cleanup = t.restore;
     await t.engine.addAccount("Player3#EUW", "auto");
-    expect(t.account()).toMatchObject({ puuid: ME, platform: "euw1", colorSlot: 1, gameName: "Player3" });
+    expect(t.account()).toMatchObject({ puuid: ME, platform: "euw1", color: "s1", gameName: "Player3" });
     await expect(t.engine.addAccount("Player3#EUW", "auto")).rejects.toThrow("already tracked");
   });
 

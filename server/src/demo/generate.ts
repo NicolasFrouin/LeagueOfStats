@@ -216,7 +216,10 @@ type Role = (typeof ROLES)[number];
 interface DemoAccount {
   puuid: string;
   gameName: string;
-  colorSlot: number;
+  /** Order of addition; also picks the palette color and the profile icon. */
+  order: number;
+  /** The admin's note, to show what notes look like. */
+  note: string;
   roles: [Role, number][];
   pool: Partial<Record<Role, [string, number, number][]>>; // [champion key, weight, base win rate]
   ladder: number;
@@ -229,7 +232,8 @@ const DEMO: DemoAccount[] = [
   {
     puuid: "demo-puuid-mid",
     gameName: "Demo Mid",
-    colorSlot: 1,
+    order: 1,
+    note: "Main account.",
     roles: [["MIDDLE", 7], ["TOP", 2], ["UTILITY", 1]],
     pool: {
       MIDDLE: [["Ahri", 6, 0.56], ["Syndra", 4, 0.52], ["Viktor", 3, 0.49], ["Yasuo", 2, 0.44], ["Orianna", 2, 0.53]],
@@ -244,7 +248,8 @@ const DEMO: DemoAccount[] = [
   {
     puuid: "demo-puuid-jungle",
     gameName: "Demo Jungle",
-    colorSlot: 2,
+    order: 2,
+    note: "Plays ranked only, mostly evenings.",
     roles: [["JUNGLE", 8], ["TOP", 1]],
     pool: {
       JUNGLE: [["LeeSin", 5, 0.51], ["Viego", 4, 0.54], ["Kayn", 3, 0.5], ["Nidalee", 1, 0.42], ["Vi", 3, 0.55]],
@@ -258,7 +263,8 @@ const DEMO: DemoAccount[] = [
   {
     puuid: "demo-puuid-support",
     gameName: "Demo Support",
-    colorSlot: 3,
+    order: 3,
+    note: "",
     roles: [["UTILITY", 6], ["BOTTOM", 4]],
     pool: {
       UTILITY: [["Thresh", 5, 0.53], ["Nautilus", 4, 0.55], ["Lulu", 2, 0.5], ["Pyke", 2, 0.46]],
@@ -667,10 +673,11 @@ async function main() {
         gameName: a.gameName,
         tagLine: "DEMO",
         platform: "euw1",
-        profileIconId: [588, 4568, 5370][a.colorSlot - 1],
+        profileIconId: [588, 4568, 5370][a.order - 1],
         summonerLevel: int(180, 520),
-        colorSlot: a.colorSlot,
-        addedAt: now - DAYS * 86_400_000 + a.colorSlot,
+        color: `s${a.order}`,
+        note: a.note,
+        addedAt: now - DAYS * 86_400_000 + a.order,
         lastSyncAt: now,
         backfillDone: true,
       })

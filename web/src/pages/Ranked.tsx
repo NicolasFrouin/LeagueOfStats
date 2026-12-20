@@ -41,7 +41,7 @@ export function Ranked() {
   const series = (ranked.data?.accounts ?? [])
     .map((r) => ({ account: byPuuid.get(r.puuid), points: (r.history[queue] ?? []).filter((p) => inPeriod(p.t, period)) }))
     .filter((x): x is { account: AccountDto; points: typeof x.points } => !!x.account && x.points.length > 1)
-    .map((x) => ({ puuid: x.account.puuid, name: x.account.gameName, colorSlot: x.account.colorSlot, points: x.points }));
+    .map((x) => ({ puuid: x.account.puuid, name: x.account.gameName, color: x.account.color, points: x.points }));
 
   return (
     <div className="space-y-4">
@@ -59,7 +59,7 @@ export function Ranked() {
           return (
             <Card key={r.puuid} className="px-4 py-3">
               <div className="flex items-center gap-2 text-sm text-ink-2">
-                <AccountDot slot={a.colorSlot} />
+                <AccountDot color={a.color} />
                 {a.gameName}#{a.tagLine}
               </div>
               {entry ? (
@@ -126,7 +126,7 @@ export function Ranked() {
                     </td>
                     <td className="text-ink-2">
                       <span className="inline-flex items-center gap-1.5">
-                        <AccountDot slot={byPuuid.get(g.puuid)?.colorSlot} />
+                        <AccountDot color={byPuuid.get(g.puuid)?.color} />
                         {byPuuid.get(g.puuid)?.gameName}
                       </span>
                     </td>

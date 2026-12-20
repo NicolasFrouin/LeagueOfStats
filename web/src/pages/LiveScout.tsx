@@ -56,7 +56,7 @@ export function LiveScout() {
         title={t.scout.title}
         subtitle={
           <span className="inline-flex flex-wrap items-center gap-1.5">
-            <AccountDot slot={account?.colorSlot} />
+            <AccountDot color={account?.color} />
             {account?.gameName ?? t.live.account} · {championName(statics, game.championId)} · {queueName(t, statics, game.queueId, game.gameMode)} ·{" "}
             <span className="tnum">{game.gameStartTime ? clock((now - game.gameStartTime) / 1000) : t.live.loading}</span>
           </span>
@@ -117,7 +117,7 @@ export function LiveScout() {
                 </thead>
                 <tbody>
                   {members.map((p, i) => (
-                    <PlayerRow key={`${p.puuid}-${i}`} player={p} self={p.puuid === game.puuid} ally={teamId === myTeam} slot={accounts.data?.find((a) => a.puuid === p.puuid)?.colorSlot} />
+                    <PlayerRow key={`${p.puuid}-${i}`} player={p} self={p.puuid === game.puuid} ally={teamId === myTeam} color={accounts.data?.find((a) => a.puuid === p.puuid)?.color} />
                   ))}
                 </tbody>
               </table>
@@ -129,7 +129,7 @@ export function LiveScout() {
   );
 }
 
-function PlayerRow({ player: p, self, ally, slot }: { player: LiveScoutPlayerDto; self: boolean; ally: boolean; slot?: number }) {
+function PlayerRow({ player: p, self, ally, color }: { player: LiveScoutPlayerDto; self: boolean; ally: boolean; color?: string }) {
   const t = useT();
   const { data: statics } = useStatic();
   const [gameName, tagLine] = p.riotId.split("#");
@@ -152,7 +152,7 @@ function PlayerRow({ player: p, self, ally, slot }: { player: LiveScoutPlayerDto
           ) : null}
           <span className="min-w-0">
             <span className="flex items-center gap-1.5 truncate">
-              {p.tracked && <AccountDot slot={slot} />}
+              {p.tracked && <AccountDot color={color} />}
               <span className="truncate font-medium text-ink">{gameName || t.scout.bot}</span>
               {tagLine && <span className="text-ink-3">#{tagLine}</span>}
             </span>

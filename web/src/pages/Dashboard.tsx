@@ -79,14 +79,14 @@ export function Dashboard() {
     .map((x) => ({
       puuid: x.account.puuid,
       name: x.account.gameName,
-      colorSlot: x.account.colorSlot,
+      color: x.account.color,
       points: x.points.filter((p) => inPeriod(p.t, periodOf(filters))),
     }))
     .filter((x) => x.points.length > 1);
 
   return (
     <div className="space-y-4">
-      <LiveBanner account={filters.account} />
+      <LiveBanner accounts={filters.accounts} />
 
       {!rows.length ? (
         <Card>

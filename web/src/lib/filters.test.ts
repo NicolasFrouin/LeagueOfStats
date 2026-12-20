@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { inPeriod, periodOf, rangeStart, toApiQuery, type UiFilters } from "./filters.ts";
+import { inPeriod, periodOf, rangeStart, toApiQuery, toggleAccount, type UiFilters } from "./filters.ts";
 
-const filters = (patch: Partial<UiFilters> = {}): UiFilters => ({ account: null, queue: "all", range: "90d", zoom: null, champions: [], role: null, ...patch });
+const filters = (patch: Partial<UiFilters> = {}): UiFilters => ({ accounts: [], queue: "all", range: "90d", zoom: null, champions: [], role: null, ...patch });
 
 describe("zoomed period", () => {
   const zoom = { from: 1_700_000_000_000, to: 1_700_600_000_000 };
@@ -27,5 +27,30 @@ describe("zoomed period", () => {
     expect(inPeriod(zoom.from, zoom)).toBe(true);
     expect(inPeriod(zoom.to, zoom)).toBe(false);
     expect(inPeriod(0, { from: null, to: null })).toBe(true);
+  });
+});
+
+describe("account selection", () => {
+  const all = ["a", "b", "c"];
+
+  test("several accounts go to the API as one list", () => {
+    expect(toApiQuery(filters({ accounts: ["a", "c"], range: "all" }))).toBe("accounts=a%2Cc");
+    expect(toApiQuery(filters({ range: "all" }))).toBe("");
+  });
+
+  test("unticking one of every account keeps the others", () => {
+    expect(toggleAccount([], "b", all)).toEqual(["a", "c"]);
+  });
+
+  test("ticking the last one left out goes back to every account", () => {
+    expect(toggleAccount(["a", "c"], "b", all)).toEqual([]);
+  });
+
+  test("the last ticked account stays ticked", () => {
+    expect(toggleAccount(["a"], "a", all)).toEqual(["a"]);
+  });
+
+  test("accounts no longer tracked are dropped", () => {
+    expect(toggleAccount(["gone", "a"], "b", all)).toEqual(["a", "b"]);
   });
 });

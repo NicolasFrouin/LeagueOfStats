@@ -1,6 +1,6 @@
 # LeagueOfStats
 
-A self-hosted League of Legends stats tracker for up to 10 accounts, in the spirit of
+A self-hosted League of Legends stats tracker for the accounts you and your friends play on, in the spirit of
 [your_spotify](https://github.com/Yooooomi/your_spotify): it polls the Riot API, keeps every game
 locally, and shows your history as dashboards. For personal use, with a Riot Personal API Key.
 
@@ -54,8 +54,10 @@ next to it). It publishes no port: put your own reverse proxy in front, or add
 
 Register a **personal** product on [developer.riotgames.com](https://developer.riotgames.com) to
 get a Personal API Key: it does not expire and allows 20 requests/second and 100 requests/2 minutes,
-which is plenty for 10 accounts. A development key works too, but expires every 24 hours; when it
-does, the app pauses, and you restart it with the new key.
+which is plenty for a group of friends. There is no limit on how many accounts the app follows: each
+one costs a few requests per poll, and the rate limiter spreads them out, so very many accounts only
+make each round slower. A development key works too, but expires every 24 hours; when it does, the
+app pauses, and you restart it with the new key.
 
 Backfilling history costs 2 requests per game (match + timeline), about 1,500 games an hour.
 
@@ -109,8 +111,10 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Map**: where you get kills and die, grouped into hexagonal zones (size for how many, color for the
   share of kills) or as single points; a single game starts as points.
 
-The filter bar (date range, account, queue, role, champions) applies to every page and lives in the
-URL, so any view can be bookmarked. Pick one or several champions in its champion picker (most
+The filter bar (date range, accounts, queue, role, champions) applies to every page and lives in the
+URL, so any view can be bookmarked. Its account picker starts with every account ticked: untick the
+ones to leave out, or keep "only this one". In the sidebar, a click on an account keeps only that
+one, and Ctrl, Cmd or Shift-click adds it to (or takes it out of) the selection. Pick one or several champions in its champion picker (most
 played first, with a search), or from a champion's own page: every page then shows only the games
 on those champions. The recap swaps the date range for a year.
 
@@ -129,6 +133,18 @@ Everyone signs in with a username and password. The first account is the **admin
 from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start (on Coolify, the generated
 `SERVICE_USER_BASICAUTH` / `SERVICE_PASSWORD_BASICAUTH`), or, when those are empty, by the first
 person to open the app. Only the admin adds or removes League accounts and invites people.
+
+Each League account has one color, the same for everyone, on every chart and list. It is one of
+eight palette colors (they adapt to the light and dark themes) or any custom color, picked in
+**Settings › Accounts**. Anyone the account is shared with can change it, unless the admin locked
+it. The admin can also keep a private **note** on each account: members never see it, not even
+through the API.
+
+Members can **ask the admin to follow a player**: in Settings they enter a Riot ID (and the server,
+or let it be detected) with an optional message, and see whether it is waiting, approved or
+declined (up to 5 waiting at once). The admin sees the requests in **Settings › Follow requests**,
+with a count on the Settings link. Approving adds the account (or reuses it if it is already
+followed) and shares it with whoever asked; declining or removing a request changes nothing else.
 
 People join by invitation: in **Settings › Users**, the admin picks which League accounts the person
 will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and

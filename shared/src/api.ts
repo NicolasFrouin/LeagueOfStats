@@ -8,8 +8,12 @@ export interface AccountDto {
   platform: Platform;
   profileIconId: number;
   summonerLevel: number;
-  /** Fixed color slot (1-10), assigned when the account is added and never reassigned. */
-  colorSlot: number;
+  /** A palette color ("s1"…"s8", which follow the theme) or a custom "#rrggbb"; everyone sees the same. */
+  color: string;
+  /** Locked by the admin: members cannot change the color. */
+  colorLocked: boolean;
+  /** The admin's own note; only the admin gets it. */
+  note?: string;
   addedAt: number;
   lastSyncAt: number | null;
   backfillDone: boolean;
@@ -23,10 +27,41 @@ export interface AddAccountRequest {
   platform: Platform | "auto";
 }
 
+/** What can change on a tracked account: the color (admin, or a member it is shared with while unlocked), the lock and the note (admin). */
+export interface UpdateAccountRequest {
+  color?: string;
+  colorLocked?: boolean;
+  note?: string;
+}
+
+export type FollowRequestStatus = "pending" | "approved" | "declined";
+
+/** A member asking the admin to track a Riot account. The admin sees everyone's, a member their own. */
+export interface FollowRequestDto {
+  id: number;
+  riotId: string;
+  platform: Platform | "auto";
+  message: string;
+  status: FollowRequestStatus;
+  createdAt: number;
+  decidedAt: number | null;
+  username: string;
+}
+
+export interface CreateFollowRequest {
+  riotId: string;
+  platform: Platform | "auto";
+  message?: string;
+}
+
 /** Errors the UI shows to people come as codes, so they can be translated. */
 export type ErrorCode =
   | "invalidRiotId"
-  | "tooManyAccounts"
+  | "invalidColor"
+  | "colorLocked"
+  | "requestNotFound"
+  | "requestDecided"
+  | "tooManyRequests"
   | "accountNotFound"
   | "alreadyTracked"
   | "serverNotDetected"
@@ -67,6 +102,8 @@ export interface StatusDto {
   rateLimits: { host: string; used: number; limit: number; windowSeconds: number }[];
   ddragonVersion: string | null;
   pollIntervalSeconds: number;
+  /** Follow requests waiting for the admin; 0 for members. */
+  followRequests: number;
 }
 
 /**
@@ -303,8 +340,8 @@ export interface ParticipantDetail {
   questRole: QuestRole | null;
   questDone: boolean | null;
   questAt: number | null;
-  /** Set when this player is one of the tracked accounts. */
-  colorSlot: number | null;
+  /** The account's color when this player is one of the tracked accounts the viewer sees. */
+  color: string | null;
   /** End-of-game stats from the raw game; a stat Riot did not send yet (older games) is missing. */
   stats: Partial<Record<ParticipantStatKey, number>>;
 }

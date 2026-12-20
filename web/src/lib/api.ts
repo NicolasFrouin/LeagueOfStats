@@ -14,6 +14,9 @@ import type {
   AccountDto,
   AddAccountRequest,
   ApiErrorBody,
+  CreateFollowRequest,
+  FollowRequestDto,
+  UpdateAccountRequest,
   ErrorCode,
   GameRow,
   ChampionSpellsDto,
@@ -168,6 +171,29 @@ export function useAccountMutations() {
       onSuccess: refresh,
     }),
     sync: useMutation({ mutationFn: () => api<void>("/sync", { method: "POST" }), onSuccess: refresh }),
+    /** Color, lock or note: only the account list (and the colors it gives every page) changes. */
+    update: useMutation({
+      mutationFn: ({ puuid, ...body }: UpdateAccountRequest & { puuid: string }) => api<void>(`/accounts/${puuid}`, { method: "PATCH", body: JSON.stringify(body) }),
+      onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ["accounts"] }), client.invalidateQueries({ queryKey: ["match"] })]),
+    }),
+  };
+}
+
+export const useFollowRequests = (enabled = true) =>
+  useQuery({ queryKey: ["follow-requests"], queryFn: () => api<FollowRequestDto[]>("/follow-requests"), enabled, refetchInterval: 60_000 });
+
+export function useFollowRequestMutations() {
+  const client = useQueryClient();
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ["follow-requests"] }), client.invalidateQueries({ queryKey: ["status"] })]);
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateFollowRequest) => api<FollowRequestDto>("/follow-requests", { method: "POST", body: JSON.stringify(body) }),
+      onSuccess: refresh,
+    }),
+    // Approving adds an account: everything may change.
+    approve: useMutation({ mutationFn: (id: number) => api<{ puuid: string }>(`/follow-requests/${id}/approve`, { method: "POST" }), onSuccess: () => client.invalidateQueries() }),
+    decline: useMutation({ mutationFn: (id: number) => api<void>(`/follow-requests/${id}/decline`, { method: "POST" }), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (id: number) => api<void>(`/follow-requests/${id}`, { method: "DELETE" }), onSuccess: refresh }),
   };
 }
 

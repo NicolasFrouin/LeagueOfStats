@@ -21,7 +21,7 @@ function setup({ setupAllowed = true, demo = false } = {}) {
 /** Two tracked accounts, each with a game of its own: "puuid-1" plays EUW1_1, "other-1" plays EUW1_2. */
 function withAccounts(db: ReturnType<typeof setup>["db"]) {
   for (const [i, puuid] of ["puuid-1", "other-1"].entries()) {
-    db.insert(accounts).values({ puuid, gameName: `Account${i}`, tagLine: "EUW", platform: "euw1", colorSlot: i + 1, addedAt: i }).run();
+    db.insert(accounts).values({ puuid, gameName: `Account${i}`, tagLine: "EUW", platform: "euw1", color: `s${i + 1}`, addedAt: i }).run();
   }
   const first = match({ gameStartTimestamp: 1_000 });
   const second = match({ gameStartTimestamp: 2_000 }, Array.from({ length: 10 }, (_, i) => participant(i + 1, { puuid: `other-${i + 1}` })));
@@ -134,20 +134,20 @@ describe("signing in", () => {
   });
 });
 
-describe("members", () => {
-  async function adminAndMember() {
-    const { db, app, engine } = setup();
-    withAccounts(db);
-    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
-    const admin = (await signIn(app, "nico", "correct horse")).cookie;
-    const token = await invite(app, admin, ["puuid-1"]);
-    const joined = await accept(app, token, { username: "Friend", password: "friend pass" });
-    expect(joined.response.status).toBe(201);
-    const { user } = (await joined.response.json()) as { user: { id: number; username: string; role: string } };
-    expect(user).toMatchObject({ username: "friend", role: "member" });
-    return { db, app, engine, admin, member: joined.cookie, id: user.id };
-  }
+async function adminAndMember() {
+  const { db, app, engine } = setup();
+  withAccounts(db);
+  await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+  const admin = (await signIn(app, "nico", "correct horse")).cookie;
+  const token = await invite(app, admin, ["puuid-1"]);
+  const joined = await accept(app, token, { username: "Friend", password: "friend pass" });
+  expect(joined.response.status).toBe(201);
+  const { user } = (await joined.response.json()) as { user: { id: number; username: string; role: string } };
+  expect(user).toMatchObject({ username: "friend", role: "member" });
+  return { db, app, engine, admin, member: joined.cookie, id: user.id };
+}
 
+describe("members", () => {
   test("scout only the live games of accounts shared with them", async () => {
     const { app, engine, admin, member } = await adminAndMember();
     const game = (puuid: string) =>
@@ -253,6 +253,82 @@ describe("members", () => {
     await expect(createUser(db, { username: "ok", password: "short", role: "member" })).rejects.toMatchObject({ code: "weakPassword" });
     await createUser(db, { username: "ok", password: "long enough", role: "member" });
     await expect(createUser(db, { username: "OK", password: "long enough", role: "member" })).rejects.toMatchObject({ code: "usernameTaken" });
+  });
+});
+
+describe("account colors and notes", () => {
+  const patch = (app: ReturnType<typeof setup>["app"], puuid: string, body: unknown, cookie: string) => app.request(`/api/accounts/${puuid}`, post(body, cookie, "PATCH"));
+  const list = async (app: ReturnType<typeof setup>["app"], cookie: string) =>
+    (await (await app.request("/api/accounts", { headers: { Cookie: cookie } })).json()) as { puuid: string; color: string; colorLocked: boolean; note?: string }[];
+
+  test("a member recolors an account shared with them, until the admin locks it; everyone sees the same color", async () => {
+    const { app, admin, member } = await adminAndMember();
+    expect((await patch(app, "puuid-1", { color: "#FF8800" }, member)).status).toBe(204);
+    expect((await list(app, admin)).find((a) => a.puuid === "puuid-1")?.color).toBe("#ff8800");
+    // Not shared with them: as if it did not exist.
+    expect((await patch(app, "other-1", { color: "s4" }, member)).status).toBe(404);
+    expect(await (await patch(app, "puuid-1", { color: "red" }, member)).json()).toMatchObject({ code: "invalidColor" });
+
+    expect((await patch(app, "puuid-1", { colorLocked: true }, member)).status).toBe(403);
+    expect((await patch(app, "puuid-1", { colorLocked: true }, admin)).status).toBe(204);
+    expect(await (await patch(app, "puuid-1", { color: "s5" }, member)).json()).toMatchObject({ code: "colorLocked" });
+    expect((await patch(app, "puuid-1", { color: "s5" }, admin)).status).toBe(204);
+    expect((await list(app, member))[0]).toMatchObject({ color: "s5", colorLocked: true });
+  });
+
+  test("the note is the admin's alone", async () => {
+    const { app, admin, member } = await adminAndMember();
+    expect((await patch(app, "puuid-1", { note: "Plays mid on weekends" }, member)).status).toBe(403);
+    expect((await patch(app, "puuid-1", { note: "Plays mid on weekends" }, admin)).status).toBe(204);
+    expect((await list(app, admin))[0].note).toBe("Plays mid on weekends");
+    expect((await list(app, member))[0]).not.toHaveProperty("note");
+  });
+});
+
+describe("follow requests", () => {
+  const ask = (app: ReturnType<typeof setup>["app"], cookie: string, riotId = "Someone#EUW") => app.request("/api/follow-requests", post({ riotId, platform: "euw1", message: "my duo" }, cookie));
+  const requests = async (app: ReturnType<typeof setup>["app"], cookie: string) =>
+    (await (await app.request("/api/follow-requests", { headers: { Cookie: cookie } })).json()) as { id: number; riotId: string; status: string; username: string; message: string }[];
+
+  test("a member asks, the admin approves: the account is shared with them", async () => {
+    const { app, engine, admin, member } = await adminAndMember();
+    const asked = await ask(app, member);
+    expect(asked.status).toBe(201);
+    const { id } = (await asked.json()) as { id: number };
+    expect(await requests(app, admin)).toEqual([expect.objectContaining({ id, riotId: "Someone#EUW", status: "pending", username: "friend", message: "my duo" })]);
+    expect(await (await app.request("/api/status", { headers: { Cookie: admin } })).json()).toMatchObject({ followRequests: 1 });
+    expect((await app.request(`/api/follow-requests/${id}/approve`, post({}, member))).status).toBe(403);
+
+    // No Riot key in tests: the account asked for turns out to be one already tracked.
+    engine.addAccount = async () => "other-1";
+    expect((await app.request(`/api/follow-requests/${id}/approve`, post({}, admin))).status).toBe(200);
+    const seen = (await (await app.request("/api/accounts", { headers: { Cookie: member } })).json()) as { puuid: string }[];
+    expect(seen.map((a) => a.puuid)).toEqual(["puuid-1", "other-1"]);
+    expect((await requests(app, member))[0].status).toBe("approved");
+    expect(await (await app.request(`/api/follow-requests/${id}/decline`, post({}, admin))).json()).toMatchObject({ code: "requestDecided" });
+  });
+
+  test("a member sees and withdraws only their own; the admin can decline", async () => {
+    const { app, admin, member } = await adminAndMember();
+    const { id } = (await (await ask(app, member)).json()) as { id: number };
+    const other = await accept(app, await invite(app, admin, []), { username: "Other", password: "other pass" });
+    expect(await requests(app, other.cookie)).toEqual([]);
+    expect((await app.request(`/api/follow-requests/${id}`, { method: "DELETE", headers: { Cookie: other.cookie } })).status).toBe(404);
+
+    expect((await app.request(`/api/follow-requests/${id}/decline`, post({}, admin))).status).toBe(204);
+    expect((await requests(app, member))[0].status).toBe("declined");
+    expect(await (await app.request("/api/status", { headers: { Cookie: admin } })).json()).toMatchObject({ followRequests: 0 });
+    expect((await app.request(`/api/follow-requests/${id}`, { method: "DELETE", headers: { Cookie: member } })).status).toBe(204);
+    expect(await requests(app, member)).toEqual([]);
+  });
+
+  test("need a full Riot ID, and a member can have five waiting at once", async () => {
+    const { app, admin, member } = await adminAndMember();
+    expect(await (await ask(app, member, "NoTag")).json()).toMatchObject({ code: "invalidRiotId" });
+    for (let i = 0; i < 5; i++) expect((await ask(app, member, `Player${i}#EUW`)).status).toBe(201);
+    expect(await (await ask(app, member, "Player5#EUW")).json()).toMatchObject({ code: "tooManyRequests" });
+    // The admin adds accounts directly.
+    expect((await ask(app, admin)).status).toBe(403);
   });
 });
 

@@ -2,7 +2,7 @@ import { tierTicks, TIERS, type RankHistoryPoint } from "@los/shared";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
-import { accountColor, accountDashed, Segmented } from "../components/ui.tsx";
+import { accountColor, Segmented } from "../components/ui.tsx";
 import { ladderName, rankName, useT } from "../i18n/index.tsx";
 import { date, dateTime, hours, int, pct, shortDate } from "../lib/format.ts";
 import { usePeriodZoom } from "../lib/filters.ts";
@@ -156,7 +156,7 @@ export function WinRateTrendChart({ points, window, stale }: { points: { t: numb
 export interface LpSeries {
   puuid: string;
   name: string;
-  colorSlot: number;
+  color: string;
   points: RankHistoryPoint[];
 }
 
@@ -196,7 +196,7 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
       subtitle={t.charts.lpSubtitle}
       stale={stale}
       zoom={period}
-      legend={series.length > 1 ? series.map((s) => <LegendItem key={s.puuid} color={accountColor(s.colorSlot)} dashed={accountDashed(s.colorSlot)} label={s.name} shape="line" />) : undefined}
+      legend={series.length > 1 ? series.map((s) => <LegendItem key={s.puuid} color={accountColor(s.color)} label={s.name} shape="line" />) : undefined}
       table={{
         columns: [t.common.date, t.common.account, t.common.rank, t.charts.winsLosses],
         rows: series
@@ -219,14 +219,14 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
               const rows = series.flatMap((s) => {
                 const point = points.get(`${s.puuid}:${time}`);
                 return point
-                  ? [{ key: s.puuid, color: accountColor(s.colorSlot), dashed: accountDashed(s.colorSlot), label: series.length > 1 ? s.name : t.common.record(point.wins, point.losses), value: ladderName(t, point.value) }]
+                  ? [{ key: s.puuid, color: accountColor(s.color), label: series.length > 1 ? s.name : t.common.record(point.wins, point.losses), value: ladderName(t, point.value) }]
                   : [];
               });
               return rows.length ? <TooltipBox title={dateTime(time)} rows={rows} /> : null;
             }}
           />
           {series.map((s) => (
-            <Line key={s.puuid} dataKey={s.puuid} name={s.name} stroke={accountColor(s.colorSlot)} strokeDasharray={accountDashed(s.colorSlot) ? "6 4" : undefined} strokeWidth={2} dot={false} activeDot={activeDot} connectNulls type="linear" isAnimationActive={false} />
+            <Line key={s.puuid} dataKey={s.puuid} name={s.name} stroke={accountColor(s.color)} strokeWidth={2} dot={false} activeDot={activeDot} connectNulls type="linear" isAnimationActive={false} />
           ))}
         </LineChart>
       </ResponsiveContainer>

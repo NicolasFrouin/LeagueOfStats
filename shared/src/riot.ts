@@ -122,7 +122,9 @@ export function tierTicks(min: number, max: number): number[] {
   return ticks;
 }
 
-export const MAX_ACCOUNTS = 10;
+/** The palette colors an account can take (they follow the light or dark theme); a custom "#rrggbb" works too. */
+export const PALETTE_COLORS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"] as const;
+export const isAccountColor = (value: unknown): value is string => typeof value === "string" && (/^s[1-8]$/.test(value) || /^#[0-9a-f]{6}$/i.test(value));
 
 /**
  * The per-player end-of-game stats the match page lists, by group, as Riot names them in match-v5.

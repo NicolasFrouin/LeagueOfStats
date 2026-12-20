@@ -22,7 +22,7 @@ export function MatchDetail() {
   const { search } = useFilters();
   const match = useMatch(matchId);
   const { data: statics } = useStatic();
-  const tracked = match.data?.participants.filter((p) => p.colorSlot !== null) ?? [];
+  const tracked = match.data?.participants.filter((p) => p.color !== null) ?? [];
   const [focusId, setFocusId] = useState<number | null>(null);
   const [hoveredObjective, setHoveredObjective] = useState<number | null>(null);
   const [pinnedObjective, setPinnedObjective] = useState<number | null>(null);
@@ -116,7 +116,7 @@ export function MatchDetail() {
           <div className="mt-3 flex gap-2 border-t border-line pt-3 text-sm">
             {tracked.map((p) => (
               <button key={p.participantId} onClick={() => setFocusId(p.participantId)} className={clsx("flex items-center gap-1.5 rounded-lg px-2 py-1", p === focus ? "bg-surface-3" : "text-ink-2 hover:bg-surface-2")}>
-                <AccountDot slot={p.colorSlot} />
+                <AccountDot color={p.color} />
                 {p.gameName}
               </button>
             ))}
@@ -264,7 +264,7 @@ function MatchPings({ players, focus, onFocus }: { players: ParticipantDetail[];
                   >
                     <ChampionIcon id={p.championId} size={20} />
                     <span className="flex w-32 min-w-0 shrink-0 items-center gap-1.5 text-ink">
-                      <AccountDot slot={p.colorSlot} size={6} />
+                      <AccountDot color={p.color} size={6} />
                       <span className="truncate">{label(p)}</span>
                     </span>
                     <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -418,7 +418,7 @@ function Scoreboard({
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 truncate font-medium text-ink">
-                        <AccountDot slot={p.colorSlot} />
+                        <AccountDot color={p.color} />
                         {p.gameName}
                         <span className="font-normal text-ink-3">#{p.tagLine}</span>
                       </div>
@@ -611,7 +611,7 @@ function AllStats({ players, focus, onFocus }: { players: ParticipantDetail[]; f
                     <button type="button" onClick={() => onFocus(p.participantId)} title={`${p.gameName} · ${championName(statics, p.championId)}`} className="mx-auto flex flex-col items-center gap-1">
                       <ChampionIcon id={p.championId} size={26} />
                       <span className="flex max-w-[4.5rem] items-center gap-1 text-[11px] text-ink-2">
-                        <AccountDot slot={p.colorSlot} size={6} />
+                        <AccountDot color={p.color} size={6} />
                         <span className="truncate">{p.gameName || championName(statics, p.championId)}</span>
                       </span>
                     </button>

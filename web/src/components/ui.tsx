@@ -140,21 +140,12 @@ export function Delta({ value, suffix = "" }: { value: number | null; suffix?: s
   );
 }
 
-/** The palette has eight validated colors: accounts 9 and 10 reuse the first two, as a ring and a dashed line. */
-export const ACCOUNT_COLORS = 8;
-export const accountColor = (slot: number) => `var(--s${((slot - 1) % ACCOUNT_COLORS) + 1})`;
-export const accountDashed = (slot: number) => slot > ACCOUNT_COLORS;
+/** An account's color as CSS: a palette color follows the light or dark theme; a custom one is used as it is. */
+export const accountColor = (color: string | null | undefined) => (!color ? "var(--ink-3)" : color.startsWith("#") ? color : `var(--${color})`);
 
-export function AccountDot({ slot, size = 8 }: { slot: number | null | undefined; size?: number }) {
-  if (!slot) return null;
-  const color = accountColor(slot);
-  return (
-    <span
-      aria-hidden
-      className="inline-block shrink-0 rounded-full"
-      style={accountDashed(slot) ? { width: size, height: size, border: `2px solid ${color}` } : { width: size, height: size, background: color }}
-    />
-  );
+export function AccountDot({ color, size = 8 }: { color: string | null | undefined; size?: number }) {
+  if (!color) return null;
+  return <span aria-hidden className="inline-block shrink-0 rounded-full" style={{ width: size, height: size, background: accountColor(color) }} />;
 }
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

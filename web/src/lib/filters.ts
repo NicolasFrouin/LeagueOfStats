@@ -20,7 +20,8 @@ export interface Period {
 }
 
 export interface UiFilters {
-  account: string | null;
+  /** Games of any of these accounts; empty means every account. */
+  accounts: string[];
   queue: QueueGroup;
   range: RangeKey;
   /** A period dragged across a chart: it replaces the range until it is reset or another range is picked. */
@@ -73,7 +74,7 @@ export function useFilters() {
     const champions = [...new Set((params.get("champion") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
     const role = params.get("role") ?? "";
     return {
-      account: params.get("account"),
+      accounts: [...new Set((params.get("account") ?? "").split(",").filter(Boolean))],
       queue: isQueueGroup(queue) ? queue : "all",
       range: range in RANGES ? (range as RangeKey) : DEFAULT_RANGE,
       zoom: parseZoom(params.get("from"), params.get("to")),
@@ -88,11 +89,12 @@ export function useFilters() {
         (prev) => {
           const next = new URLSearchParams(prev);
           for (const [key, value] of Object.entries(patch)) {
-            // The champions keep the URL name they had when there could be only one, so old links still work.
-            if (key === "champions") {
-              const ids = value as number[];
-              if (ids.length) next.set("champion", ids.join(","));
-              else next.delete("champion");
+            // Accounts and champions keep the URL names they had when there could be only one, so old links still work.
+            if (key === "champions" || key === "accounts") {
+              const ids = value as (number | string)[];
+              const name = key === "champions" ? "champion" : "account";
+              if (ids.length) next.set(name, ids.join(","));
+              else next.delete(name);
               continue;
             }
             // Picking a range ends a zoom; a zoom is two numbers in the URL.
@@ -127,7 +129,7 @@ export function useFilters() {
 export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): string {
   const merged = { ...f, ...overrides };
   const q = new URLSearchParams();
-  if (merged.account) q.set("accounts", merged.account);
+  if (merged.accounts.length) q.set("accounts", merged.accounts.join(","));
   if (merged.queue !== "all") q.set("queue", merged.queue);
   const { from, to } = periodOf(merged);
   if (from !== null) q.set("from", String(from));
@@ -135,6 +137,18 @@ export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): st
   if (merged.champions.length) q.set("champion", merged.champions.join(","));
   if (merged.role) q.set("role", merged.role);
   return q.toString();
+}
+
+/**
+ * Ticks or unticks one account. The selection never ends up empty by unticking (empty means every account), and
+ * ticking the last one left out goes back to every account.
+ */
+export function toggleAccount(selected: string[], puuid: string, all: string[]): string[] {
+  const current = selected.filter((p) => all.includes(p));
+  const shown = current.length ? current : all;
+  const next = shown.includes(puuid) ? shown.filter((p) => p !== puuid) : [...shown, puuid];
+  if (!next.length) return current;
+  return all.every((p) => next.includes(p)) ? [] : next;
 }
 
 /** The filters' query without the period's start: rolling means need the games just before it. */

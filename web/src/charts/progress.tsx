@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis, useXAxisScale, useYAxisScale } from "recharts";
 import type { TooltipContentProps } from "recharts";
-import { accountColor, accountDashed, Select } from "../components/ui.tsx";
+import { accountColor, Select } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -95,7 +95,7 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
   }, [series]);
 
   const name = (puuid: string) => accounts.get(puuid)?.gameName ?? "?";
-  const slot = (puuid: string) => accounts.get(puuid)?.colorSlot ?? 1;
+  const slot = (puuid: string) => accounts.get(puuid)?.color;
   const compare = single ? firstVsLast(series[0].points) : null;
   const better = compare ? (LOWER_IS_BETTER.includes(metric) ? compare.last < compare.first : compare.last > compare.first) : false;
   const Arrow = compare && compare.last >= compare.first ? ArrowUpRight : ArrowDownRight;
@@ -133,7 +133,7 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
       }
       legend={
         series.length > 1
-          ? series.map((s) => <LegendItem key={s.puuid} color={accountColor(slot(s.puuid))} dashed={accountDashed(slot(s.puuid))} label={name(s.puuid)} shape="line" />)
+          ? series.map((s) => <LegendItem key={s.puuid} color={accountColor(slot(s.puuid))} label={name(s.puuid)} shape="line" />)
           : undefined
       }
       table={{
@@ -167,7 +167,7 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
                   return [
                     { key: `${s.puuid}-v`, label: single ? t.progress.thisGame : `${name(s.puuid)} · ${t.progress.thisGame}`, value: formatMetric(metric, value) },
                     ...(rolling !== null && rolling !== undefined
-                      ? [{ key: s.puuid, color: accountColor(slot(s.puuid)), dashed: accountDashed(slot(s.puuid)), label: t.progress.rollingLower(WINDOW), value: formatMetric(metric, rolling) }]
+                      ? [{ key: s.puuid, color: accountColor(slot(s.puuid)), label: t.progress.rollingLower(WINDOW), value: formatMetric(metric, rolling) }]
                       : []),
                   ];
                 });
@@ -188,7 +188,6 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
                 key={s.puuid}
                 dataKey={s.puuid}
                 stroke={accountColor(slot(s.puuid))}
-                strokeDasharray={accountDashed(slot(s.puuid)) ? "6 4" : undefined}
                 strokeWidth={2}
                 dot={false}
                 activeDot={activeDot}
@@ -211,7 +210,7 @@ export function ProgressChart({ rows, from = null, accounts, stale }: { rows: Ga
             rows={[
               { key: "v", label: t.progress.thisGame, value: formatMetric(metric, targeted.value) },
               ...(targeted.rolling !== null
-                ? [{ key: "r", color: accountColor(slot(series[0].puuid)), dashed: accountDashed(slot(series[0].puuid)), label: t.progress.rollingLower(WINDOW), value: formatMetric(metric, targeted.rolling) }]
+                ? [{ key: "r", color: accountColor(slot(series[0].puuid)), label: t.progress.rollingLower(WINDOW), value: formatMetric(metric, targeted.rolling) }]
                 : []),
             ]}
             footer={targeted.win ? t.common.victory : t.common.defeat}
