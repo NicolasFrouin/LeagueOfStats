@@ -2,13 +2,16 @@ import {
   isAccountColor,
   isPlatform,
   normalizeUsername,
+  PERMISSIONS,
   type AcceptInviteRequest,
   type AccountDto,
   type AddAccountRequest,
   type ApiErrorBody,
   type CreateFollowRequest,
+  type CreateInviteRequest,
   type Credentials,
   type MeDto,
+  type Permission,
   type Platform,
   type StatusDto,
   type UpdateAccountRequest,
@@ -26,6 +29,7 @@ import { resolve, sep } from "node:path";
 import { Throttle } from "../auth/throttle.ts";
 import {
   acceptLink,
+  can,
   checkPassword,
   checkUsername,
   createFirstAdmin,
@@ -36,6 +40,7 @@ import {
   deleteSession,
   deleteSessions,
   deleteUser,
+  findInvite,
   findUser,
   linkInfo,
   listInvites,
@@ -44,6 +49,7 @@ import {
   SESSION_DAYS,
   sessionUser,
   setPassword,
+  setPermissions,
   setShared,
   toDto,
   userCount,
@@ -78,7 +84,7 @@ type Env = { Variables: { user: UserDto; token?: string } };
 
 const COOKIE = "los_session";
 /** Demo data is generated: no sign-in, and everything that would change it is refused. */
-const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin" };
+const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin", permissions: [...PERMISSIONS] };
 /** Reachable signed out: the healthcheck, signing in itself, and the one-time links. */
 const PUBLIC = new Set(["/health", "/auth/me", "/auth/login", "/auth/setup", "/auth/logout"]);
 const isPublic = (path: string) => PUBLIC.has(path) || /^\/auth\/invite\/[^/]+$/.test(path);
@@ -108,6 +114,11 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
 
   const admin = async (c: Context<Env>, next: Next) => {
     if (c.get("user").role !== "admin") return c.json(refused("Only the admin can do this.", "forbidden"), 403);
+    await next();
+  };
+  /** What the admin lets members do; the admin passes them all. */
+  const allowed = (permission: Permission) => async (c: Context<Env>, next: Next) => {
+    if (!can(c.get("user"), permission)) return c.json(refused("The admin has not allowed you to do this.", "notAllowed"), 403);
     await next();
   };
   const writable = async (c: Context<Env>, next: Next) => {
@@ -231,12 +242,18 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
 
   api.get("/users", admin, (c) => c.json(demo ? [] : listUsers(db)));
 
-  /** Which accounts a member sees. Accounts are created by invitation only: the admin never knows a password. */
+  /**
+   * Which accounts a member sees, and what they may do. Accounts are created by invitation only: the admin never knows
+   * a password. The admin's own access never changes.
+   */
   api.patch("/users/:id", admin, writable, async (c) => {
     const target = findUser(db, Number(c.req.param("id")));
     if (!target) return c.json(refused("No such user.", "userNotFound"), 404);
     const request = await body<UpdateUserRequest>(c);
-    if (Array.isArray(request.puuids) && target.role === "member") setShared(db, target.id, request.puuids.map(String));
+    if (target.role === "member") {
+      if (Array.isArray(request.puuids)) setShared(db, target.id, request.puuids.map(String));
+      if (request.permissions && typeof request.permissions === "object") setPermissions(db, target.id, request.permissions);
+    }
     return c.body(null, 204);
   });
 
@@ -245,18 +262,26 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     const target = findUser(db, Number(c.req.param("id")));
     if (!target) return c.json(refused("No such user.", "userNotFound"), 404);
     if (target.id === c.get("user").id) return c.json(refused("Change your own password in Your account.", "forbidden"), 403);
-    return c.json(createResetLink(db, target.id), 201);
+    return c.json(createResetLink(db, target.id, c.get("user").id), 201);
   });
 
-  api.get("/invites", admin, (c) => c.json(demo ? [] : listInvites(db)));
+  // --- Invitations: the admin's, and those of members allowed to invite ---
 
-  api.post("/invites", admin, writable, async (c) => {
-    const request = await body<UpdateUserRequest>(c);
-    return c.json(createInvite(db, Array.isArray(request.puuids) ? request.puuids.map(String) : []), 201);
+  api.get("/invites", allowed("invite"), (c) => c.json(demo ? [] : listInvites(db, c.get("user"))));
+
+  /** A member shares only accounts they see themselves. */
+  api.post("/invites", allowed("invite"), writable, async (c) => {
+    const request = await body<CreateInviteRequest>(c);
+    const seen = new Set(visible(c));
+    const puuids = (Array.isArray(request.puuids) ? request.puuids.map(String) : []).filter((p) => seen.has(p));
+    return c.json(createInvite(db, puuids, c.get("user").id), 201);
   });
 
-  api.delete("/invites/:id", admin, writable, (c) => {
-    deleteInvite(db, Number(c.req.param("id")));
+  /** The admin revokes any link; a member their own invitations. */
+  api.delete("/invites/:id", allowed("invite"), writable, (c) => {
+    const me = c.get("user");
+    const link = findInvite(db, Number(c.req.param("id")));
+    if (link && (me.role === "admin" || (link.kind === "invite" && link.createdBy === me.id))) deleteInvite(db, link.id);
     return c.body(null, 204);
   });
 
@@ -272,7 +297,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
 
   api.get("/follow-requests", (c) => c.json(demo ? [] : listRequests(db, c.get("user"))));
 
-  api.post("/follow-requests", writable, async (c) => {
+  api.post("/follow-requests", allowed("requestFollow"), writable, async (c) => {
     if (c.get("user").role === "admin") return c.json(refused("Add the account yourself.", "forbidden"), 403);
     return c.json(createRequest(db, c.get("user"), await body<CreateFollowRequest>(c)), 201);
   });
@@ -383,11 +408,14 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.json(list);
   });
 
-  api.post("/accounts", admin, writable, async (c) => {
+  /** The admin adds an account; a member allowed to add one gets it shared with them (found, if it is already followed). */
+  api.post("/accounts", allowed("addAccounts"), writable, async (c) => {
+    const me = c.get("user");
     const request = await body<AddAccountRequest>(c);
     const platform = request.platform && (request.platform === "auto" || isPlatform(request.platform)) ? request.platform : "auto";
     try {
-      const puuid = await engine.addAccount(String(request.riotId ?? ""), platform);
+      const puuid = await engine.addAccount(String(request.riotId ?? ""), platform, { reuse: me.role !== "admin" });
+      if (me.role !== "admin") shareAccount(db, me.id, puuid);
       return c.json({ puuid }, 201);
     } catch (error) {
       if (error instanceof RiotAuthError) return c.json({ error: error.message, code: error.code } satisfies ApiErrorBody, 502);
@@ -407,6 +435,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     const request = await body<UpdateAccountRequest>(c);
     const changes: Partial<typeof accounts.$inferInsert> = {};
     if (request.color !== undefined) {
+      if (!can(c.get("user"), "changeColor")) return c.json(refused("The admin has not allowed you to do this.", "notAllowed"), 403);
       if (!isAccountColor(request.color)) return c.json(refused("Pick a palette color or a #rrggbb one.", "invalidColor"), 400);
       if (account.colorLocked && !isAdmin) return c.json(refused("The admin locked this color.", "colorLocked"), 403);
       changes.color = request.color.toLowerCase();
@@ -425,7 +454,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
     return c.body(null, 204);
   });
 
-  api.post("/sync", (c) => {
+  api.post("/sync", allowed("sync"), (c) => {
     engine.pollNow();
     return c.body(null, 202);
   });
@@ -436,7 +465,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   });
 
   /** Ranks, mastery and shared history for the ten players of one of your accounts' live game. */
-  api.get("/live/:puuid/scout", async (c) => {
+  api.get("/live/:puuid/scout", allowed("liveScout"), async (c) => {
     const puuid = c.req.param("puuid") ?? "";
     const seen = visible(c);
     const game = seen.includes(puuid) ? engine.live.get(puuid) : undefined;

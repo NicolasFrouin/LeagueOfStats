@@ -29,11 +29,12 @@ export function LiveScout() {
   if (scout.isPending) return <Spinner />;
   if (!scout.data) {
     const over = scout.error instanceof ApiError && scout.error.code === "notInGame";
+    const refused = scout.error instanceof ApiError && scout.error.code === "notAllowed";
     return (
       <div className="space-y-4">
         <PageTitle title={t.scout.title} />
         <Card>
-          <EmptyState title={over ? t.scout.over : t.scout.failed}>
+          <EmptyState title={over ? t.scout.over : refused ? t.errors.notAllowed() : t.scout.failed}>
             {over && <p>{t.scout.overBody}</p>}
             <Link to={{ pathname: "/matches", search }} className="mt-2 inline-block text-accent underline">
               {t.scout.toMatches}

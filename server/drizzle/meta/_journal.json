@@ -64,6 +64,13 @@
       "when": 1797788039713,
       "tag": "0008_drop_color_slot",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797788884967,
+      "tag": "0009_permissions",
+      "breakpoints": true
     }
   ]
 }

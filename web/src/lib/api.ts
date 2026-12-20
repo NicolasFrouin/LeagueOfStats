@@ -8,6 +8,7 @@ import type {
   RecapGameDto,
   InviteLinkDto,
   ManagedUserDto,
+  Permission,
   MeDto,
   UpdateOwnAccountRequest,
   UpdateUserRequest,
@@ -197,7 +198,14 @@ export function useFollowRequestMutations() {
   };
 }
 
-export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<MeDto>("/auth/me"), staleTime: Infinity, retry: 1 });
+// Read again when the tab comes back or a page opens after a minute, so a permission the admin changed shows without a reload.
+export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<MeDto>("/auth/me"), staleTime: 60_000, refetchOnWindowFocus: true, retry: 1 });
+
+/** Whether the signed-in user may do something: the admin always may, a member when the admin allowed it. */
+export function useCan() {
+  const user = useMe().data?.user;
+  return (permission: Permission) => !!user && (user.role === "admin" || user.permissions.includes(permission));
+}
 
 /**
  * Switches who is signed in, and drops everything cached for the previous person. `me` is set, not cleared: the

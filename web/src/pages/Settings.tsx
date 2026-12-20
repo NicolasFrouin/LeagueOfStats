@@ -1,13 +1,13 @@
-import { INVITE_DAYS, PLATFORMS, RESET_HOURS, type AccountDto, type FollowRequestDto, type InviteLinkDto, type ManagedUserDto, type Platform, type UserDto } from "@los/shared";
+import { DEFAULT_PERMISSIONS, INVITE_DAYS, PERMISSIONS, PLATFORMS, RESET_HOURS, type AccountDto, type FollowRequestDto, type InviteLinkDto, type ManagedUserDto, type Permission, type Platform, type UserDto } from "@los/shared";
 import clsx from "clsx";
 import { AlertTriangle, Check, CheckCircle2, Clock as ClockIcon, Copy, KeyRound, Link2, Lock, LogOut, RefreshCw, Send, Trash2, X, XCircle } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { AccountNote, ColorPicker, LockToggle, NoteButton } from "../components/AccountControls.tsx";
 import { ProfileIcon } from "../components/icons.tsx";
 import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select } from "../components/ui.tsx";
 import { LanguageSelect } from "../components/Layout.tsx";
 import { useI18n, useT } from "../i18n/index.tsx";
-import { linkUrl, useAccountMutations, useAccounts, useAuth, useFollowRequestMutations, useFollowRequests, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
+import { linkUrl, useAccountMutations, useAccounts, useAuth, useCan, useFollowRequestMutations, useFollowRequests, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
 import { errorOf, errorText } from "../lib/errors.ts";
 import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
 
@@ -24,6 +24,8 @@ export function Settings() {
   const list = accounts.data ?? [];
   const writable = !!s && !s.demo;
   const canEdit = isAdmin && writable;
+  const can = useCan();
+  const canAdd = writable && can("addAccounts");
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -116,7 +118,8 @@ export function Settings() {
           title={isAdmin ? t.settings.accounts(list.length) : t.nav.accounts}
           subtitle={isAdmin ? t.settings.accountsSubtitle : t.settings.sharedSubtitle}
           actions={
-            !s?.demo && (
+            !s?.demo &&
+            can("sync") && (
               <Button variant="ghost" onClick={() => sync.mutate()} disabled={sync.isPending || !list.length}>
                 <RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> {t.settings.syncNow}
               </Button>
@@ -126,10 +129,10 @@ export function Settings() {
         {!isAdmin && accounts.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.settings.noneShared}</p>}
         <ul className="divide-y divide-line">
           {list.map((a) => (
-            <AccountRow key={a.puuid} account={a} isAdmin={isAdmin} writable={writable} />
+            <AccountRow key={a.puuid} account={a} isAdmin={isAdmin} writable={writable} canColor={writable && can("changeColor")} />
           ))}
         </ul>
-        {canEdit && (
+        {canAdd && (
           <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
             <input
               value={riotId}
@@ -142,14 +145,22 @@ export function Settings() {
             <Button variant="primary" type="submit" disabled={!riotId.includes("#") || add.isPending}>
               {add.isPending ? t.settings.adding : t.settings.add}
             </Button>
+            {!isAdmin && <span className="w-full text-xs text-ink-2">{t.settings.addShared}</span>}
             {addError && <span className="w-full text-sm text-bad-text">{addError}</span>}
           </form>
         )}
       </Card>
 
       {canEdit && <FollowRequestsAdmin />}
-      {writable && !isAdmin && <AskToFollow />}
+      {writable && !isAdmin && <AskToFollow allowed={can("requestFollow")} />}
+      {writable && !isAdmin && me && can("invite") && (
+        <Card>
+          <CardHeader title={t.users.inviteTitle} subtitle={t.users.memberInviteBody} />
+          <Invitations me={me} accounts={list} />
+        </Card>
+      )}
       {canEdit && me && <UsersSettings me={me} accounts={list} />}
+      {canEdit && <PermissionsMatrix />}
       {me && !s?.demo && <OwnAccount me={me} />}
       <DisplaySettings />
     </div>
@@ -176,7 +187,7 @@ function ServerSelect({ value, onChange }: { value: Platform | "auto"; onChange:
  * A tracked account: its color (anyone it is shared with may change it, unless the admin locked it), and for the
  * admin the lock, a private note and removal.
  */
-function AccountRow({ account: a, isAdmin, writable }: { account: AccountDto; isAdmin: boolean; writable: boolean }) {
+function AccountRow({ account: a, isAdmin, writable, canColor }: { account: AccountDto; isAdmin: boolean; writable: boolean; canColor: boolean }) {
   const t = useT();
   const { remove } = useAccountMutations();
   const [editingNote, setEditingNote] = useState(false);
@@ -206,8 +217,8 @@ function AccountRow({ account: a, isAdmin, writable }: { account: AccountDto; is
           {a.lastError && <div className="mt-0.5 text-xs text-bad-text">{a.lastError}</div>}
         </div>
         <div className="flex items-center gap-0.5">
-          {writable && (isAdmin || !a.colorLocked) && <ColorPicker account={a} />}
-          {!isAdmin && a.colorLocked && (
+          {canColor && (isAdmin || !a.colorLocked) && <ColorPicker account={a} />}
+          {canColor && !isAdmin && a.colorLocked && (
             <span className="flex size-8 items-center justify-center text-ink-3" title={t.settings.colorLockedForYou}>
               <Lock size={15} aria-hidden />
               <span className="sr-only">{t.settings.colorLockedForYou}</span>
@@ -306,8 +317,8 @@ function FollowRequestsAdmin() {
   );
 }
 
-/** A member asks the admin to follow a player, and sees what became of their requests. */
-function AskToFollow() {
+/** A member asks the admin to follow a player, and sees what became of their requests (even once no longer allowed to ask). */
+function AskToFollow({ allowed }: { allowed: boolean }) {
   const t = useT();
   const requests = useFollowRequests(true);
   const { create, remove } = useFollowRequestMutations();
@@ -318,6 +329,7 @@ function AskToFollow() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!allowed) return;
     create.mutate(
       { riotId, platform, message },
       {
@@ -329,9 +341,11 @@ function AskToFollow() {
     );
   };
 
+  if (!allowed && !list.length) return null;
   return (
     <Card>
-      <CardHeader title={t.requests.askTitle} subtitle={t.requests.askSubtitle} />
+      <CardHeader title={allowed ? t.requests.askTitle : t.requests.mine} subtitle={allowed ? t.requests.askSubtitle : undefined} />
+      {allowed && (
       <form onSubmit={submit} className="space-y-2 px-4 pb-4">
         <div className="flex flex-wrap items-center gap-2">
           <input value={riotId} onChange={(e) => setRiotId(e.target.value)} placeholder={t.settings.riotIdPlaceholder} aria-label={t.settings.riotIdPlaceholder} className={clsx(inputClass, "min-w-56 flex-1")} />
@@ -345,9 +359,10 @@ function AskToFollow() {
           {create.error && <span className="text-sm text-bad-text">{errorOf(t, create.error)}</span>}
         </div>
       </form>
+      )}
       {!!list.length && (
-        <div className="border-t border-line px-4 py-3">
-          <div className="mb-1.5 text-xs text-ink-2">{t.requests.mine}</div>
+        <div className={clsx("px-4 py-3", allowed && "border-t border-line")}>
+          {allowed && <div className="mb-1.5 text-xs text-ink-2">{t.requests.mine}</div>}
           <ul className="space-y-2">
             {list.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -401,11 +416,7 @@ const toggle = (list: string[], puuid: string) => (list.includes(puuid) ? list.f
 function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }) {
   const t = useT();
   const users = useUsers(true);
-  const invites = useInvites(true);
-  const { update, remove, invite, revoke } = useUserMutations();
-  const [shared, setShared] = useState<string[]>([]);
-  const [made, setMade] = useState<InviteLinkDto | null>(null);
-  const names = new Map(accounts.map((a) => [a.puuid, a.gameName]));
+  const { update, remove } = useUserMutations();
 
   return (
     <Card>
@@ -416,12 +427,37 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
         ))}
       </ul>
       {(update.error || remove.error) && <p className="px-4 pb-2 text-sm text-bad-text">{errorOf(t, update.error ?? remove.error)}</p>}
+      <Invitations
+        me={me}
+        accounts={accounts}
+        heading={
+          <div>
+            <div className="text-sm font-medium text-ink">{t.users.inviteTitle}</div>
+            <p className="mt-0.5 text-xs text-ink-2">{t.users.inviteBody}</p>
+          </div>
+        }
+      />
+    </Card>
+  );
+}
 
-      <div className="space-y-3 border-t border-line px-4 py-4">
-        <div>
-          <div className="text-sm font-medium text-ink">{t.users.inviteTitle}</div>
-          <p className="mt-0.5 text-xs text-ink-2">{t.users.inviteBody}</p>
-        </div>
+/**
+ * Making invitation links, and the links not used yet: every one (resets too) for the admin, their own invitations
+ * for a member allowed to invite, who shares only accounts they see.
+ */
+function Invitations({ me, accounts, heading }: { me: UserDto; accounts: AccountDto[]; heading?: ReactNode }) {
+  const t = useT();
+  const invites = useInvites(true);
+  const { invite, revoke } = useUserMutations();
+  const [shared, setShared] = useState<string[]>([]);
+  const [made, setMade] = useState<InviteLinkDto | null>(null);
+  const names = new Map(accounts.map((a) => [a.puuid, a.gameName]));
+  const isAdmin = me.role === "admin";
+
+  return (
+    <>
+      <div className={clsx("space-y-3 px-4", heading ? "border-t border-line py-4" : "pt-1 pb-4")}>
+        {heading}
         <div className="space-y-1.5">
           <div className="text-xs text-ink-2">{t.users.sees}</div>
           {accounts.length ? <AccountChips accounts={accounts} selected={shared} onToggle={(puuid) => setShared(toggle(shared, puuid))} /> : <p className="text-sm text-ink-3">{t.users.noAccounts}</p>}
@@ -448,7 +484,7 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
 
       {!!invites.data?.length && (
         <div className="border-t border-line px-4 py-3">
-          <div className="mb-1.5 text-xs text-ink-2">{t.users.pending}</div>
+          <div className="mb-1.5 text-xs text-ink-2">{isAdmin ? t.users.pending : t.users.yourLinks}</div>
           <ul className="space-y-1">
             {invites.data.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -458,6 +494,7 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
                     {t.users.sees} {i.puuids.length ? i.puuids.map((p) => names.get(p) ?? "?").join(", ") : t.users.nothing}
                   </span>
                 )}
+                {i.invitedBy && i.invitedBy !== me.username && <span className="text-xs text-ink-2">{t.users.invitedBy(i.invitedBy)}</span>}
                 <span className="text-xs text-ink-3">{t.users.expires(timeAgo(i.expiresAt))}</span>
                 <Button variant="ghost" className="ml-auto" onClick={() => revoke.mutate(i.id, { onSuccess: () => setMade((m) => (m?.invite.id === i.id ? null : m)) })}>
                   {t.users.revoke}
@@ -467,6 +504,93 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
           </ul>
         </div>
       )}
+    </>
+  );
+}
+
+/** The admin's matrix: one row per member, one checkbox per permission. A change saves at once. */
+function PermissionsMatrix() {
+  const t = useT();
+  const users = useUsers(true);
+  const { update } = useUserMutations();
+  // The box shows the new state while it saves, so the click answers at once.
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
+  const members = (users.data ?? []).filter((u) => u.role === "member");
+  const defaults = PERMISSIONS.filter((p) => DEFAULT_PERMISSIONS[p])
+    .map((p) => t.permissions.names[p])
+    .join(", ");
+
+  const flip = (id: number, permission: Permission, on: boolean) => {
+    const key = `${id}:${permission}`;
+    setSaving((s) => ({ ...s, [key]: on }));
+    update.mutate(
+      { id, permissions: { [permission]: on } },
+      {
+        onSettled: () =>
+          setSaving((s) => {
+            const { [key]: _, ...rest } = s;
+            return rest;
+          }),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader title={t.permissions.title} subtitle={t.permissions.subtitle} />
+      {users.isSuccess && !members.length ? (
+        <p className="px-4 pb-3 text-sm text-ink-2">{t.permissions.noMembers}</p>
+      ) : (
+        <div className="overflow-x-auto border-t border-line">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-ink-2">
+                <th scope="col" className="px-4 py-2 text-left font-medium">
+                  {t.permissions.member}
+                </th>
+                {PERMISSIONS.map((p) => (
+                  <th key={p} scope="col" title={t.permissions.hints[p]} className="px-2 py-2 text-center font-medium whitespace-nowrap">
+                    {t.permissions.names[p]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line border-t border-line">
+              {members.map((u) => (
+                <tr key={u.id} className="hover:bg-surface-2">
+                  <th scope="row" className="px-4 py-2 text-left font-medium text-ink">
+                    {u.username}
+                  </th>
+                  {PERMISSIONS.map((p) => {
+                    const on = saving[`${u.id}:${p}`] ?? u.permissions.includes(p);
+                    return (
+                      <td key={p} className="px-2 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => flip(u.id, p, !on)}
+                          aria-label={t.permissions.toggle(t.permissions.names[p], u.username)}
+                          className="size-4 cursor-pointer align-middle accent-accent"
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {update.error && <p className="border-t border-line px-4 py-2 text-sm text-bad-text">{errorOf(t, update.error)}</p>}
+      <dl className="grid gap-x-6 gap-y-1.5 border-t border-line px-4 py-3 text-xs sm:grid-cols-2">
+        {PERMISSIONS.map((p) => (
+          <div key={p}>
+            <dt className="inline font-medium text-ink">{t.permissions.names[p]}</dt>
+            <dd className="inline text-ink-2"> — {t.permissions.hints[p]}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="px-4 pb-3 text-xs text-ink-3">{t.permissions.newMembers(defaults)}</p>
     </Card>
   );
 }

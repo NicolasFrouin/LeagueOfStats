@@ -72,6 +72,7 @@ export type ErrorCode =
   | "riotError"
   | "unauthenticated"
   | "forbidden"
+  | "notAllowed"
   | "badCredentials"
   | "tooManyAttempts"
   | "invalidUsername"

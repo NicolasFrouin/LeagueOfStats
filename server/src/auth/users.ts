@@ -1,5 +1,8 @@
 import {
+  DEFAULT_PERMISSIONS,
   INVITE_DAYS,
+  isPermission,
+  PERMISSIONS,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   normalizeUsername,
@@ -9,6 +12,7 @@ import {
   type InviteInfoDto,
   type InviteLinkDto,
   type ManagedUserDto,
+  type Permission,
   type Role,
   type UserDto,
 } from "@los/shared";
@@ -40,7 +44,42 @@ const hash = (password: string) => Bun.password.hash(password, { algorithm: "arg
 /** Verifying against this when the username is unknown keeps both answers equally slow. */
 let decoy: Promise<string> | null = null;
 
-export const toDto = (u: { id: number; username: string; role: Role }): UserDto => ({ id: u.id, username: u.username, role: u.role });
+type UserRow = typeof users.$inferSelect;
+
+/** The member's settings over the defaults; anything unreadable counts as unset. */
+function storedPermissions(json: string): Partial<Record<Permission, boolean>> {
+  try {
+    const parsed = JSON.parse(json) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(parsed).filter(([key, value]) => isPermission(key) && typeof value === "boolean"));
+  } catch {
+    return {};
+  }
+}
+
+export const permissionsOf = (u: Pick<UserRow, "role" | "permissions">): Permission[] => {
+  if (u.role === "admin") return [...PERMISSIONS];
+  const set = { ...DEFAULT_PERMISSIONS, ...storedPermissions(u.permissions) };
+  return PERMISSIONS.filter((p) => set[p]);
+};
+
+export const toDto = (u: Pick<UserRow, "id" | "username" | "role" | "permissions">): UserDto => ({ id: u.id, username: u.username, role: u.role, permissions: permissionsOf(u) });
+
+/** The admin can do everything; a member what the admin allowed. */
+export const can = (user: UserDto, permission: Permission) => user.role === "admin" || user.permissions.includes(permission);
+
+/** Changes only the permissions given; the admin's never change. No longer allowed to invite: their unused invitations stop working. */
+export function setPermissions(db: Db, userId: number, changes: Partial<Record<string, unknown>>) {
+  const user = findUser(db, userId);
+  if (!user || user.role === "admin") return;
+  const next = { ...storedPermissions(user.permissions) };
+  for (const [key, value] of Object.entries(changes)) if (isPermission(key) && typeof value === "boolean") next[key] = value;
+  db.transaction((tx) => {
+    tx.update(users).set({ permissions: JSON.stringify(next) }).where(eq(users.id, userId)).run();
+    if (!permissionsOf({ role: user.role, permissions: JSON.stringify(next) }).includes("invite")) {
+      tx.delete(invites).where(and(eq(invites.createdBy, userId), eq(invites.kind, "invite"))).run();
+    }
+  });
+}
 
 export const userCount = (db: Db) => db.select({ n: count() }).from(users).get()?.n ?? 0;
 
@@ -193,6 +232,7 @@ function inviteDto(db: Db, row: InviteRow): InviteDto {
     kind: row.kind,
     username: row.userId ? (findUser(db, row.userId)?.username ?? null) : null,
     puuids: JSON.parse(row.puuids) as string[],
+    invitedBy: row.createdBy ? (findUser(db, row.createdBy)?.username ?? null) : null,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
   };
@@ -203,37 +243,46 @@ function dropExpiredLinks(db: Db) {
 }
 
 /** An invitation for someone new, who will see `puuids`. */
-export function createInvite(db: Db, puuids: string[]): InviteLinkDto {
+export function createInvite(db: Db, puuids: string[], createdBy: number): InviteLinkDto {
   dropExpiredLinks(db);
   const token = newToken();
   const now = Date.now();
   const known = puuids.length ? db.select({ puuid: accounts.puuid }).from(accounts).where(inArray(accounts.puuid, puuids)).all().map((r) => r.puuid) : [];
   const row = db
     .insert(invites)
-    .values({ tokenHash: sha256(token), kind: "invite", puuids: JSON.stringify([...new Set(known)]), createdAt: now, expiresAt: now + INVITE_DAYS * 24 * 60 * 60 * 1000 })
+    .values({ tokenHash: sha256(token), kind: "invite", puuids: JSON.stringify([...new Set(known)]), createdBy, createdAt: now, expiresAt: now + INVITE_DAYS * 24 * 60 * 60 * 1000 })
     .returning()
     .get();
   return { invite: inviteDto(db, row), token };
 }
 
 /** A new password link for a member; it replaces any earlier one for them. */
-export function createResetLink(db: Db, userId: number): InviteLinkDto {
+export function createResetLink(db: Db, userId: number, createdBy: number): InviteLinkDto {
   dropExpiredLinks(db);
   db.delete(invites).where(and(eq(invites.userId, userId), eq(invites.kind, "reset"))).run();
   const token = newToken();
   const now = Date.now();
   const row = db
     .insert(invites)
-    .values({ tokenHash: sha256(token), kind: "reset", userId, createdAt: now, expiresAt: now + RESET_HOURS * 60 * 60 * 1000 })
+    .values({ tokenHash: sha256(token), kind: "reset", userId, createdBy, createdAt: now, expiresAt: now + RESET_HOURS * 60 * 60 * 1000 })
     .returning()
     .get();
   return { invite: inviteDto(db, row), token };
 }
 
-export function listInvites(db: Db): InviteDto[] {
+/** Every link not used yet for the admin; a member's own invitations for them. */
+export function listInvites(db: Db, user: UserDto): InviteDto[] {
   dropExpiredLinks(db);
-  return db.select().from(invites).orderBy(asc(invites.createdAt)).all().map((row) => inviteDto(db, row));
+  return db
+    .select()
+    .from(invites)
+    .where(user.role === "admin" ? undefined : and(eq(invites.createdBy, user.id), eq(invites.kind, "invite")))
+    .orderBy(asc(invites.createdAt))
+    .all()
+    .map((row) => inviteDto(db, row));
 }
+
+export const findInvite = (db: Db, id: number) => db.select().from(invites).where(eq(invites.id, id)).get() ?? null;
 
 export function deleteInvite(db: Db, id: number) {
   db.delete(invites).where(eq(invites.id, id)).run();

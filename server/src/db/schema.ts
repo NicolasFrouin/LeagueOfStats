@@ -223,6 +223,8 @@ export const users = sqliteTable("users", {
   /** Argon2id, from Bun.password. */
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: ["admin", "member"] }).notNull(),
+  /** JSON object of the permissions the admin set for this member; the others keep their default. */
+  permissions: text("permissions").notNull().default("{}"),
   createdAt: integer("created_at").notNull(),
 });
 
@@ -256,8 +258,9 @@ export const userAccounts = sqliteTable(
 );
 
 /**
- * One-time links the admin sends: an invitation creates a member who sees `puuids`; a reset sets a new password for
- * `userId`. Only the SHA-256 of the link's token is kept, and a link is deleted once used.
+ * One-time links: an invitation (from the admin, or a member allowed to invite) creates a member who sees `puuids`; a
+ * reset (the admin's) sets a new password for `userId`. Only the SHA-256 of the link's token is kept, and a link is
+ * deleted once used.
  */
 export const invites = sqliteTable(
   "invites",
@@ -268,6 +271,8 @@ export const invites = sqliteTable(
     userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
     /** JSON array of the accounts an invitation shares. */
     puuids: text("puuids").notNull().default("[]"),
+    /** Who made the link; their links go with them. */
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "cascade" }),
     createdAt: integer("created_at").notNull(),
     expiresAt: integer("expires_at").notNull(),
   },

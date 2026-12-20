@@ -197,7 +197,7 @@ describe("members", () => {
     expect(await (await app.request("/api/status", { headers: { Cookie: member } })).json()).toMatchObject({ lastError: null, rateLimits: [] });
     const add = await app.request("/api/accounts", post({ riotId: "Name#EUW", platform: "euw1" }, member));
     expect(add.status).toBe(403);
-    expect(await add.json()).toMatchObject({ code: "forbidden" });
+    expect(await add.json()).toMatchObject({ code: "notAllowed" });
     expect((await app.request("/api/accounts/puuid-1", { method: "DELETE", headers: { Cookie: member } })).status).toBe(403);
     expect((await app.request("/api/users", { headers: { Cookie: member } })).status).toBe(403);
     expect((await app.request(`/api/users/${id}`, post({ puuids: ["other-1"] }, member, "PATCH"))).status).toBe(403);
@@ -329,6 +329,91 @@ describe("follow requests", () => {
     expect(await (await ask(app, member, "Player5#EUW")).json()).toMatchObject({ code: "tooManyRequests" });
     // The admin adds accounts directly.
     expect((await ask(app, admin)).status).toBe(403);
+  });
+});
+
+describe("permissions", () => {
+  const me = async (app: ReturnType<typeof setup>["app"], cookie: string) =>
+    ((await (await app.request("/api/auth/me", { headers: { Cookie: cookie } })).json()) as { user: { permissions: string[] } }).user.permissions;
+  const allow = (app: ReturnType<typeof setup>["app"], admin: string, id: number, permissions: Record<string, unknown>) =>
+    app.request(`/api/users/${id}`, post({ permissions }, admin, "PATCH"));
+
+  test("members start with the defaults; the admin changes them, and they apply at once", async () => {
+    const { app, engine, admin, member, id } = await adminAndMember();
+    expect(await me(app, member)).toEqual(["requestFollow", "changeColor", "sync", "liveScout"]);
+    expect(await me(app, admin)).toEqual(["requestFollow", "addAccounts", "invite", "changeColor", "sync", "liveScout"]);
+    const users = (await (await app.request("/api/users", { headers: { Cookie: admin } })).json()) as { id: number; permissions: string[] }[];
+    expect(users.find((u) => u.id === id)?.permissions).toEqual(["requestFollow", "changeColor", "sync", "liveScout"]);
+
+    // Only the permissions given change; unknown names and non-booleans are ignored.
+    expect((await allow(app, admin, id, { changeColor: false, sync: false, root: true, liveScout: "no" })).status).toBe(204);
+    expect(await me(app, member)).toEqual(["requestFollow", "liveScout"]);
+    expect((await allow(app, admin, id, { requestFollow: false, liveScout: false })).status).toBe(204);
+    expect(await me(app, member)).toEqual([]);
+
+    const refused = async (response: Response) => {
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "notAllowed" });
+    };
+    await refused(await app.request("/api/accounts/puuid-1", post({ color: "s4" }, member, "PATCH")));
+    await refused(await app.request("/api/sync", post({}, member)));
+    await refused(await app.request("/api/follow-requests", post({ riotId: "Someone#EUW", platform: "euw1" }, member)));
+    engine.live.set("puuid-1", toLiveGame("puuid-1", { gameId: 1, gameMode: "CLASSIC", gameStartTime: 0, gameLength: 0, participants: [{ puuid: "puuid-1", championId: 1, teamId: 100 }], bannedChampions: [] }));
+    await refused(await app.request("/api/live/puuid-1/scout", { headers: { Cookie: member } }));
+    // Reading is never taken away.
+    expect((await app.request("/api/games", { headers: { Cookie: member } })).status).toBe(200);
+
+    // The admin keeps everything.
+    const adminId = users.find((u) => u.id !== id)!.id;
+    expect((await allow(app, admin, adminId, { sync: false })).status).toBe(204);
+    expect((await app.request("/api/sync", post({}, admin))).status).toBe(202);
+  });
+
+  test("a member allowed to add players adds one without asking, and it is shared with them", async () => {
+    const { app, engine, admin, member, id } = await adminAndMember();
+    expect((await allow(app, admin, id, { addAccounts: true })).status).toBe(204);
+    let reuse: boolean | undefined;
+    // No Riot key in tests: the player turns out to be an account already followed, which is then shared.
+    engine.addAccount = async (_riotId, _platform, options) => {
+      reuse = options?.reuse;
+      return "other-1";
+    };
+    expect((await app.request("/api/accounts", post({ riotId: "Other#EUW", platform: "euw1" }, member))).status).toBe(201);
+    expect(reuse).toBe(true);
+    const seen = (await (await app.request("/api/accounts", { headers: { Cookie: member } })).json()) as { puuid: string }[];
+    expect(seen.map((a) => a.puuid)).toEqual(["puuid-1", "other-1"]);
+  });
+
+  test("a member allowed to invite shares only what they see, and manages only their own links", async () => {
+    const { app, admin, member, id } = await adminAndMember();
+    expect((await app.request("/api/invites", post({ puuids: [] }, member))).status).toBe(403);
+    expect((await allow(app, admin, id, { invite: true })).status).toBe(204);
+
+    const made = await app.request("/api/invites", post({ puuids: ["puuid-1", "other-1"] }, member));
+    expect(made.status).toBe(201);
+    const { invite: link, token } = (await made.json()) as { invite: { id: number; puuids: string[]; invitedBy: string }; token: string };
+    expect(link).toMatchObject({ puuids: ["puuid-1"], invitedBy: "friend" });
+
+    await invite(app, admin, ["other-1"]);
+    const theirs = (await (await app.request("/api/invites", { headers: { Cookie: member } })).json()) as { id: number }[];
+    expect(theirs.map((i) => i.id)).toEqual([link.id]);
+    const all = (await (await app.request("/api/invites", { headers: { Cookie: admin } })).json()) as { id: number; invitedBy: string }[];
+    expect(all.map((i) => i.invitedBy)).toEqual(["friend", "nico"]);
+    // The admin's link is not theirs to revoke.
+    const adminLink = all.at(-1)!;
+    await app.request(`/api/invites/${adminLink.id}`, { method: "DELETE", headers: { Cookie: member } });
+    expect(((await (await app.request("/api/invites", { headers: { Cookie: admin } })).json()) as unknown[]).length).toBe(2);
+
+    const joined = await accept(app, token, { username: "Third", password: "third pass" });
+    expect(joined.response.status).toBe(201);
+    const seen = (await (await app.request("/api/accounts", { headers: { Cookie: joined.cookie } })).json()) as { puuid: string }[];
+    expect(seen.map((a) => a.puuid)).toEqual(["puuid-1"]);
+    expect(await me(app, joined.cookie)).toEqual(["requestFollow", "changeColor", "sync", "liveScout"]);
+
+    // No longer allowed to invite: their unused links stop working.
+    const later = ((await (await app.request("/api/invites", post({ puuids: [] }, member))).json()) as { token: string }).token;
+    expect((await allow(app, admin, id, { invite: false })).status).toBe(204);
+    expect((await app.request(`/api/auth/invite/${later}`)).status).toBe(404);
   });
 });
 

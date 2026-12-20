@@ -4,7 +4,7 @@ import { Activity, BarChart3, CalendarHeart, Crown, Languages, LayoutDashboard, 
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { browserLanguage, useI18n, useT, type Messages, type Prefs } from "../i18n/index.tsx";
-import { useAccounts, useAuth, useLive, useMe, useStatus } from "../lib/api.ts";
+import { useAccounts, useAuth, useCan, useLive, useMe, useStatus } from "../lib/api.ts";
 import { periodName, RANGES, toggleAccount, useFilters, type RangeKey } from "../lib/filters.ts";
 import { AccountFilter } from "./AccountFilter.tsx";
 import { ChampionFilter } from "./ChampionFilter.tsx";
@@ -79,6 +79,7 @@ export function Layout() {
   // Accounts no longer tracked (an old link, a removed account) do not count.
   const picked = filters.accounts.filter((p) => all.includes(p));
   const requests = status.data?.followRequests ?? 0;
+  const scout = useCan()("liveScout");
   const showFilters = !pathname.startsWith("/settings") && !/^\/(matches|live)\/./.test(pathname);
   const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
   const ThemeIcon = theme === "system" ? Monitor : theme === "light" ? Sun : Moon;
@@ -136,16 +137,22 @@ export function Layout() {
                   </span>
                   <span className="min-w-0 flex-1 truncate">{a.gameName}</span>
                 </button>
-                {liveSet.has(a.puuid) && (
-                  <NavLink
-                    to={{ pathname: `/live/${a.puuid}`, search }}
-                    title={t.live.scout}
-                    className="mr-1.5 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase hover:bg-good-soft"
-                  >
-                    <span className="size-1.5 animate-pulse rounded-full bg-good" />
-                    {t.nav.live}
-                  </NavLink>
-                )}
+                {liveSet.has(a.puuid) &&
+                  (scout ? (
+                    <NavLink
+                      to={{ pathname: `/live/${a.puuid}`, search }}
+                      title={t.live.scout}
+                      className="mr-1.5 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase hover:bg-good-soft"
+                    >
+                      <span className="size-1.5 animate-pulse rounded-full bg-good" />
+                      {t.nav.live}
+                    </NavLink>
+                  ) : (
+                    <span className="mr-1.5 flex items-center gap-1 px-1 py-0.5 text-[10px] font-semibold text-good-text uppercase">
+                      <span className="size-1.5 animate-pulse rounded-full bg-good" />
+                      {t.nav.live}
+                    </span>
+                  ))}
               </div>
             ))}
           </div>

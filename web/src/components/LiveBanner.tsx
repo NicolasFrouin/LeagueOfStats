@@ -2,7 +2,7 @@ import { Radar } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useT } from "../i18n/index.tsx";
-import { useAccounts, useLive, useStatic } from "../lib/api.ts";
+import { useAccounts, useCan, useLive, useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
 import { clock } from "../lib/format.ts";
@@ -16,6 +16,7 @@ export function LiveBanner({ accounts: picked }: { accounts: string[] }) {
   const accounts = useAccounts();
   const { data: statics } = useStatic();
   const { search } = useFilters();
+  const scout = useCan()("liveScout");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -46,13 +47,15 @@ export function LiveBanner({ accounts: picked }: { accounts: string[] }) {
                 {queueName(t, statics, g.queueId, g.gameMode)} · {g.gameStartTime ? clock((now - g.gameStartTime) / 1000) : t.live.loading}
               </div>
             </div>
-            <Link
-              to={{ pathname: `/live/${g.puuid}`, search }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm text-ink hover:bg-surface-2"
-            >
-              <Radar size={15} />
-              {t.live.scout}
-            </Link>
+            {scout && (
+              <Link
+                to={{ pathname: `/live/${g.puuid}`, search }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-sm text-ink hover:bg-surface-2"
+              >
+                <Radar size={15} />
+                {t.live.scout}
+              </Link>
+            )}
             <div className="ml-auto flex gap-4">
               {[100, 200].map((team) => (
                 <div key={team} className="flex gap-0.5" title={team === me?.teamId ? t.common.yourTeam : t.common.enemyTeam}>

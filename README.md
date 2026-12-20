@@ -132,12 +132,28 @@ still count each account's own line.
 Everyone signs in with a username and password. The first account is the **admin**: it is created
 from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start (on Coolify, the generated
 `SERVICE_USER_BASICAUTH` / `SERVICE_PASSWORD_BASICAUTH`), or, when those are empty, by the first
-person to open the app. Only the admin adds or removes League accounts and invites people.
+person to open the app. The admin adds and removes League accounts, invites people, and decides
+what each member may do.
+
+**Settings › Permissions** is a grid of the members against what they may do; a change applies at
+once (the server checks it on every request, and the member's pages follow within a minute):
+
+| Permission | Lets a member | New members |
+| --- | --- | --- |
+| Ask to follow | ask the admin to follow a player (see below) | yes |
+| Add players | add players without asking; each one, even one already followed, is shared with them | no |
+| Invite | make invitation links sharing accounts they see themselves; taking it away cancels their unused links | no |
+| Colors | change the color of the accounts they see, unless locked | yes |
+| Sync | check for new games right away | yes |
+| Live scout | open the scout of a live game (it calls Riot for the ten players) | yes |
+
+Seeing the accounts shared with someone is never taken away, and the admin can always do everything.
+Removing accounts, sharing them, reset links and the notes stay the admin's.
 
 Each League account has one color, the same for everyone, on every chart and list. It is one of
 eight palette colors (they adapt to the light and dark themes) or any custom color, picked in
-**Settings › Accounts**. Anyone the account is shared with can change it, unless the admin locked
-it. The admin can also keep a private **note** on each account: members never see it, not even
+**Settings › Accounts**. Anyone the account is shared with can change it (with the Colors
+permission), unless the admin locked it. The admin can also keep a private **note** on each account: members never see it, not even
 through the API.
 
 Members can **ask the admin to follow a player**: in Settings they enter a Riot ID (and the server,
@@ -146,8 +162,8 @@ declined (up to 5 waiting at once). The admin sees the requests in **Settings �
 with a count on the Settings link. Approving adds the account (or reuses it if it is already
 followed) and shares it with whoever asked; declining or removing a request changes nothing else.
 
-People join by invitation: in **Settings › Users**, the admin picks which League accounts the person
-will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and
+People join by invitation: in **Settings › Users**, the admin (or, in Settings, a member allowed to
+invite, among the accounts they see) picks which League accounts the person will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and
 chooses their own username and password, so the admin never knows it. A forgotten password works the
 same way, with a reset link valid 24 hours. The admin can change later which accounts each person
 sees. Everyone else sees only those accounts, on every page and in the API, and can change their own
