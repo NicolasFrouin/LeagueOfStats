@@ -514,7 +514,7 @@ export function createApp({ db, riot, engine, staticData, demo, pollIntervalSeco
   api.get("/runes", (c) => c.json(q.runeGames(db, parseFilters(c.req.query(), visible(c)))));
   api.get("/recap", (c) => c.json(q.recapGames(db, parseFilters(c.req.query(), visible(c)))));
 
-  api.get("/map-events", (c) => c.json(q.mapEvents(db, parseFilters(c.req.query(), visible(c)))));
+  api.get("/map", (c) => c.json(q.mapSummary(db, parseFilters(c.req.query(), visible(c)))));
 
   app.route("/api", api);
   app.notFound((c) => (c.req.path.startsWith("/api/") ? c.json({ error: "Not found" }, 404) : serveWeb(c.req.path)));

@@ -317,6 +317,7 @@ export const en = {
 
     mapTitle: "Kills and deaths on the map",
     mapSubtitle: (kills: number, deaths: number) => `${count(kills, "kill", "kills")} · ${count(deaths, "death", "deaths")}`,
+    newestPoints: (shown: string, total: string) => `the newest ${shown} of ${total}`,
     show: "Show",
     mapView: "Map view",
     zones: "Zones",
@@ -519,9 +520,9 @@ export const en = {
 
   mapPage: {
     title: "Map",
-    subtitle: (max: string, champions: ReactNode) => (
+    subtitle: (champions: ReactNode) => (
       <>
-        Where you get kills and die on Summoner's Rift, from match timelines (latest {max} events max). Filter one champion from the {champions} page.
+        Where you get kills and die on Summoner's Rift, from match timelines. Filter one champion from the {champions} page.
       </>
     ),
     empty: "No kills or deaths to place",

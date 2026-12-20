@@ -9,7 +9,7 @@ import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { useAccounts, useGames, useMapEvents, useMastery, useMatchList, useStatic } from "../lib/api.ts";
+import { useAccounts, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
@@ -23,7 +23,7 @@ export function ChampionDetail() {
   const inFilter = filters.champions.includes(id);
   const games = useGames(query);
   const mastery = useMastery(query);
-  const events = useMapEvents(query);
+  const map = useMap(query);
   const recent = useMatchList(query);
   const accounts = useAccounts();
   const { data: statics } = useStatic();
@@ -135,8 +135,10 @@ export function ChampionDetail() {
               )}
             </ChartCard>
             <MapPlot
-              stale={events.isPlaceholderData}
-              points={(events.data ?? []).map((e, i) => ({
+              stale={map.isPlaceholderData}
+              zones={map.data?.zones}
+              totals={map.data}
+              points={(map.data?.points ?? []).map((e, i) => ({
                 key: `${e.matchId}-${i}`,
                 x: e.x,
                 y: e.y,

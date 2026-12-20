@@ -314,6 +314,7 @@ export const fr: Messages = {
 
     mapTitle: "Kills et morts sur la carte",
     mapSubtitle: (kills, deaths) => `${count(kills, "kill", "kills")} · ${count(deaths, "mort", "morts")}`,
+    newestPoints: (shown, total) => `les ${shown} plus récents sur ${total}`,
     show: "Afficher",
     mapView: "Affichage de la carte",
     zones: "Zones",
@@ -514,10 +515,10 @@ export const fr: Messages = {
 
   mapPage: {
     title: "Carte",
-    subtitle: (max, champions) => (
+    subtitle: (champions) => (
       <>
-        Où vous faites des kills et où vous mourez sur la Faille de l'invocateur, d'après la chronologie des parties ({max} événements au plus). Filtrez un
-        champion depuis la page {champions}.
+        Où vous faites des kills et où vous mourez sur la Faille de l'invocateur, d'après la chronologie des parties. Filtrez un champion depuis la page{" "}
+        {champions}.
       </>
     ),
     empty: "Aucun kill ni mort à placer",

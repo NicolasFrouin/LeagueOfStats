@@ -1,4 +1,5 @@
 import type { ItemKind } from "./items.ts";
+import type { HexBin } from "./map.ts";
 import type { ParticipantStatKey, Ping, Platform, QuestRole } from "./riot.ts";
 
 export interface AccountDto {
@@ -461,6 +462,20 @@ export interface MapEventDto {
   kind: "kill" | "death";
   championId: number;
   win: boolean;
+}
+
+/**
+ * The map of kills and deaths: totals and zones over every one in the filters, and the newest ones one by one for the
+ * points view (at most MAP_POINTS).
+ */
+export interface MapDto {
+  kills: number;
+  deaths: number;
+  /** Deaths before 14 minutes, the laning phase. */
+  earlyDeaths: number;
+  /** Every kill and death grouped in the map's hexagons, in map units (MAP_SIZE wide). */
+  zones: HexBin[];
+  points: MapEventDto[];
 }
 
 export interface LiveParticipantDto {

@@ -1,10 +1,11 @@
+import { hexbin, MAP_HEX_RADIUS, toMapPixels } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import { openDb } from "../db/client.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { games, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
+import { games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -169,3 +170,55 @@ describe("queue filters", () => {
     expect(ids("other")).toEqual([]);
   });
 });
+
+describe("mapSummary", () => {
+  /** Two kills and deaths of the tracked players in the same spot, one death near the map's corner, and one kill of nobody tracked. */
+  function withKills() {
+    const { db, tracked } = setup();
+    const kill = (matchId: string, t: number, killer: number, victim: number, x: number, y: number) =>
+      db.$client.run("INSERT INTO kill_events (match_id, t, killer, victim, assists, x, y) VALUES (?, ?, ?, ?, '[]', ?, ?)", [matchId, t, killer, victim, x, y]);
+    kill("EUW1_1", 5 * 60_000, 1, 6, 7000, 7000);
+    kill("EUW1_1", 20 * 60_000, 7, 2, 7010, 7020);
+    kill("EUW1_2", 3 * 60_000, 8, 1, -100, -90);
+    kill("EUW1_2", 4 * 60_000, 4, 9, 3000, 3000);
+    return { db, tracked };
+  }
+
+  test("counts every kill and death of the tracked accounts, and groups them in zones", () => {
+    const { db, tracked } = withKills();
+    const map = mapSummary(db, parseFilters({}, tracked));
+    expect([map.kills, map.deaths, map.earlyDeaths]).toEqual([1, 2, 1]);
+    expect(map.zones.reduce((n, z) => n + z.kills + z.deaths, 0)).toBe(3);
+    // The kill and the death ten units apart share a zone.
+    expect(map.zones.find((z) => z.kills === 1)).toMatchObject({ kills: 1, deaths: 1 });
+    // Newest game first.
+    expect(map.points.map((e) => [e.matchId, e.kind])).toEqual([["EUW1_2", "death"], ["EUW1_1", "kill"], ["EUW1_1", "death"]]);
+
+    expect(mapSummary(db, parseFilters({ accounts: "puuid-2" }, tracked))).toMatchObject({ kills: 0, deaths: 1, earlyDeaths: 0 });
+  });
+
+  test("the points are capped, not the totals; only Summoner's Rift counts", () => {
+    const { db, tracked } = withKills();
+    expect(mapEvents(db, parseFilters({}, tracked), 2)).toHaveLength(2);
+    db.$client.run("UPDATE matches SET map_id = 12 WHERE match_id = 'EUW1_2'");
+    expect(mapSummary(db, parseFilters({}, tracked))).toMatchObject({ kills: 1, deaths: 1, earlyDeaths: 0 });
+  });
+
+  test("places every event in the zone the browser would", () => {
+    const { db, tracked } = setup();
+    // Spread over the whole map and a little past its edges, where coordinates go negative.
+    for (let i = 0; i < 600; i++) {
+      const x = ((i * 7919) % 15400) - 300;
+      const y = ((i * 104729) % 15400) - 300;
+      db.$client.run("INSERT INTO kill_events (match_id, t, killer, victim, assists, x, y) VALUES ('EUW1_1', ?, ?, ?, '[]', ?, ?)", [i * 1000, i % 2 ? 1 : 6, i % 2 ? 6 : 1, x, y]);
+    }
+    const f = parseFilters({ accounts: "puuid-1" }, tracked);
+    const expected = hexbin(
+      mapEvents(db, f, 10_000).map((e) => ({ ...toMapPixels(e.x, e.y), kind: e.kind })),
+      MAP_HEX_RADIUS,
+    );
+    const byKey = (zones: { key: string }[]) => [...zones].sort((a, b) => a.key.localeCompare(b.key));
+    expect(byKey(mapSummary(db, f).zones)).toEqual(byKey(expected));
+  });
+});
+

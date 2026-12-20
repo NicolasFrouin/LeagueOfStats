@@ -3,7 +3,8 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceArea, Referen
 import type { TooltipContentProps } from "recharts";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { MAP_BOUNDS, MAP_IMAGE } from "../lib/ddragon.ts";
+import { MAP_BOUNDS, MAP_HEX_RADIUS, MAP_SIZE, toMapPixels, type HexBin } from "@los/shared";
+import { MAP_IMAGE } from "../lib/ddragon.ts";
 import { clock, compact, int, pct, signed } from "../lib/format.ts";
 import { hexbin, hexPath } from "../lib/hexbin.ts";
 import clsx from "clsx";
@@ -150,7 +151,6 @@ export interface MapHighlight {
 
 /** From this many points, the map starts grouped in zones; a single game stays as points. */
 const GROUP_FROM = 60;
-const HEX_RADIUS = 20;
 const VIEW_KEY = "los.mapView";
 
 function storedView(): "zones" | "points" | null {
@@ -177,14 +177,33 @@ function zoneColor(kills: number, deaths: number) {
 
 /**
  * Kills and deaths on the Summoner's Rift minimap: grouped in hexagonal zones (size for how many, color for the share of
- * kills), or one mark per event (blue dots, orange crosses).
+ * kills), or one mark per event (blue dots, orange crosses). The zones and totals come from the server when it counted
+ * more events than `points` holds (the newest ones); otherwise they are grouped here from the points.
  */
-export function MapPlot({ points, title, subtitle, stale, highlight }: { points: MapPoint[]; title?: string; subtitle?: ReactNode; stale?: boolean; highlight?: MapHighlight | null }) {
+export function MapPlot({
+  points,
+  zones: counted,
+  totals,
+  title,
+  subtitle,
+  stale,
+  highlight,
+}: {
+  points: MapPoint[];
+  zones?: HexBin[];
+  totals?: { kills: number; deaths: number };
+  title?: string;
+  subtitle?: ReactNode;
+  stale?: boolean;
+  highlight?: MapHighlight | null;
+}) {
   const t = useT();
   const [show, setShow] = useState<"both" | "kill" | "death">("both");
+  const kills = totals?.kills ?? points.filter((p) => p.kind === "kill").length;
+  const deaths = totals?.deaths ?? points.length - kills;
   // Chosen here, or else from the data, which may arrive after the first render: a few points stay points.
   const [choice, setChoice] = useState<"zones" | "points" | null>(null);
-  const view = choice ?? (points.length > GROUP_FROM ? (storedView() ?? "zones") : "points");
+  const view = choice ?? (kills + deaths > GROUP_FROM ? (storedView() ?? "zones") : "points");
   const setView = (v: "zones" | "points") => {
     setChoice(v);
     try {
@@ -194,11 +213,11 @@ export function MapPlot({ points, title, subtitle, stale, highlight }: { points:
     }
   };
   const tip = useHoverTip();
-  const size = 512;
-  const toSvg = (x: number, y: number) => ({
-    cx: ((x - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * size,
-    cy: size - ((y - MAP_BOUNDS.minY) / (MAP_BOUNDS.maxY - MAP_BOUNDS.minY)) * size,
-  });
+  const size = MAP_SIZE;
+  const toSvg = (x: number, y: number) => {
+    const p = toMapPixels(x, y);
+    return { cx: p.x, cy: p.y };
+  };
   const toGame = (cx: number, cy: number) => ({
     x: Math.round((MAP_BOUNDS.minX + (cx / size) * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) / 100) * 100,
     y: Math.round((MAP_BOUNDS.minY + ((size - cy) / size) * (MAP_BOUNDS.maxY - MAP_BOUNDS.minY)) / 100) * 100,
@@ -206,18 +225,20 @@ export function MapPlot({ points, title, subtitle, stale, highlight }: { points:
   const visible = useMemo(() => points.filter((p) => show === "both" || p.kind === show), [points, show]);
   const zones = useMemo(() => {
     if (view !== "zones") return [];
-    const bins = hexbin(
-      visible.map((p) => {
-        const { cx, cy } = toSvg(p.x, p.y);
-        return { x: cx, y: cy, kind: p.kind };
-      }),
-      HEX_RADIUS,
-    );
+    const bins = counted
+      ? counted.map((z) => ({ ...z, kills: show === "death" ? 0 : z.kills, deaths: show === "kill" ? 0 : z.deaths })).filter((z) => z.kills + z.deaths > 0)
+      : hexbin(
+          visible.map((p) => {
+            const { cx, cy } = toSvg(p.x, p.y);
+            return { x: cx, y: cy, kind: p.kind };
+          }),
+          MAP_HEX_RADIUS,
+        );
     return bins.sort((a, b) => b.kills + b.deaths - (a.kills + a.deaths));
-  }, [visible, view]);
+  }, [visible, view, counted, show]);
   const maxZone = Math.max(1, ...zones.map((z) => z.kills + z.deaths));
-  const kills = points.filter((p) => p.kind === "kill").length;
-  const deaths = points.length - kills;
+  // The points view may hold only the newest of the events counted.
+  const shownTotal = show === "both" ? kills + deaths : show === "kill" ? kills : deaths;
   const dense = visible.length > 300;
 
   const zoneTip = (z: (typeof zones)[number]) => (
@@ -287,6 +308,7 @@ export function MapPlot({ points, title, subtitle, stale, highlight }: { points:
               </svg>
               {t.common.death}
             </span>
+            {visible.length < shownTotal && <span className="text-ink-3">{t.charts.newestPoints(int(visible.length), int(shownTotal))}</span>}
           </>
         )
       }
@@ -315,9 +337,9 @@ export function MapPlot({ points, title, subtitle, stale, highlight }: { points:
                   const fill = show === "both" ? zoneColor(z.kills, z.deaths) : show === "kill" ? "var(--s1)" : "var(--s2)";
                   return (
                     <g key={z.key} onPointerMove={(e: PointerEvent) => tip.show(e, zoneTip(z))} onPointerLeave={tip.hide}>
-                      <path d={hexPath(z.x, z.y, HEX_RADIUS)} fill="transparent" />
+                      <path d={hexPath(z.x, z.y, MAP_HEX_RADIUS)} fill="transparent" />
                       <path
-                        d={hexPath(z.x, z.y, HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
+                        d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
                         fill={fill}
                         stroke="var(--surface)"
                         strokeWidth={1.5}

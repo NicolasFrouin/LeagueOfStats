@@ -24,7 +24,7 @@ import type {
   ItemDetailsDto,
   LiveGameDto,
   LiveScoutDto,
-  MapEventDto,
+  MapDto,
   MasteryDto,
   MatchDetailDto,
   MatchListDto,
@@ -139,8 +139,7 @@ export const useRuneGames = (query: string) =>
 export const useRecapGames = (query: string) =>
   useQuery({ queryKey: ["recap-games", query], queryFn: () => api<RecapGameDto[]>(withQuery("/recap", query)), ...filtered });
 
-export const useMapEvents = (query: string) =>
-  useQuery({ queryKey: ["map-events", query], queryFn: () => api<MapEventDto[]>(withQuery("/map-events", query)), ...filtered });
+export const useMap = (query: string) => useQuery({ queryKey: ["map", query], queryFn: () => api<MapDto>(withQuery("/map", query)), ...filtered });
 
 export const useMatch = (matchId: string) =>
   useQuery({ queryKey: ["match", matchId], queryFn: () => api<MatchDetailDto>(`/matches/${matchId}`), staleTime: Infinity });

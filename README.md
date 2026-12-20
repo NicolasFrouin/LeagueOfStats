@@ -109,7 +109,9 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   built most. It picks a year instead of the date range. The match page lists each player's pings
   too. ARAM: Mayhem games are not in Riot's public API, so they are not counted.
 - **Map**: where you get kills and die, grouped into hexagonal zones (size for how many, color for the
-  share of kills) or as single points; a single game starts as points.
+  share of kills) or as single points; a single game starts as points. The zones and totals count
+  every kill and death in the filters (the database places each one in its zone); the points view
+  shows the newest 4,000.
 
 The filter bar (date range, accounts, queue, role, champions) applies to every page and lives in the
 URL, so any view can be bookmarked. Its account picker starts with every account ticked: untick the
