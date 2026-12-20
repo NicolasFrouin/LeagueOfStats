@@ -62,6 +62,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="live/:puuid" element={<LiveScout />} />
                 <Route path="map" element={<MapPage />} />
                 <Route path="settings" element={<Settings />} />
+                <Route path="settings/:tab" element={<Settings />} />
               </Route>
             </Routes>
           </BrowserRouter>

@@ -1,30 +1,181 @@
-import { DEFAULT_PERMISSIONS, INVITE_DAYS, PERMISSIONS, PLATFORMS, RESET_HOURS, type AccountDto, type FollowRequestDto, type InviteLinkDto, type ManagedUserDto, type Permission, type Platform, type UserDto } from "@los/shared";
+import {
+  DEFAULT_PERMISSIONS,
+  INVITE_DAYS,
+  PERMISSIONS,
+  PLATFORMS,
+  RESET_HOURS,
+  type AccountDto,
+  type FollowRequestDto,
+  type InviteLinkDto,
+  type ManagedUserDto,
+  type Permission,
+  type Platform,
+  type StatusDto,
+  type UserDto,
+} from "@los/shared";
 import clsx from "clsx";
-import { AlertTriangle, Check, CheckCircle2, Clock as ClockIcon, Copy, KeyRound, Link2, Lock, LogOut, RefreshCw, Send, Trash2, X, XCircle } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  CircleUser,
+  Clock as ClockIcon,
+  Copy,
+  Gamepad2,
+  Inbox,
+  KeyRound,
+  Link2,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Send,
+  Server,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Navigate, NavLink, useLocation, useParams } from "react-router";
 import { AccountNote, ColorPicker, LockToggle, NoteButton } from "../components/AccountControls.tsx";
 import { ProfileIcon } from "../components/icons.tsx";
-import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select } from "../components/ui.tsx";
+import { AccountDot, Badge, Button, Card, CardHeader, Field, PageTitle, Select, Spinner } from "../components/ui.tsx";
 import { LanguageSelect } from "../components/Layout.tsx";
 import { useI18n, useT } from "../i18n/index.tsx";
 import { linkUrl, useAccountMutations, useAccounts, useAuth, useCan, useFollowRequestMutations, useFollowRequests, useInvites, useMe, useStatus, useUserMutations, useUsers } from "../lib/api.ts";
 import { errorOf, errorText } from "../lib/errors.ts";
 import { CLOCKS, DATE_FORMATS, int, sampleDate, timeAgo, type Clock, type DateFormat } from "../lib/format.ts";
 
+type Tab = "accounts" | "requests" | "users" | "invite" | "permissions" | "server" | "profile";
+
+interface TabDef {
+  key: Tab;
+  icon: LucideIcon;
+  count?: number;
+}
+
+/**
+ * Settings, one tab per subject, each at its own address (/settings/users…) so a reload or a link keeps it. Only
+ * the tabs this person can use are shown; another one in the address falls back to the accounts.
+ */
 export function Settings() {
   const t = useT();
+  const { tab = "accounts" } = useParams();
+  const { search } = useLocation();
   const status = useStatus(5_000);
   const accounts = useAccounts();
+  const me = useMe().data?.user ?? null;
+  const can = useCan();
+  const s = status.data;
+  if (!s || !me) return <Spinner />;
+
+  const isAdmin = me.role === "admin";
+  const writable = !s.demo;
+  const canEdit = isAdmin && writable;
+  const list = accounts.data ?? [];
+  const tabs: TabDef[] = [{ key: "accounts", icon: Gamepad2 }];
+  if (canEdit) tabs.push({ key: "requests", icon: Inbox, count: s.followRequests });
+  else if (writable && can("requestFollow")) tabs.push({ key: "requests", icon: Send });
+  if (canEdit) tabs.push({ key: "users", icon: Users }, { key: "permissions", icon: ShieldCheck });
+  else if (writable && can("invite")) tabs.push({ key: "invite", icon: UserPlus });
+  if (canEdit) tabs.push({ key: "server", icon: Server });
+  tabs.push({ key: "profile", icon: CircleUser });
+  if (!tabs.some((x) => x.key === tab)) return <Navigate to={{ pathname: "/settings", search }} replace />;
+
+  return (
+    <div className="max-w-4xl space-y-4">
+      <PageTitle title={t.settings.title} />
+
+      {s.demo && (
+        <Card className="border-l-4 px-4 py-3 text-sm">
+          <div className="font-medium">{t.settings.demoTitle}</div>
+          <p className="mt-0.5 text-ink-2">{t.settings.demoBody}</p>
+        </Card>
+      )}
+
+      <SettingsTabs tabs={tabs} active={tab} />
+
+      {tab === "accounts" && <AccountsTab isAdmin={isAdmin} writable={writable} />}
+      {tab === "requests" && (canEdit ? <FollowRequestsAdmin /> : <AskToFollow allowed={can("requestFollow")} />)}
+      {tab === "users" && (
+        <>
+          <UsersSettings me={me} accounts={list} />
+          <Card>
+            <CardHeader title={t.users.inviteTitle} subtitle={t.users.inviteBody} />
+            <Invitations me={me} accounts={list} />
+          </Card>
+        </>
+      )}
+      {tab === "invite" && (
+        <Card>
+          <CardHeader title={t.users.inviteTitle} subtitle={t.users.memberInviteBody} />
+          <Invitations me={me} accounts={list} />
+        </Card>
+      )}
+      {tab === "permissions" && <PermissionsMatrix />}
+      {tab === "server" && <ServerStatus status={s} />}
+      {tab === "profile" && (
+        <>
+          {!s.demo && <OwnAccount me={me} />}
+          <DisplaySettings />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The tab bar: it stays in reach while a long tab scrolls, and on a narrow screen it scrolls to the open tab. */
+function SettingsTabs({ tabs, active }: { tabs: TabDef[]; active: string }) {
+  const t = useT();
+  const { search } = useLocation();
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const link = row.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (link && row.current) row.current.scrollLeft = link.offsetLeft - (row.current.clientWidth - link.offsetWidth) / 2;
+  }, [active]);
+
+  return (
+    <nav aria-label={t.settings.sections} className="sticky top-0 z-10 -mt-2 border-b border-line bg-page/90 backdrop-blur">
+      <div ref={row} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(({ key, icon: Icon, count }) => (
+          <NavLink
+            key={key}
+            to={{ pathname: key === "accounts" ? "/settings" : `/settings/${key}`, search }}
+            end
+            className={({ isActive }) =>
+              clsx(
+                "relative flex shrink-0 items-center gap-2 px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
+                isActive ? "font-medium text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "text-ink-2 hover:text-ink",
+              )
+            }
+          >
+            <Icon size={15} aria-hidden />
+            {t.settings.tabs[key]}
+            {!!count && (
+              <span className="tnum rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-white">
+                {count}
+                <span className="sr-only"> {t.requests.waiting(count)}</span>
+              </span>
+            )}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** The tracked accounts: colors, the admin's lock and notes, removal, and adding one for whoever may. */
+function AccountsTab({ isAdmin, writable }: { isAdmin: boolean; writable: boolean }) {
+  const t = useT();
+  const accounts = useAccounts();
   const { add, sync } = useAccountMutations();
+  const can = useCan();
   const [riotId, setRiotId] = useState("");
   const [platform, setPlatform] = useState<Platform | "auto">("auto");
-  const me = useMe().data?.user ?? null;
-  const isAdmin = me?.role === "admin";
-  const s = status.data;
   const list = accounts.data ?? [];
-  const writable = !!s && !s.demo;
-  const canEdit = isAdmin && writable;
-  const can = useCan();
   const canAdd = writable && can("addAccounts");
 
   const submit = (e: FormEvent) => {
@@ -34,136 +185,116 @@ export function Settings() {
   const addError = errorOf(t, add.error);
 
   return (
-    <div className="max-w-4xl space-y-4">
-      <PageTitle title={t.settings.title} subtitle={t.settings.subtitle} />
-
-      {s?.demo && (
-        <Card className="border-l-4 px-4 py-3 text-sm">
-          <div className="font-medium">{t.settings.demoTitle}</div>
-          <p className="mt-0.5 text-ink-2">{t.settings.demoBody}</p>
-        </Card>
-      )}
-
-      {s && !s.demo && isAdmin && (
-        <Card>
-          <CardHeader title={t.settings.riotApi} subtitle={t.settings.riotApiSubtitle} />
-          <div className="grid gap-4 px-4 pb-4 text-sm md:grid-cols-3">
-            <div>
-              <div className="text-xs text-ink-2">{t.settings.apiKey}</div>
-              <div className="mt-1 flex items-center gap-1.5">
-                {!s.apiKeyConfigured ? (
-                  <>
-                    <XCircle size={16} className="text-bad" /> {t.settings.keyNotSet}
-                  </>
-                ) : s.apiKeyValid === false ? (
-                  <>
-                    <XCircle size={16} className="text-bad" /> {t.settings.keyRejected}
-                  </>
-                ) : s.apiKeyValid ? (
-                  <>
-                    <CheckCircle2 size={16} className="text-good" /> {t.settings.keyWorking}
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle size={16} className="text-ink-2" /> {t.settings.keyUnchecked}
-                  </>
-                )}
-              </div>
-              {!s.apiKeyConfigured && <p className="mt-1 text-xs text-ink-2">{t.settings.keyHint}</p>}
-            </div>
-            <div>
-              <div className="text-xs text-ink-2">{t.settings.matchQueue}</div>
-              <div className="tnum mt-1">
-                {t.settings.queueState(s.queue.pending, s.queue.done)}
-                {s.queue.missing ? t.settings.unavailable(s.queue.missing) : ""}
-              </div>
-              <p className="mt-1 text-xs text-ink-2">{t.settings.pollEvery(Math.round(s.pollIntervalSeconds / 60))}</p>
-            </div>
-            <div>
-              <div className="text-xs text-ink-2">{t.settings.dataDragon}</div>
-              <div className="mt-1">{s.ddragonVersion ? t.settings.patchData(s.ddragonVersion) : t.settings.notLoaded}</div>
-            </div>
-          </div>
-          {s.lastError && (
-            <div className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-text">
-              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-              {errorText(t, s.lastErrorCode, {}, s.lastError)}
-            </div>
-          )}
-          {!!s.rateLimits.length && (
-            <div className="border-t border-line px-4 py-3">
-              <div className="mb-2 text-xs text-ink-2">{t.settings.rateLimits}</div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {s.rateLimits.map((r) => (
-                  <div key={`${r.host}-${r.windowSeconds}`} className="flex items-center gap-2 text-xs">
-                    <span className="w-28 text-ink-2">
-                      {r.host} · {r.windowSeconds}s
-                    </span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
-                      <span className="block h-full rounded-full bg-accent" style={{ width: `${(r.used / r.limit) * 100}%` }} />
-                    </span>
-                    <span className="tnum w-14 text-right text-ink-2">
-                      {r.used}/{r.limit}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </Card>
-      )}
-
-      <Card>
-        <CardHeader
-          title={isAdmin ? t.settings.accounts(list.length) : t.nav.accounts}
-          subtitle={isAdmin ? t.settings.accountsSubtitle : t.settings.sharedSubtitle}
-          actions={
-            !s?.demo &&
-            can("sync") && (
-              <Button variant="ghost" onClick={() => sync.mutate()} disabled={sync.isPending || !list.length}>
-                <RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> {t.settings.syncNow}
-              </Button>
-            )
-          }
-        />
-        {!isAdmin && accounts.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.settings.noneShared}</p>}
-        <ul className="divide-y divide-line">
-          {list.map((a) => (
-            <AccountRow key={a.puuid} account={a} isAdmin={isAdmin} writable={writable} canColor={writable && can("changeColor")} />
-          ))}
-        </ul>
-        {canAdd && (
-          <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-            <input
-              value={riotId}
-              onChange={(e) => setRiotId(e.target.value)}
-              placeholder={t.settings.riotIdPlaceholder}
-              aria-label={t.settings.riotIdPlaceholder}
-              className="h-8 min-w-56 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent"
-            />
-            <ServerSelect value={platform} onChange={setPlatform} />
-            <Button variant="primary" type="submit" disabled={!riotId.includes("#") || add.isPending}>
-              {add.isPending ? t.settings.adding : t.settings.add}
+    <Card>
+      <CardHeader
+        title={isAdmin ? t.settings.accounts(list.length) : t.nav.accounts}
+        subtitle={isAdmin ? t.settings.accountsSubtitle : t.settings.sharedSubtitle}
+        actions={
+          writable &&
+          can("sync") && (
+            <Button variant="ghost" onClick={() => sync.mutate()} disabled={sync.isPending || !list.length}>
+              <RefreshCw size={14} className={sync.isPending ? "animate-spin" : ""} /> {t.settings.syncNow}
             </Button>
-            {!isAdmin && <span className="w-full text-xs text-ink-2">{t.settings.addShared}</span>}
-            {addError && <span className="w-full text-sm text-bad-text">{addError}</span>}
-          </form>
-        )}
-      </Card>
-
-      {canEdit && <FollowRequestsAdmin />}
-      {writable && !isAdmin && <AskToFollow allowed={can("requestFollow")} />}
-      {writable && !isAdmin && me && can("invite") && (
-        <Card>
-          <CardHeader title={t.users.inviteTitle} subtitle={t.users.memberInviteBody} />
-          <Invitations me={me} accounts={list} />
-        </Card>
+          )
+        }
+      />
+      {!isAdmin && accounts.isSuccess && !list.length && <p className="px-4 pb-4 text-sm text-ink-2">{t.settings.noneShared}</p>}
+      <ul className="divide-y divide-line">
+        {list.map((a) => (
+          <AccountRow key={a.puuid} account={a} isAdmin={isAdmin} writable={writable} canColor={writable && can("changeColor")} />
+        ))}
+      </ul>
+      {canAdd && (
+        <form onSubmit={submit} className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+          <input
+            value={riotId}
+            onChange={(e) => setRiotId(e.target.value)}
+            placeholder={t.settings.riotIdPlaceholder}
+            aria-label={t.settings.riotIdPlaceholder}
+            className="h-8 min-w-56 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm outline-none placeholder:text-ink-3 focus-visible:ring-2 focus-visible:ring-accent"
+          />
+          <ServerSelect value={platform} onChange={setPlatform} />
+          <Button variant="primary" type="submit" disabled={!riotId.includes("#") || add.isPending}>
+            {add.isPending ? t.settings.adding : t.settings.add}
+          </Button>
+          {!isAdmin && <span className="w-full text-xs text-ink-2">{t.settings.addShared}</span>}
+          {addError && <span className="w-full text-sm text-bad-text">{addError}</span>}
+        </form>
       )}
-      {canEdit && me && <UsersSettings me={me} accounts={list} />}
-      {canEdit && <PermissionsMatrix />}
-      {me && !s?.demo && <OwnAccount me={me} />}
-      <DisplaySettings />
-    </div>
+    </Card>
+  );
+}
+
+/** The Riot API key, the match queue, the static data and the rate limits: the admin's view of the server. */
+function ServerStatus({ status: s }: { status: StatusDto }) {
+  const t = useT();
+  return (
+    <Card>
+      <CardHeader title={t.settings.riotApi} subtitle={t.settings.riotApiSubtitle} />
+      <div className="grid gap-4 px-4 pb-4 text-sm md:grid-cols-3">
+        <div>
+          <div className="text-xs text-ink-2">{t.settings.apiKey}</div>
+          <div className="mt-1 flex items-center gap-1.5">
+            {!s.apiKeyConfigured ? (
+              <>
+                <XCircle size={16} className="text-bad" /> {t.settings.keyNotSet}
+              </>
+            ) : s.apiKeyValid === false ? (
+              <>
+                <XCircle size={16} className="text-bad" /> {t.settings.keyRejected}
+              </>
+            ) : s.apiKeyValid ? (
+              <>
+                <CheckCircle2 size={16} className="text-good" /> {t.settings.keyWorking}
+              </>
+            ) : (
+              <>
+                <AlertTriangle size={16} className="text-ink-2" /> {t.settings.keyUnchecked}
+              </>
+            )}
+          </div>
+          {!s.apiKeyConfigured && <p className="mt-1 text-xs text-ink-2">{t.settings.keyHint}</p>}
+        </div>
+        <div>
+          <div className="text-xs text-ink-2">{t.settings.matchQueue}</div>
+          <div className="tnum mt-1">
+            {t.settings.queueState(s.queue.pending, s.queue.done)}
+            {s.queue.missing ? t.settings.unavailable(s.queue.missing) : ""}
+          </div>
+          <p className="mt-1 text-xs text-ink-2">{t.settings.pollEvery(Math.round(s.pollIntervalSeconds / 60))}</p>
+        </div>
+        <div>
+          <div className="text-xs text-ink-2">{t.settings.dataDragon}</div>
+          <div className="mt-1">{s.ddragonVersion ? t.settings.patchData(s.ddragonVersion) : t.settings.notLoaded}</div>
+        </div>
+      </div>
+      {s.lastError && (
+        <div className="mx-4 mb-4 flex items-start gap-2 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-text">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          {errorText(t, s.lastErrorCode, {}, s.lastError)}
+        </div>
+      )}
+      {!!s.rateLimits.length && (
+        <div className="border-t border-line px-4 py-3">
+          <div className="mb-2 text-xs text-ink-2">{t.settings.rateLimits}</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {s.rateLimits.map((r) => (
+              <div key={`${r.host}-${r.windowSeconds}`} className="flex items-center gap-2 text-xs">
+                <span className="w-28 text-ink-2">
+                  {r.host} · {r.windowSeconds}s
+                </span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-3">
+                  <span className="block h-full rounded-full bg-accent" style={{ width: `${(r.used / r.limit) * 100}%` }} />
+                </span>
+                <span className="tnum w-14 text-right text-ink-2">
+                  {r.used}/{r.limit}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -427,16 +558,6 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
         ))}
       </ul>
       {(update.error || remove.error) && <p className="px-4 pb-2 text-sm text-bad-text">{errorOf(t, update.error ?? remove.error)}</p>}
-      <Invitations
-        me={me}
-        accounts={accounts}
-        heading={
-          <div>
-            <div className="text-sm font-medium text-ink">{t.users.inviteTitle}</div>
-            <p className="mt-0.5 text-xs text-ink-2">{t.users.inviteBody}</p>
-          </div>
-        }
-      />
     </Card>
   );
 }
@@ -445,7 +566,7 @@ function UsersSettings({ me, accounts }: { me: UserDto; accounts: AccountDto[] }
  * Making invitation links, and the links not used yet: every one (resets too) for the admin, their own invitations
  * for a member allowed to invite, who shares only accounts they see.
  */
-function Invitations({ me, accounts, heading }: { me: UserDto; accounts: AccountDto[]; heading?: ReactNode }) {
+function Invitations({ me, accounts }: { me: UserDto; accounts: AccountDto[] }) {
   const t = useT();
   const invites = useInvites(true);
   const { invite, revoke } = useUserMutations();
@@ -456,8 +577,7 @@ function Invitations({ me, accounts, heading }: { me: UserDto; accounts: Account
 
   return (
     <>
-      <div className={clsx("space-y-3 px-4", heading ? "border-t border-line py-4" : "pt-1 pb-4")}>
-        {heading}
+      <div className="space-y-3 px-4 pt-1 pb-4">
         <div className="space-y-1.5">
           <div className="text-xs text-ink-2">{t.users.sees}</div>
           {accounts.length ? <AccountChips accounts={accounts} selected={shared} onToggle={(puuid) => setShared(toggle(shared, puuid))} /> : <p className="text-sm text-ink-3">{t.users.noAccounts}</p>}

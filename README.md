@@ -33,7 +33,7 @@ one port. To host it, see [Deploy on Coolify](#deploy-on-coolify).
    to **Docker Compose** and the compose file to `/docker-compose.yml`.
 3. **Environment Variables**: set `RIOT_API_KEY` (Coolify will not deploy without it). The admin
    account is generated on the first deploy: `SERVICE_USER_BASICAUTH` and `SERVICE_PASSWORD_BASICAUTH`
-   hold its username and password (sign in, then change them in **Settings › Your account**). The
+   hold its username and password (sign in, then change them in **Settings › Profile**). The
    other variables have defaults (see `.env.example`).
 4. **Domain**: with a wildcard domain on the server, Coolify generates one. Otherwise, set it in the
    `leagueofstats` service's **Domains** field, ending with the container port:
@@ -135,6 +135,11 @@ from `ADMIN_USERNAME` / `ADMIN_PASSWORD` on the first start (on Coolify, the gen
 person to open the app. The admin adds and removes League accounts, invites people, and decides
 what each member may do.
 
+Settings is split in tabs, each at its own address so a link or a reload keeps it: **Accounts**,
+**Requests**, **Users**, **Permissions** and **Server** (the Riot key, the match queue and the rate
+limits) for the admin, **Profile** (username, password, language and date format) for everyone. A
+member sees only the tabs they can use.
+
 **Settings › Permissions** is a grid of the members against what they may do; a change applies at
 once (the server checks it on every request, and the member's pages follow within a minute):
 
@@ -158,12 +163,12 @@ through the API.
 
 Members can **ask the admin to follow a player**: in Settings they enter a Riot ID (and the server,
 or let it be detected) with an optional message, and see whether it is waiting, approved or
-declined (up to 5 waiting at once). The admin sees the requests in **Settings › Follow requests**,
+declined (up to 5 waiting at once). The admin sees the requests in **Settings › Requests**,
 with a count on the Settings link. Approving adds the account (or reuses it if it is already
 followed) and shares it with whoever asked; declining or removing a request changes nothing else.
 
-People join by invitation: in **Settings › Users**, the admin (or, in Settings, a member allowed to
-invite, among the accounts they see) picks which League accounts the person will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and
+People join by invitation: in **Settings › Users**, the admin (or, in **Settings › Invitations**, a
+member allowed to invite, among the accounts they see) picks which League accounts the person will see and makes a link (it works once, for 7 days, and can be revoked); the person opens it and
 chooses their own username and password, so the admin never knows it. A forgotten password works the
 same way, with a reset link valid 24 hours. The admin can change later which accounts each person
 sees. Everyone else sees only those accounts, on every page and in the API, and can change their own
@@ -177,8 +182,8 @@ browsers. The demo needs no sign-in and cannot be changed; its first account is 
 ## Display
 
 The interface follows the browser's language (English or French, English otherwise); the sidebar
-and **Settings › Display** can pin one. The language also switches champion, item, rune and spell
-names to Riot's own data in that language. Settings › Display also sets the date format (day/month,
+and **Settings › Profile** can pin one. The language also switches champion, item, rune and spell
+names to Riot's own data in that language. Settings › Profile also sets the date format (day/month,
 month/day, year-month-day) and the clock (24 h or 12 h). These choices are kept per browser.
 Translations live in `web/src/i18n/`: a new language is one more file with the same keys as
 `en.tsx`, plus an entry in `LANGUAGES` (`shared/src/riot.ts`).

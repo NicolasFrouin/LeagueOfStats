@@ -581,7 +581,8 @@ export const fr: Messages = {
 
   settings: {
     title: "Paramètres",
-    subtitle: "Comptes, clé d'API Riot et progression de la synchronisation",
+    sections: "Sections des paramètres",
+    tabs: { accounts: "Comptes", requests: "Demandes", users: "Utilisateurs", invite: "Invitations", permissions: "Permissions", server: "Serveur", profile: "Profil" },
     demoTitle: "Mode démo",
     demoBody: (
       <>

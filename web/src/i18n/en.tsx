@@ -585,7 +585,8 @@ export const en = {
 
   settings: {
     title: "Settings",
-    subtitle: "Accounts, Riot API key and sync progress",
+    sections: "Settings sections",
+    tabs: { accounts: "Accounts", requests: "Requests", users: "Users", invite: "Invitations", permissions: "Permissions", server: "Server", profile: "Profile" },
     demoTitle: "Demo mode",
     demoBody: (
       <>
