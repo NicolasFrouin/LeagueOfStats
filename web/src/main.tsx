@@ -20,7 +20,7 @@ import { MapPage } from "./pages/MapPage.tsx";
 import { MatchDetail } from "./pages/MatchDetail.tsx";
 import { Matches } from "./pages/Matches.tsx";
 import { Ranked } from "./pages/Ranked.tsx";
-import { Settings } from "./pages/Settings.tsx";
+import { Settings } from "./pages/settings/Settings.tsx";
 import { SignIn } from "./pages/SignIn.tsx";
 import { Teammates } from "./pages/Teammates.tsx";
 
