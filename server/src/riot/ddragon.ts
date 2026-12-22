@@ -19,6 +19,7 @@ interface DDragonChampion {
 }
 interface DDragonChampionSpells {
   spells: { name: string; image: { full: string } }[];
+  passive?: { name: string; image: { full: string } };
 }
 interface DDragonItem extends DDragonItemFields {
   name: string;
@@ -186,7 +187,11 @@ export class StaticData {
     let set = this.championSets.get(cacheKey);
     if (!set) {
       set = getJson<{ data: Record<string, DDragonChampionSpells> }>(`${DDRAGON}/cdn/${data.version}/data/${locale}/champion/${key}.json`)
-        .then((json) => ({ version: data.version, spells: (json.data[key]?.spells ?? []).map((s) => ({ name: s.name, image: s.image.full })) }))
+        .then((json) => {
+          const champion = json.data[key];
+          const named = (s: { name: string; image: { full: string } }) => ({ name: s.name, image: s.image.full });
+          return { version: data.version, spells: (champion?.spells ?? []).map(named), passive: champion?.passive && named(champion.passive) };
+        })
         .catch((error) => {
           console.warn(`[ddragon] champion ${cacheKey} failed: ${error.message}`);
           this.championSets.delete(cacheKey);

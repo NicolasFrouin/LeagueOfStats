@@ -20,6 +20,7 @@ import type {
   UpdateAccountRequest,
   ErrorCode,
   GameRow,
+  ChampionFeatsDto,
   ChampionSpellsDto,
   ItemDetailsDto,
   LiveGameDto,
@@ -91,7 +92,7 @@ export function useItemDetails(patch: string | undefined, enabled: boolean) {
   });
 }
 
-/** A champion's Q, W, E and R, for their names and icons. */
+/** A champion's Q, W, E and R, and passive, for their names and icons; nothing to ask for champion 0 (a tower, a minion). */
 export function useChampionSpells(championId: number) {
   const { ddragonLocale } = useI18n();
   return useQuery({
@@ -99,6 +100,7 @@ export function useChampionSpells(championId: number) {
     queryFn: () => api<ChampionSpellsDto>(`/static/champions/${championId}?locale=${ddragonLocale}`),
     staleTime: Infinity,
     retry: 1,
+    enabled: championId > 0,
   });
 }
 
@@ -138,6 +140,8 @@ export const useRuneGames = (query: string) =>
 
 export const useRecapGames = (query: string) =>
   useQuery({ queryKey: ["recap-games", query], queryFn: () => api<RecapGameDto[]>(withQuery("/recap", query)), ...filtered });
+
+export const useFeats = (query: string) => useQuery({ queryKey: ["feats", query], queryFn: () => api<ChampionFeatsDto>(withQuery("/feats", query)), ...filtered });
 
 export const useMap = (query: string) => useQuery({ queryKey: ["map", query], queryFn: () => api<MapDto>(withQuery("/map", query)), ...filtered });
 

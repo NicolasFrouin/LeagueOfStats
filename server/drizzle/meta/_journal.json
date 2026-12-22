@@ -71,6 +71,13 @@
       "when": 1797788884967,
       "tag": "0009_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797971188625,
+      "tag": "0010_champion_feats",
+      "breakpoints": true
     }
   ]
 }

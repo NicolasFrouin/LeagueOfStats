@@ -1,5 +1,5 @@
 import { blob, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ParticipantExtras } from "@los/shared";
+import type { ParticipantExtras, ParticipantFeats } from "@los/shared";
 
 export const accounts = sqliteTable("accounts", {
   puuid: text("puuid").primaryKey(),
@@ -95,6 +95,8 @@ export const participants = sqliteTable(
     questAt: integer("quest_at"),
     /** What the recap adds up (pings, casts, multikills…). Empty for games stored before they were extracted. */
     extras: text("extras", { mode: "json" }).$type<ParticipantExtras>().notNull().default({}),
+    /** What the champion page adds up: feats, and damage by ability around kills and deaths. Empty for games stored before. */
+    feats: text("feats", { mode: "json" }).$type<ParticipantFeats>().notNull().default({}),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.participantId] }), index("participants_puuid_idx").on(t.puuid)],
 );
@@ -197,6 +199,10 @@ export const mastery = sqliteTable(
     level: integer("level").notNull(),
     points: integer("points").notNull(),
     lastPlayTime: integer("last_play_time").notNull(),
+    /** This season's milestone, the grades towards the next one, and the tokens towards the next level; null before they were read. */
+    milestone: integer("milestone"),
+    grades: text("grades", { mode: "json" }).$type<string[]>(),
+    tokens: integer("tokens"),
     updatedAt: integer("updated_at").notNull(),
   },
   (t) => [primaryKey({ columns: [t.puuid, t.championId] })],

@@ -35,6 +35,10 @@ export interface ChampionMasteryDto {
   championLevel: number;
   championPoints: number;
   lastPlayTime: number;
+  championSeasonMilestone?: number;
+  /** Grades counting towards the next season milestone. */
+  milestoneGrades?: string[];
+  tokensEarned?: number;
 }
 
 export interface CurrentGameInfo {
@@ -153,12 +157,25 @@ export interface ParticipantFrameDto {
   position: { x: number; y: number };
 }
 
+/** Damage a champion took in the fight that killed them, per spell. `name` is unreliable: trust `participantId` (0: no player). */
+export interface VictimDamageDto {
+  type: string;
+  participantId: number;
+  basic?: boolean;
+  spellName?: string;
+  spellSlot?: number;
+  physicalDamage?: number;
+  magicDamage?: number;
+  trueDamage?: number;
+}
+
 export interface TimelineEventDto {
   type: string;
   timestamp: number;
   participantId?: number;
   killerId?: number;
   victimId?: number;
+  victimDamageReceived?: VictimDamageDto[];
   assistingParticipantIds?: number[];
   position?: { x: number; y: number };
   itemId?: number;

@@ -90,7 +90,13 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   build order, skill order, rune page, pings (the player's by type, and every player's total), objectives (each tower and inhibitor by name; point at one to see it
   on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
-- **Champions**: sortable stats per champion; each champion has its own page with lane matchups.
+- **Champions**: sortable stats per champion; each champion has its own page with lane matchups and,
+  in the spirit of the Eternals (which Riot's API does not give), its feats: multikills, solo kills,
+  tower dives, skillshots, allies saved, steals and more, with the total, the average and the best
+  game of each. **How you kill** splits your damage in each kill between basic attacks, passive and
+  abilities (with or without assists), **What kills you** ranks the enemy abilities that hurt the
+  most before your deaths. Both need timelines; about a fifth of the damage is items, runes and hits
+  Riot leaves unnamed, shown as such. Season milestone and grades sit beside the mastery.
 - **Ranked**: rank per account, LP over time, LP per game.
 - **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate
   after a win or a loss.

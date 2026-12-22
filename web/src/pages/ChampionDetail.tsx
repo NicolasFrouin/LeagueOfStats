@@ -5,11 +5,12 @@ import { ChartCard } from "../charts/kit.tsx";
 import { MapPlot, mapTime } from "../charts/match.tsx";
 import { TooltipBox } from "../charts/kit.tsx";
 import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
+import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/ChampionFeats.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { useAccounts, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
+import { useAccounts, useFeats, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
@@ -24,6 +25,7 @@ export function ChampionDetail() {
   const games = useGames(query);
   const mastery = useMastery(query);
   const map = useMap(query);
+  const feats = useFeats(query);
   const recent = useMatchList(query);
   const accounts = useAccounts();
   const { data: statics } = useStatic();
@@ -45,6 +47,8 @@ export function ChampionDetail() {
   const s = view.s;
   const points = (mastery.data ?? []).filter((m) => m.championId === id);
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
+  // This season's standing, per account that has one; the name only matters when several do.
+  const seasons = points.filter((m) => m.milestone || m.grades?.length);
 
   return (
     <div className="space-y-4">
@@ -58,6 +62,11 @@ export function ChampionDetail() {
           <p className="text-sm text-ink-2">
             {points.length ? t.champion.mastery(compact(points.reduce((n, m) => n + m.points, 0)), Math.max(...points.map((m) => m.level))) : t.champion.noMastery}
           </p>
+          {seasons.map((m) => (
+            <p key={m.puuid} className="text-xs text-ink-2" title={t.champion.seasonHint}>
+              {t.champion.season(seasons.length > 1 ? (byPuuid.get(m.puuid)?.gameName ?? "?") : "", m.milestone ?? 0, m.grades ?? [])}
+            </p>
+          ))}
         </div>
         <Button
           className="ml-auto"
@@ -92,6 +101,16 @@ export function ChampionDetail() {
             <GamesOverTimeChart buckets={view.buckets.buckets} unit={view.buckets.unit} stale={games.isPlaceholderData} />
             <WinRateTrendChart points={view.trend} window={10} stale={games.isPlaceholderData} />
           </div>
+
+          {feats.data && (
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+              <FeatsCard data={feats.data} search={search} />
+              <div className="space-y-4">
+                <KillDamageCard championId={id} data={feats.data} stale={feats.isPlaceholderData} />
+                <DeathDamageCard data={feats.data} stale={feats.isPlaceholderData} />
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ChartCard

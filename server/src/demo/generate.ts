@@ -12,7 +12,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { markExtracted } from "../ingest/upgrade.ts";
 import { recordRank } from "../ranked.ts";
 import { StaticData } from "../riot/ddragon.ts";
-import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
+import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto, VictimDamageDto } from "../riot/types.ts";
 
 let seed = 20261211;
 function rand() {
@@ -34,6 +34,73 @@ function extraRand() {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const xint = (min: number, max: number) => Math.floor(min + extraRand() * (max - min + 1));
+
+// Same for the champions' feats and the damage around each kill.
+let featSeed = 11;
+function featRand() {
+  featSeed = (featSeed + 0x6d2b79f5) | 0;
+  let t = featSeed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const fint = (min: number, max: number) => Math.floor(min + featRand() * (max - min + 1));
+
+/** The more games, the further this season's milestones. */
+const demoSeason = (games: number) => ({
+  milestone: Math.min(4, Math.floor(games / 25)),
+  grades: Array.from({ length: Math.min(4, fint(0, Math.ceil(games / 8))) }, () => pickGrade()),
+  tokens: fint(0, 3),
+});
+const pickGrade = () => ["S+", "S", "S-", "A+", "A", "A-", "B+", "B"][fint(0, 7)];
+
+/** The counters only the champion pages read, under Riot's names. */
+function featStats(o: { minutes: number; role: string; kills: number; assists: number; multi: number; aram: boolean }) {
+  const support = o.role === "UTILITY";
+  const some = (max: number) => Math.min(max, fint(0, max));
+  return {
+    outnumberedKills: some(Math.ceil(o.kills / 3)),
+    killsNearEnemyTurret: some(Math.ceil(o.kills / 3)),
+    killsUnderOwnTurret: some(Math.ceil(o.kills / 5)),
+    multiKillOneSpell: o.multi >= 2 && featRand() < 0.08 ? 1 : 0,
+    multikillsAfterAggressiveFlash: o.multi >= 2 && featRand() < 0.15 ? 1 : 0,
+    enemyChampionImmobilizations: Math.round(o.minutes * (support ? 1.6 : 0.7) * featRand() * 1.6),
+    saveAllyFromDeath: support && featRand() < 0.35 ? fint(1, 3) : 0,
+    effectiveHealAndShielding: support ? o.minutes * (40 + featRand() * 420) : featRand() < 0.2 ? featRand() * 900 : 0,
+    epicMonsterSteals: o.role === "JUNGLE" && !o.aram && featRand() < 0.06 ? 1 : 0,
+    buffsStolen: o.aram ? 0 : o.role === "JUNGLE" ? fint(0, 3) : featRand() < 0.1 ? 1 : 0,
+    survivedSingleDigitHpCount: featRand() < 0.05 ? 1 : 0,
+  };
+}
+
+/** Each champion kills its own way: a fixed taste for its passive, abilities or attacks, drawn from its id. */
+function killStyle(championId: number, role: string) {
+  const taste = (n: number) => 0.25 + ((Math.imul(championId * 31 + n * 97, 2654435761) >>> 0) / 4294967296) * 1.6;
+  return { attack: (role === "BOTTOM" ? 3.2 : 0.7) * taste(0), passive: 0.35 * taste(1), q: 1.5 * taste(2), w: 0.7 * taste(3), e: 0.8 * taste(4), r: 1.1 * taste(5) };
+}
+
+/** One attacker's part in a kill, as Riot lists it: a few entries, item burns filed under the Q's slot. */
+function damageOf(p: ParticipantDto, role: string, amount: number): VictimDamageDto[] {
+  const key = p.championName.toLowerCase();
+  const style = killStyle(p.championId, role);
+  const parts: [string, number, boolean, number][] = [
+    [`${key}basicattack`, 64, true, style.attack],
+    [`${key}passive`, 63, false, style.passive],
+    [`${key}q`, 0, false, style.q],
+    [`${key}w`, 1, false, style.w],
+    [`${key}e`, 2, false, style.e],
+    [`${key}r`, 3, false, featRand() < 0.7 ? style.r : 0],
+    ["burning", 0, false, 0.5],
+    ["", -1, false, 0.5],
+    ["summonerdot", 4, false, featRand() < 0.06 ? 0.4 : 0],
+  ];
+  const weights = parts.map(([, , , w]) => w * (0.3 + featRand() * 1.4));
+  const total = weights.reduce((a, b) => a + b, 0);
+  return parts.flatMap(([spellName, spellSlot, basic], i) => {
+    const damage = Math.round((amount * weights[i]) / total);
+    return damage > 0 ? [{ type: "OTHER", participantId: p.participantId, basic, spellName, spellSlot, physicalDamage: damage, magicDamage: 0, trueDamage: 0 }] : [];
+  });
+}
 
 /** Pings per minute: a few chatty players, most of them quiet. */
 const PING_RATES: [string, number][] = [
@@ -477,6 +544,8 @@ async function main() {
       const minutesPlayed = Math.floor(durationS / 60);
       const extra = extraStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, aram, level, surrender });
       Object.assign(p, { ...extra, challenges: { ...p.challenges, ...extra.challenges } });
+      Object.assign(p.challenges!, featStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, assists: p.assists, multi: p.largestMultiKill, aram }));
+      p.championTransform = p.championName === "Kayn" && minutesPlayed > 12 ? (featRand() < 0.6 ? 1 : 2) : 0;
       if (p.largestMultiKill === 5) p.pentaKills = 1;
       p.doubleKills = p.largestMultiKill >= 2 ? int(1, 3) : 0;
       p.tripleKills = p.largestMultiKill >= 3 ? 1 : 0;
@@ -562,12 +631,20 @@ async function main() {
         const killer = weighted(enemies.map((e) => [e, e.kills + 0.2] as [ParticipantDto, number]));
         const t = int(90_000, durationS * 1000 - 5_000);
         const allies = enemies.filter((e) => e !== killer && rand() < 0.3).map((e) => e.participantId);
+        const health = 700 + (t / 60_000) * 65;
+        const share = allies.length ? 0.6 : 1;
+        const received = enemies.flatMap((e) => {
+          const part = e === killer ? share : allies.includes(e.participantId) ? (1 - share) / allies.length : 0;
+          return part ? damageOf(e, roleOf.get(e.participantId)!, health * part) : [];
+        });
+        if (!aram && featRand() < 0.12) received.push({ type: "TOWER", participantId: 0, basic: true, spellName: "turretbasicattack", spellSlot: 46, physicalDamage: fint(150, 600), magicDamage: 0, trueDamage: 0 });
         killEvents.push({
           type: "CHAMPION_KILL",
           timestamp: t,
           killerId: killer.participantId,
           victimId: victim.participantId,
           assistingParticipantIds: allies,
+          victimDamageReceived: received,
           position: spot(roleOf.get(victim.participantId)!, t),
         });
       }
@@ -687,7 +764,7 @@ async function main() {
       .all(a.puuid) as { champion_id: number; n: number; last: number }[];
     for (const r of rows) {
       const points = r.n * int(700, 1100) + int(0, 30000);
-      db.insert(mastery).values({ puuid: a.puuid, championId: r.champion_id, level: Math.max(1, Math.floor(points / 12000)), points, lastPlayTime: r.last, updatedAt: now }).run();
+      db.insert(mastery).values({ puuid: a.puuid, championId: r.champion_id, level: Math.max(1, Math.floor(points / 12000)), points, lastPlayTime: r.last, ...demoSeason(r.n), updatedAt: now }).run();
     }
   }
 

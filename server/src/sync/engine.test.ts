@@ -8,7 +8,7 @@ import { SyncEngine } from "./engine.ts";
 const ME = "puuid-3";
 
 /** A fake Riot API: `history` is the account's match ids, newest first. */
-function fakeRiot(history: string[], { lp = () => 50 }: { lp?: () => number } = {}) {
+function fakeRiot(history: string[], { lp = () => 50, season = () => ({}) }: { lp?: () => number; season?: () => object } = {}) {
   const calls: string[] = [];
   let games = 0;
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -21,7 +21,7 @@ function fakeRiot(history: string[], { lp = () => 50 }: { lp?: () => number } = 
     if (path.startsWith("/riot/account/v1/region/")) return json({ puuid: ME, game: "lol", region: "euw1" });
     if (path.startsWith("/lol/summoner/v4/")) return json({ puuid: ME, profileIconId: 1, summonerLevel: 100, revisionDate: 0 });
     if (path.startsWith("/lol/spectator/v5/")) return json({ status: { status_code: 404 } }, 404);
-    if (path.startsWith("/lol/champion-mastery/v4/")) return json([{ championId: 3, championLevel: 7, championPoints: 50_000, lastPlayTime: 1 }]);
+    if (path.startsWith("/lol/champion-mastery/v4/")) return json([{ championId: 3, championLevel: 7, championPoints: 50_000, lastPlayTime: 1, ...season() }]);
     if (path.startsWith("/lol/league/v4/entries/by-puuid/")) {
       return json([{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: lp(), wins: 10 + games, losses: 10, hotStreak: false }]);
     }
@@ -107,6 +107,22 @@ describe("SyncEngine", () => {
     ]);
     expect(t.db.select().from(rankSnapshots).all().length).toBe(1);
     expect(t.riot.calls.filter((c) => c.includes("/lol/league/")).length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("keeps the season's milestone and grades, which can change without a point won", async () => {
+    let season = {};
+    const t = setup([], { season: () => season });
+    cleanup = t.restore;
+    await t.engine.addAccount("Player3#EUW", "euw1");
+    const readAgain = async () => {
+      t.db.update(accounts).set({ lastMasteryAt: null }).run();
+      await t.engine["pollAccount"](t.account());
+      return t.db.$client.query("SELECT milestone, grades, tokens, (SELECT COUNT(*) FROM mastery_snapshots) AS snapshots FROM mastery").get();
+    };
+    expect(await readAgain()).toEqual({ milestone: 0, grades: "[]", tokens: 0, snapshots: 1 });
+    season = { championSeasonMilestone: 2, milestoneGrades: ["S-", "A"], tokensEarned: 1 };
+    // Saved, but no new snapshot: those follow points and levels.
+    expect(await readAgain()).toEqual({ milestone: 2, grades: '["S-","A"]', tokens: 1, snapshots: 1 });
   });
 
   test("pages back through history until the first game", async () => {

@@ -5,7 +5,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
+import { championFeats, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -222,3 +222,50 @@ describe("mapSummary", () => {
   });
 });
 
+describe("championFeats", () => {
+  /** Player 1 in two games (the second is newer), on the same champion. */
+  function withFeats() {
+    const { db, tracked } = setup();
+    const set = (matchId: string, extras: unknown, feats: unknown) =>
+      db.$client.run("UPDATE participants SET extras = ?, feats = ? WHERE match_id = ? AND participant_id = 1", [JSON.stringify(extras), JSON.stringify(feats), matchId]);
+    set(
+      "EUW1_1",
+      { multikills: [2, 1, 0, 0], casts: [100, 50, 40, 8] },
+      { counts: { soloKills: 3, towerDives: 0 }, form: 1, kills: { n: 2, damage: [100, 0, 300, 0, 0, 0, 0, 0] }, deaths: { n: 1, damage: [[7, 2, 500], [7, 7, 900], [0, 8, 200]] } },
+    );
+    set("EUW1_2", { multikills: [2, 0, 0, 0] }, { counts: { soloKills: 1 }, form: 2, kills: { n: 1, damage: [0, 0, 100, 0, 0, 50, 0, 0] }, deaths: { n: 2, damage: [[7, 2, 100]] } });
+    return championFeats(db, parseFilters({ accounts: "puuid-1" }, tracked));
+  }
+
+  test("adds games up, averages only over those Riot sent a count for, and keeps the best one", () => {
+    const feats = withFeats();
+    expect(feats.games).toBe(2);
+    expect(feats.feats.soloKills).toMatchObject({ total: 4, games: 2, best: { matchId: "EUW1_1", value: 3 } });
+    // Sent once, as a zero: no best game.
+    expect(feats.feats.towerDives).toEqual({ total: 0, games: 1, best: null });
+    expect(feats.feats.healShield).toBeUndefined();
+    // Two doubles in both games: the newest is kept.
+    expect(feats.multikills.map((m) => [m.total, m.best?.matchId])).toEqual([[4, "EUW1_2"], [1, "EUW1_1"], [0, undefined], [0, undefined]]);
+    expect(feats.casts).toEqual({ games: 1, total: [100, 50, 40, 8] });
+    expect(feats.forms).toHaveLength(2);
+  });
+
+  test("adds damage up by ability, and ranks what hurts the most without items and runes", () => {
+    const feats = withFeats();
+    expect(feats.kills).toEqual({ n: 3, damage: [100, 0, 400, 0, 0, 50, 0, 0] });
+    expect(feats.deaths).toEqual({
+      n: 3,
+      total: 1700,
+      sources: [
+        { championId: 7, source: "q", damage: 600 },
+        { championId: 0, source: "tower", damage: 200 },
+      ],
+    });
+  });
+
+  test("games stored before the feats existed count for nothing", () => {
+    const { db, tracked } = setup();
+    db.$client.run("UPDATE participants SET extras = '{}', feats = '{}'");
+    expect(championFeats(db, parseFilters({}, tracked))).toMatchObject({ feats: {}, kills: { n: 0 }, deaths: { n: 0, sources: [] }, forms: [] });
+  });
+});

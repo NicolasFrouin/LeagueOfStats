@@ -196,10 +196,12 @@ export interface RecapGameDto {
   team: { dragon: number; baron: number; riftHerald: number; horde: number; atakhan: number; tower: number };
 }
 
-/** A champion's Q, W, E and R: names and Data Dragon icon files. */
+/** A champion's Q, W, E and R, and passive: names and Data Dragon icon files. */
 export interface ChampionSpellsDto {
   version: string;
   spells: { name: string; image: string }[];
+  /** Missing from a response the browser cached before it existed. */
+  passive?: { name: string; image: string };
 }
 
 /** Item names, costs and descriptions for one patch; the description is Data Dragon's own markup. */
@@ -435,6 +437,10 @@ export interface MasteryDto {
   level: number;
   points: number;
   lastPlayTime: number;
+  /** This season's milestone, the grades counting towards the next one, and the tokens towards the next level; null until the next daily read. */
+  milestone: number | null;
+  grades: string[] | null;
+  tokens: number | null;
 }
 
 export interface TeammatesDto {

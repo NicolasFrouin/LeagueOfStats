@@ -1,6 +1,7 @@
 import { PINGS, type ParticipantExtras, type Ping, type TimelineDetail } from "@los/shared";
 import type { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
+import { damageAroundKills, featsOf } from "./feats.ts";
 import { questOf } from "./quests.ts";
 
 type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
@@ -144,6 +145,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
   const at10 = frameAt(timeline, 10);
   const at15 = frameAt(timeline, 15);
   const events = timeline ? timeline.info.frames.flatMap((f) => f.events) : null;
+  const damage = events ? damageAroundKills(info.participants, events) : null;
 
   const rows: ParticipantRow[] = info.participants.map((p) => {
     const position = positionOf(p);
@@ -155,7 +157,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
     const primary = p.perks?.styles?.find((s) => s.description === "primaryStyle") ?? p.perks?.styles?.[0];
     const sub = p.perks?.styles?.find((s) => s.description === "subStyle") ?? p.perks?.styles?.[1];
     const kills = teamKills.get(p.teamId) ?? 0;
-    const damage = teamDamage.get(p.teamId) ?? 0;
+    const teamTotal = teamDamage.get(p.teamId) ?? 0;
 
     return {
       matchId,
@@ -180,7 +182,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       wardsKilled: p.wardsKilled,
       controlWards: p.challenges?.controlWardsPlaced ?? p.detectorWardsPlaced ?? 0,
       kp: p.challenges?.killParticipation ?? (kills ? (p.kills + p.assists) / kills : 0),
-      damageShare: p.challenges?.teamDamagePercentage ?? (damage ? p.totalDamageDealtToChampions / damage : 0),
+      damageShare: p.challenges?.teamDamagePercentage ?? (teamTotal ? p.totalDamageDealtToChampions / teamTotal : 0),
       largestMultiKill: p.largestMultiKill,
       pentaKills: p.pentaKills,
       soloKills: p.challenges?.soloKills ?? 0,
@@ -201,6 +203,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       gold15: f15?.totalGold ?? null,
       ...questOf(p, events),
       extras: extrasOf(p, opponents.length === 1 ? opponents[0] : undefined),
+      feats: featsOf(p, damage?.get(p.participantId)),
     };
   });
 

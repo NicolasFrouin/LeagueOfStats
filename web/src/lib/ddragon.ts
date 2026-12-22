@@ -43,6 +43,10 @@ export function abilityIcon(version: string, image: string) {
   return `${CDN}/${version}/img/spell/${image}`;
 }
 
+export function passiveIcon(version: string, image: string) {
+  return `${CDN}/${version}/img/passive/${image}`;
+}
+
 export function profileIcon(data: StaticDataDto | undefined, id: number) {
   return data ? `${CDN}/${data.version}/img/profileicon/${id}.png` : null;
 }

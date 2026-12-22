@@ -5,7 +5,7 @@ import { accounts, mastery, masterySnapshots, matches, matchQueue, participants 
 import { storeMatch } from "../ingest/store.ts";
 import { recordRank } from "../ranked.ts";
 import { RiotApiError, RiotAuthError, type RiotClient } from "../riot/client.ts";
-import type { CurrentGameInfo } from "../riot/types.ts";
+import type { ChampionMasteryDto, CurrentGameInfo } from "../riot/types.ts";
 
 const RANK_REFRESH_MS = 6 * 60 * 60 * 1000;
 const DAILY_MS = 24 * 60 * 60 * 1000;
@@ -205,16 +205,20 @@ export class SyncEngine {
       .run();
   }
 
-  private recordMastery(puuid: string, entries: { championId: number; championLevel: number; championPoints: number; lastPlayTime: number }[], now: number) {
+  private recordMastery(puuid: string, entries: ChampionMasteryDto[], now: number) {
     const current = new Map(
       this.db.select().from(mastery).where(eq(mastery.puuid, puuid)).all().map((m) => [m.championId, m]),
     );
     this.db.transaction((tx) => {
       for (const e of entries) {
         const before = current.get(e.championId);
-        if (before && before.points === e.championPoints && before.level === e.championLevel) continue;
-        const row = { puuid, championId: e.championId, level: e.championLevel, points: e.championPoints, lastPlayTime: e.lastPlayTime, updatedAt: now };
+        const season = { milestone: e.championSeasonMilestone ?? 0, grades: e.milestoneGrades ?? [], tokens: e.tokensEarned ?? 0 };
+        const played = !before || before.points !== e.championPoints || before.level !== e.championLevel;
+        // The season part can change alone: a new season resets it, and older rows never had it.
+        if (!played && before.milestone === season.milestone && before.tokens === season.tokens && before.grades?.join() === season.grades.join()) continue;
+        const row = { puuid, championId: e.championId, level: e.championLevel, points: e.championPoints, lastPlayTime: e.lastPlayTime, ...season, updatedAt: now };
         tx.insert(mastery).values(row).onConflictDoUpdate({ target: [mastery.puuid, mastery.championId], set: row }).run();
+        if (!played) continue;
         tx.insert(masterySnapshots)
           .values({ puuid, championId: e.championId, level: e.championLevel, points: e.championPoints, takenAt: now })
           .run();
