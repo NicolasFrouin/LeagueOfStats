@@ -63,7 +63,8 @@ export function MatchPings({ players, focus, onFocus }: { players: ParticipantDe
                       <span className="truncate">{label(p)}</span>
                     </span>
                     <span className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className="h-2 rounded-r-[4px]" style={{ width: `${Math.max(1.5, (total / max) * 100)}%`, background: p.teamId === focus.teamId ? "var(--div-pos)" : "var(--div-neg)" }} />
+                      {/* The number keeps its own room, so the longest bars are not squeezed. */}
+                      <span className="h-2 min-w-0.5 shrink-0 rounded-r-[4px]" style={{ width: `calc((100% - 2.25rem) * ${total / max})`, background: p.teamId === focus.teamId ? "var(--div-pos)" : "var(--div-neg)" }} />
                       <span className="tnum shrink-0 text-xs font-medium text-ink">{int(total)}</span>
                     </span>
                   </button>
