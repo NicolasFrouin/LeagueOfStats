@@ -1,24 +1,53 @@
-import { CHAMPION_SOURCES, deathSources, FEATS, type ChampionFeatsDto, type FeatTotal, type ParticipantExtras, type ParticipantFeats } from "@los/shared";
+import { beats, CHAMPION_SOURCES, deathDamage, FEATS, type FeatsDto, type FeatSums, type FeatTotal, type ParticipantExtras, type ParticipantFeats } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { whereSql, type Filters } from "../filters.ts";
 
+interface FeatRow {
+  match_id: string;
+  puuid: string;
+  win: number;
+  extras: string;
+  feats: string;
+  game_start: number;
+}
+
+const none = (): FeatTotal => ({ total: 0, games: 0, best: null });
+const noSums = (): FeatSums => ({ games: 0, multikills: [none(), none(), none(), none()], feats: {} });
+
+/** One more game for an account, or for all of them. */
+function addGame(sums: FeatSums, row: FeatRow, extras: ParticipantExtras, game: ParticipantFeats) {
+  const add = (sum: FeatTotal, value: number, better: boolean) => {
+    sum.total += value;
+    sum.games++;
+    if (better) sum.best = { matchId: row.match_id, puuid: row.puuid, start: row.game_start, value };
+  };
+  sums.games++;
+  // Newest first, so a tie keeps the newest game.
+  extras.multikills?.forEach((n, i) => add(sums.multikills[i], n, n > (sums.multikills[i].best?.value ?? 0)));
+  for (const feat of FEATS) {
+    const value = game.counts?.[feat];
+    if (value === undefined) continue;
+    const sum = (sums.feats[feat] ??= none());
+    add(sum, value, beats(feat, value, sum.best?.value ?? 0));
+  }
+}
+
 /**
- * The feats of the filtered games, added up here so the page gets totals, averages and best games without every game:
+ * The feats of the filtered games, added up here so the pages get totals, averages and best games without every game:
  * multikills, the challenges Riot counts, ability casts, and the damage by ability around kills and deaths.
  */
-export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
+export function featTotals(db: Db, f: Filters): FeatsDto {
   const where = whereSql(f);
   const rows = db.$client
     .query(
       `SELECT p.match_id, p.puuid, p.win, p.extras, p.feats, m.game_start FROM participants p JOIN matches m ON m.match_id = p.match_id
        WHERE ${where.sql} ORDER BY m.game_start DESC`,
     )
-    .all(...where.params) as { match_id: string; puuid: string; win: number; extras: string; feats: string; game_start: number }[];
+    .all(...where.params) as FeatRow[];
 
-  const none = (): FeatTotal => ({ total: 0, games: 0, best: null });
   const zeros = () => CHAMPION_SOURCES.map(() => 0);
-  const multikills = [none(), none(), none(), none()];
-  const feats: ChampionFeatsDto["feats"] = {};
+  const all = noSums();
+  const accounts = new Map(f.puuids.map((puuid) => [puuid, noSums()]));
   const casts = { games: 0, total: [0, 0, 0, 0] };
   const kills = { n: 0, damage: zeros() };
   const assists = { n: 0, damage: zeros() };
@@ -28,17 +57,8 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
   for (const row of rows) {
     const extras = JSON.parse(row.extras) as ParticipantExtras;
     const game = JSON.parse(row.feats) as ParticipantFeats;
-    const add = (sum: FeatTotal, value: number) => {
-      sum.total += value;
-      sum.games++;
-      // Newest first, so a tie keeps the newest game.
-      if (value > (sum.best?.value ?? 0)) sum.best = { matchId: row.match_id, puuid: row.puuid, start: row.game_start, value };
-    };
-    extras.multikills?.forEach((n, i) => add(multikills[i], n));
-    for (const feat of FEATS) {
-      const value = game.counts?.[feat];
-      if (value !== undefined) add((feats[feat] ??= none()), value);
-    }
+    addGame(all, row, extras, game);
+    addGame(accounts.get(row.puuid)!, row, extras, game);
     if (extras.casts) {
       casts.games++;
       extras.casts.forEach((n, i) => (casts.total[i] += n));
@@ -59,13 +79,29 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
   }
 
   return {
-    games: rows.length,
-    multikills,
-    feats,
+    ...all,
+    accounts: [...accounts].filter(([, sums]) => sums.games).map(([puuid, sums]) => ({ puuid, ...sums })),
     casts,
     kills,
     assists,
-    deaths: { n: deaths.n, ...deathSources(deaths.damage) },
+    deaths: { n: deaths.n, ...deathDamage(deaths.damage) },
+    nemeses: nemeses(db, f),
     forms: [...forms].map(([form, r]) => ({ form, ...r })).sort((a, b) => b.games - a.games),
   };
+}
+
+/** Who kills you: only games with a timeline, which has the kills. Arena is left out: its two "teams" mix opponents. */
+function nemeses(db: Db, f: Filters): FeatsDto["nemeses"] {
+  const where = whereSql(f);
+  const rows = db.$client
+    .query(
+      `SELECT o.champion_id AS championId, COUNT(DISTINCT p.match_id || ':' || p.participant_id) AS games, COUNT(k.id) AS deaths
+       FROM participants p JOIN matches m ON m.match_id = p.match_id
+       JOIN participants o ON o.match_id = p.match_id AND o.team_id != p.team_id
+       LEFT JOIN kill_events k ON k.match_id = p.match_id AND k.victim = p.participant_id AND k.killer = o.participant_id
+       WHERE ${where.sql} AND m.timeline_raw IS NOT NULL AND m.game_mode != 'CHERRY'
+       GROUP BY o.champion_id ORDER BY deaths DESC, games`,
+    )
+    .all(...where.params) as FeatsDto["nemeses"];
+  return rows;
 }

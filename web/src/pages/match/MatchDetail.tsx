@@ -14,7 +14,7 @@ import { useT } from "../../i18n/index.tsx";
 import { useMatch, useStatic } from "../../lib/api.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
-import { clock, compact, dateTime, int, kdaRatio, one, pct } from "../../lib/format.ts";
+import { clock, compact, dateTime, int, kdaRatio, one, pct, signed } from "../../lib/format.ts";
 import { AllStats } from "./AllStats.tsx";
 import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
 import { MatchPings } from "./MatchPings.tsx";
@@ -111,6 +111,13 @@ export function MatchDetail() {
             <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
             <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
             <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+            {opponent && focus.xp10 !== null && opponent.xp10 !== null && (
+              <Fact
+                label={t.lane.vsOpponent(t.lane.gold15)}
+                value={<Delta value={focus.gold15 !== null && opponent.gold15 !== null ? focus.gold15 - opponent.gold15 : null} />}
+                sub={`${t.lane.xp10} ${signed(focus.xp10 - opponent.xp10)}`}
+              />
+            )}
             {focus.questDone !== null && (
               <Fact
                 label={t.quest.fact}
@@ -167,7 +174,6 @@ export function MatchDetail() {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="min-w-0 space-y-4">
             <GameFeats players={players} focus={focus} onFocus={setFocusId} />
-            <GameDeaths focus={focus} />
             <Card>
               <CardHeader title={t.match.build(name(focus))} subtitle={t.match.buildSubtitle} />
               <div className="flex flex-wrap gap-x-4 gap-y-3 px-4 pb-4">
@@ -207,6 +213,7 @@ export function MatchDetail() {
           </div>
           <div className="min-w-0 space-y-4">
             <GameKills focus={focus} />
+            <GameDeaths focus={focus} />
             {onRift ? (
               <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
             ) : (

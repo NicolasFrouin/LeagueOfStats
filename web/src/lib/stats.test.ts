@@ -117,3 +117,15 @@ describe("rolling win rate", () => {
     ]);
   });
 });
+
+describe("leads over the lane opponent", () => {
+  test("average only the games that have them: gold at 15 needs a game that long", () => {
+    const s = summarize([
+      row("A", "acc-1", { goldDiff10: 300, csDiff10: 10, xpDiff10: 200, goldDiff15: 900 }),
+      row("B", "acc-1", { goldDiff10: -100, csDiff10: -5, xpDiff10: 100 }),
+      row("C", "acc-1"),
+    ]);
+    expect(s).toMatchObject({ goldDiff10: 100, csDiff10: 2.5, xpDiff10: 150, goldDiff15: 900 });
+    expect(summarize([row("C", "acc-1")])).toMatchObject({ xpDiff10: null, goldDiff15: null });
+  });
+});

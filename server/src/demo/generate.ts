@@ -55,7 +55,7 @@ const demoSeason = (games: number) => ({
 const pickGrade = () => ["S+", "S", "S-", "A+", "A", "A-", "B+", "B"][fint(0, 7)];
 
 /** The counters only the champion pages read, under Riot's names. */
-function featStats(o: { minutes: number; role: string; kills: number; assists: number; multi: number; aram: boolean }) {
+function featStats(o: { minutes: number; role: string; kills: number; assists: number; multi: number; aram: boolean; win: boolean; streak: number }) {
   const support = o.role === "UTILITY";
   const some = (max: number) => Math.min(max, fint(0, max));
   return {
@@ -70,6 +70,23 @@ function featStats(o: { minutes: number; role: string; kills: number; assists: n
     epicMonsterSteals: o.role === "JUNGLE" && !o.aram && featRand() < 0.06 ? 1 : 0,
     buffsStolen: o.aram ? 0 : o.role === "JUNGLE" ? fint(0, 3) : featRand() < 0.1 ? 1 : 0,
     survivedSingleDigitHpCount: featRand() < 0.05 ? 1 : 0,
+    takedownsInEnemyFountain: o.win && featRand() < 0.03 ? 1 : 0,
+    elderDragonMultikills: !o.aram && o.minutes > 34 && o.multi >= 2 && featRand() < 0.05 ? 1 : 0,
+    ...(o.streak >= 8 ? { fastestLegendary: Math.min(o.minutes, 13 + featRand() * 15) * 60 } : {}),
+    bountyGold: o.kills && featRand() < 0.27 ? 150 + featRand() * 900 : 0,
+    dodgeSkillShotsSmallWindow: featRand() < 0.33 ? fint(1, 12) : 0,
+    quickCleanse: featRand() < 0.004 ? 1 : 0,
+    tookLargeDamageSurvived: featRand() < 0.03 ? 1 : 0,
+    killAfterHiddenWithAlly: featRand() < 0.48 ? some(Math.ceil((o.kills + o.assists) / 5)) : 0,
+    knockEnemyIntoTeamAndKill: featRand() < 0.25 ? some(5) : 0,
+    flawlessAces: featRand() < 0.15 ? 1 : 0,
+    maxKillDeficit: o.win && featRand() < 0.55 ? fint(1, 9) : 0,
+    fistBumpParticipation: featRand() < 0.02 ? 1 : 0,
+    ...(o.aram ? {} : { maxCsAdvantageOnLaneOpponent: featRand() * (support ? 20 : 75), maxLevelLeadLaneOpponent: fint(0, 3) }),
+    turretPlatesTaken: o.aram ? 0 : some(support ? 5 : 14),
+    epicMonsterStolenWithoutSmite: !o.aram && featRand() < 0.015 ? 1 : 0,
+    blastConeOppositeOpponentCount: !o.aram && featRand() < 0.01 ? 1 : 0,
+    InfernalScalePickup: !o.aram && featRand() < 0.16 ? fint(3, 30) : 0,
   };
 }
 
@@ -193,7 +210,7 @@ function detailedStats(o: { minutes: number; role: string; kills: number; damage
     totalDamageShieldedOnTeammates: support ? Math.round(o.minutes * between(50, 300)) : int(0, 500),
     timeCCingOthers: int(5, 60),
     totalTimeCCDealt: int(20, 400),
-    largestKillingSpree: Math.min(o.kills, int(0, 6)),
+    largestKillingSpree: Math.min(o.kills, int(0, o.kills >= 10 ? 11 : 6)),
     longestTimeSpentLiving: int(180, Math.round(o.minutes * 60 * 0.6)),
     visionWardsBoughtInGame: int(0, support ? 10 : 4),
     goldSpent: Math.round(o.gold * between(0.85, 0.98)),
@@ -544,7 +561,8 @@ async function main() {
       const minutesPlayed = Math.floor(durationS / 60);
       const extra = extraStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, aram, level, surrender });
       Object.assign(p, { ...extra, challenges: { ...p.challenges, ...extra.challenges } });
-      Object.assign(p.challenges!, featStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, assists: p.assists, multi: p.largestMultiKill, aram }));
+      Object.assign(p.challenges!, featStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, assists: p.assists, multi: p.largestMultiKill, aram, win: p.win, streak: Number(p.largestKillingSpree ?? 0) }));
+      p.itemsPurchased = fint(12, 28);
       p.championTransform = p.championName === "Kayn" && minutesPlayed > 12 ? (featRand() < 0.6 ? 1 : 2) : 0;
       if (p.largestMultiKill === 5) p.pentaKills = 1;
       // The biggest one is also a double; any other needs two more kills.

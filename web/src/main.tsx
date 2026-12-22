@@ -12,6 +12,7 @@ import { Activity } from "./pages/Activity.tsx";
 import { ChampionDetail } from "./pages/ChampionDetail.tsx";
 import { Champions } from "./pages/Champions.tsx";
 import { Dashboard } from "./pages/Dashboard.tsx";
+import { Feats } from "./pages/Feats.tsx";
 import { Items } from "./pages/Items.tsx";
 import { LiveScout } from "./pages/LiveScout.tsx";
 import { Recap } from "./pages/Recap.tsx";
@@ -58,6 +59,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="teammates" element={<Teammates />} />
                 <Route path="items" element={<Items />} />
                 <Route path="runes" element={<Runes />} />
+                <Route path="feats" element={<Feats />} />
                 <Route path="recap" element={<Recap />} />
                 <Route path="live/:puuid" element={<LiveScout />} />
                 <Route path="map" element={<MapPage />} />

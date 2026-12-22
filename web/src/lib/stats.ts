@@ -22,6 +22,9 @@ export interface Summary {
   pentaKills: number;
   goldDiff10: number | null;
   csDiff10: number | null;
+  xpDiff10: number | null;
+  /** Over the games that reached 15 minutes. */
+  goldDiff15: number | null;
   lastPlayed: number;
   /** Share of games with a role quest where it was completed. */
   questRate: number | null;
@@ -50,6 +53,7 @@ export function summarize(rows: GameRow[]): Summary {
   const deaths = sum((r) => r.deaths);
   const assists = sum((r) => r.assists);
   const lane = rows.filter((r) => r.goldDiff10 !== null);
+  const lane15 = rows.filter((r) => r.goldDiff15 !== null);
   const quests = rows.filter((r) => r.questDone !== null);
   const timed = rows.filter((r) => r.questAt !== null);
   const raced = timed.filter((r) => r.opponentQuestAt !== null);
@@ -73,6 +77,8 @@ export function summarize(rows: GameRow[]): Summary {
     pentaKills: sum((r) => r.pentaKills),
     goldDiff10: lane.length ? avg(lane.map((r) => r.goldDiff10!)) : null,
     csDiff10: lane.length ? avg(lane.map((r) => r.csDiff10!)) : null,
+    xpDiff10: lane.length ? avg(lane.map((r) => r.xpDiff10!)) : null,
+    goldDiff15: lane15.length ? avg(lane15.map((r) => r.goldDiff15!)) : null,
     lastPlayed: rows.reduce((m, r) => Math.max(m, r.start), 0),
     questRate: quests.length ? quests.filter((r) => r.questDone).length / quests.length : null,
     questAt: timed.length ? avg(timed.map((r) => r.questAt!)) : null,

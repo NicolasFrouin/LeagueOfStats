@@ -112,6 +112,27 @@ function countsOf(p: ParticipantDto): Partial<Record<Feat, number>> {
     closeCalls: c.survivedSingleDigitHpCount,
     killingSpree: p.largestKillingSpree,
     criticalStrike: p.largestCriticalStrike,
+    fountainTakedowns: c.takedownsInEnemyFountain,
+    elderMultikills: c.elderDragonMultikills,
+    // Riot's name for a streak of 8 kills; without one there is no time, not a time of 0.
+    fastestLegendary: c.fastestLegendary || undefined,
+    bountyGold: c.bountyGold,
+    jukes: c.dodgeSkillShotsSmallWindow,
+    quickCleanses: c.quickCleanse,
+    hugeDamageSurvived: c.tookLargeDamageSurvived,
+    brushTakedowns: c.killAfterHiddenWithAlly,
+    knockbacks: c.knockEnemyIntoTeamAndKill,
+    flawlessAces: c.flawlessAces,
+    // Riot only fills it in for the winners: a defeat is not a comeback of 0. Arena's pairs are behind everyone else's kills.
+    comeback: p.win && !p.playerSubteamId ? c.maxKillDeficit : undefined,
+    fistBumps: c.fistBumpParticipation,
+    csLead: c.maxCsAdvantageOnLaneOpponent,
+    levelLead: c.maxLevelLeadLaneOpponent,
+    turretPlates: c.turretPlatesTaken,
+    smitelessSteals: c.epicMonsterStolenWithoutSmite,
+    blastCones: c.blastConeOppositeOpponentCount,
+    infernalCinders: c.InfernalScalePickup,
+    itemsBought: p.itemsPurchased,
   };
   return Object.fromEntries(Object.entries(sent).flatMap(([feat, v]) => (typeof v === "number" && Number.isFinite(v) ? [[feat, Math.round(v)]] : [])));
 }

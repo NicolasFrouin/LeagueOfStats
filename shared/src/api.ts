@@ -357,6 +357,11 @@ export interface ParticipantDetail {
   multikills: Multikills | null;
   /** Riot's challenge counts, and the damage by ability around this player's kills and deaths. */
   feats: ParticipantFeats;
+  /** At 10 and 15 minutes; null without a timeline, or when the game ended before. */
+  gold10: number | null;
+  cs10: number | null;
+  xp10: number | null;
+  gold15: number | null;
 }
 
 export interface TeamDetail {

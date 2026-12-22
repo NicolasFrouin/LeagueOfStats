@@ -1,7 +1,8 @@
-import { FEATS, PARTICIPANT_STAT_GROUPS, RECORD_FEATS, TIME_STATS, type ParticipantDetail, type ParticipantStatGroup, type ParticipantStatKey } from "@los/shared";
+import { FEATS, PARTICIPANT_STAT_GROUPS, TIME_FEATS, TIME_STATS, type Feat, type ParticipantDetail, type ParticipantStatGroup, type ParticipantStatKey } from "@los/shared";
 import clsx from "clsx";
 import { ChevronDown, Eye } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { FeatName } from "../../components/FeatName.tsx";
 import { GameIcon, statIcon } from "../../components/gameIcons.tsx";
 import { ChampionIcon } from "../../components/icons.tsx";
 import { AccountDot, Button, Card, CardHeader } from "../../components/ui.tsx";
@@ -12,8 +13,20 @@ import { clock, int } from "../../lib/format.ts";
 
 interface StatGroup {
   title: string;
-  rows: { key: string; label: string; value: (p: ParticipantDetail) => number | undefined; time?: boolean; icon?: ReactNode }[];
+  rows: {
+    key: string;
+    label: ReactNode;
+    value: (p: ParticipantDetail) => number | null | undefined;
+    time?: boolean;
+    icon?: ReactNode;
+    /** A moment of the game, where the earliest is the best. */
+    lowest?: boolean;
+  }[];
 }
+
+/** Feats that are already among the end-of-game stats. */
+const LISTED: readonly Feat[] = ["killingSpree", "criticalStrike"];
+const AT_MINUTES = ["cs10", "gold10", "xp10", "gold15"] as const;
 
 function rowIcon(key: ParticipantStatKey): ReactNode {
   if (key === "visionScore") return <Eye aria-hidden size={16} className="shrink-0 text-ink-3" />;
@@ -33,8 +46,23 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
     title: t.stats.groups[group],
     rows: keys.map((key) => ({ key, label: t.stats.labels[key], value: (p) => p.stats[key], time: TIME_STATS.includes(key), icon: rowIcon(key) })),
   }));
-  // After the fighting itself; the records among the feats are already in the groups above.
-  groups.splice(2, 0, { title: t.feats.title, rows: FEATS.filter((feat) => !RECORD_FEATS.includes(feat)).map((feat) => ({ key: feat, label: t.feats.names[feat], value: (p) => p.feats.counts?.[feat] })) });
+  // After the fighting itself.
+  groups.splice(
+    2,
+    0,
+    {
+      title: t.feats.title,
+      // Most feats are rare: only those someone managed.
+      rows: FEATS.filter((feat) => !LISTED.includes(feat) && players.some((p) => p.feats.counts?.[feat])).map((feat) => ({
+        key: feat,
+        label: <FeatName feat={feat} />,
+        value: (p) => p.feats.counts?.[feat],
+        time: TIME_FEATS.includes(feat),
+        lowest: TIME_FEATS.includes(feat),
+      })),
+    },
+    { title: t.stats.atMinutes, rows: AT_MINUTES.map((key) => ({ key, label: t.lane[key], value: (p) => p[key] })) },
+  );
   return (
     <Card>
       <CardHeader
@@ -69,7 +97,7 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
               </tr>
             </thead>
             {groups.map((group) => {
-              const rows = group.rows.filter((row) => players.some((p) => row.value(p) !== undefined));
+              const rows = group.rows.filter((row) => players.some((p) => (row.value(p) ?? undefined) !== undefined));
               if (!rows.length) return null;
               // A group with icons gives every row the room for one, so the labels line up.
               const iconed = rows.some((row) => row.icon);
@@ -82,7 +110,7 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
                   </tr>
                   {rows.map((row) => {
                     const values = players.map(row.value);
-                    const max = Math.max(...values.map((v) => v ?? 0));
+                    const best = values.reduce<number>((best, v) => (v && (!best || (row.lowest ? v < best : v > best)) ? v : best), 0);
                     return (
                       <tr key={row.key} className="border-t border-line">
                         <th scope="row" className="sticky left-0 z-10 bg-surface py-1.5 pr-3 pl-4 text-left font-normal whitespace-nowrap text-ink-2">
@@ -92,10 +120,10 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
                           </span>
                         </th>
                         {values.map((v, i) => {
-                          const top = v !== undefined && max > 0 && v === max;
+                          const top = best > 0 && v === best;
                           return (
-                            <td key={i} className={clsx("px-1 text-center", cell(i), top ? "font-semibold text-ink" : "text-ink-2")} title={top ? t.stats.highest : undefined}>
-                              {v === undefined ? "–" : row.time ? clock(v) : int(v)}
+                            <td key={i} className={clsx("px-1 text-center", cell(i), top ? "font-semibold text-ink" : "text-ink-2")} title={top ? (row.lowest ? t.stats.earliest : t.stats.highest) : undefined}>
+                              {v === undefined || v === null ? "–" : row.time ? clock(v) : int(v)}
                             </td>
                           );
                         })}

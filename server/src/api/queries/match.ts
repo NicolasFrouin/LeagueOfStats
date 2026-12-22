@@ -50,6 +50,10 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     stats: statsOf(raw.get(p.participant_id)),
     multikills: (JSON.parse(p.extras) as ParticipantExtras).multikills ?? null,
     feats: JSON.parse(p.feats) as ParticipantFeats,
+    gold10: p.gold10 ?? null,
+    cs10: p.cs10 ?? null,
+    xp10: p.xp10 ?? null,
+    gold15: p.gold15 ?? null,
   }));
 
   const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));

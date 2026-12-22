@@ -20,7 +20,7 @@ import type {
   UpdateAccountRequest,
   ErrorCode,
   GameRow,
-  ChampionFeatsDto,
+  FeatsDto,
   ChampionSpellsDto,
   ItemDetailsDto,
   LiveGameDto,
@@ -141,7 +141,7 @@ export const useRuneGames = (query: string) =>
 export const useRecapGames = (query: string) =>
   useQuery({ queryKey: ["recap-games", query], queryFn: () => api<RecapGameDto[]>(withQuery("/recap", query)), ...filtered });
 
-export const useFeats = (query: string) => useQuery({ queryKey: ["feats", query], queryFn: () => api<ChampionFeatsDto>(withQuery("/feats", query)), ...filtered });
+export const useFeats = (query: string) => useQuery({ queryKey: ["feats", query], queryFn: () => api<FeatsDto>(withQuery("/feats", query)), ...filtered });
 
 export const useMap = (query: string) => useQuery({ queryKey: ["map", query], queryFn: () => api<MapDto>(withQuery("/map", query)), ...filtered });
 

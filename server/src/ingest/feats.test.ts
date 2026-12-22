@@ -1,4 +1,4 @@
-import { DAMAGE_SOURCES, deathSources, type DamageSource } from "@los/shared";
+import { DAMAGE_SOURCES, deathDamage, type DamageSource } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import type { TimelineEventDto, VictimDamageDto } from "../riot/types.ts";
 import { participant } from "../test/fixtures.ts";
@@ -102,13 +102,21 @@ describe("featsOf", () => {
     expect(featsOf(p, undefined)).toEqual({ counts: { towerDives: 2, healShield: 1235, alliesSaved: 0, killingSpree: 5 } });
     expect(featsOf(participant(1, { championTransform: 2 }), undefined)).toEqual({ form: 2 });
   });
+
+  test("a defeat has no comeback, and a game without a streak of 8 no time for it", () => {
+    const counts = (win: boolean, challenges: Record<string, number>) => featsOf(participant(1, { win, challenges }), undefined).counts;
+    expect(counts(true, { maxKillDeficit: 7, fastestLegendary: 1234.5 })).toEqual({ comeback: 7, fastestLegendary: 1235 });
+    expect(counts(true, { maxKillDeficit: 0, fastestLegendary: 0 })).toEqual({ comeback: 0 });
+    expect(counts(false, { maxKillDeficit: 0, bountyGold: 450.4 })).toEqual({ bountyGold: 450 });
+    expect(featsOf(participant(1, { win: true, playerSubteamId: 3, challenges: { maxKillDeficit: 60, soloKills: 1 } }), undefined).counts).toEqual({ soloKills: 1 });
+  });
 });
 
-describe("deathSources", () => {
+describe("deathDamage", () => {
   const index = (source: DamageSource) => DAMAGE_SOURCES.indexOf(source);
 
   test("merges the same enemy's ability over several deaths and puts the biggest first", () => {
-    expect(deathSources([[7, index("q"), 100], [0, index("tower"), 150], [7, index("q"), 80], [8, index("q"), 20]])).toEqual({
+    expect(deathDamage([[7, index("q"), 100], [0, index("tower"), 150], [7, index("q"), 80], [8, index("q"), 20]])).toMatchObject({
       total: 350,
       sources: [
         { championId: 7, source: "q", damage: 180 },
@@ -118,7 +126,17 @@ describe("deathSources", () => {
     });
   });
 
-  test("counts items and runes in the total only, and stops at the limit", () => {
-    expect(deathSources([[7, index("other"), 500], [7, index("e"), 30], [7, index("r"), 20]], 1)).toEqual({ total: 550, sources: [{ championId: 7, source: "e", damage: 30 }] });
+  test("leaves items and runes out of the abilities, not out of the enemy's total, and stops at the limit", () => {
+    expect(deathDamage([[7, index("other"), 500], [7, index("e"), 30], [7, index("r"), 20], [8, index("q"), 25]], 1)).toEqual({
+      total: 575,
+      sources: [{ championId: 7, source: "e", damage: 30 }],
+      champions: [{ championId: 7, damage: 550 }],
+      types: [
+        { source: "other", damage: 500 },
+        { source: "e", damage: 30 },
+        { source: "q", damage: 25 },
+        { source: "r", damage: 20 },
+      ],
+    });
   });
 });

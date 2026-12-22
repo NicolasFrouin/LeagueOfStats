@@ -14,7 +14,7 @@ export interface BarListRow {
 }
 
 /** Widths follow the card, not the window: in a narrow one the labels give some room back to the bars. */
-const LABELS = { short: "w-16", normal: "w-32 @sm:w-36", long: "w-32 @md:w-48" };
+const LABELS = { short: "w-16", normal: "w-32 @sm:w-36", long: "w-32 @sm:w-48" };
 
 /** Ranked horizontal bars: thin marks, value at the tip, label on the left. `labels` fits their column to short or long labels. */
 export function BarList({ rows, color = "var(--s1)", labels = "normal" }: { rows: BarListRow[]; color?: string; labels?: keyof typeof LABELS }) {

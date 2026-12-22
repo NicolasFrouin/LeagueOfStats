@@ -165,7 +165,7 @@ export function ProfileIcon({ id, size = 28 }: { id: number; size?: number }) {
 export function ChampionLabel({ id, size = 24 }: { id: number; size?: number }) {
   const { data } = useStatic();
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="inline-flex min-w-0 items-center gap-2 align-middle">
       <ChampionIcon id={id} size={size} />
       <span className="truncate">{championName(data, id)}</span>
     </span>

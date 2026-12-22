@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Check, Minus, X } from "lucide-react";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { useT } from "../i18n/index.tsx";
+import { int, one } from "../lib/format.ts";
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
   // min-w-0: a card in a grid or flex row may shrink below its content; wide content scrolls inside it.
@@ -128,13 +129,13 @@ export function Result({ win, remake, short }: { win: boolean; remake?: boolean;
   );
 }
 
-export function Delta({ value, suffix = "" }: { value: number | null; suffix?: string }) {
+export function Delta({ value, suffix = "", digits = 0 }: { value: number | null; suffix?: string; digits?: 0 | 1 }) {
   if (value === null || Number.isNaN(value)) return <span className="text-ink-3">–</span>;
-  const rounded = Math.round(value);
+  const rounded = Math.round(value * 10 ** digits) / 10 ** digits;
   return (
     <span className={clsx("tnum", rounded > 0 ? "text-good-text" : rounded < 0 ? "text-bad-text" : "text-ink-2")}>
       {rounded > 0 ? "+" : rounded < 0 ? "−" : "±"}
-      {Math.abs(rounded).toLocaleString()}
+      {(digits ? one : int)(Math.abs(rounded))}
       {suffix}
     </span>
   );

@@ -5,7 +5,7 @@ import { ChartCard } from "../charts/kit.tsx";
 import { MapPlot, mapTime } from "../charts/map.tsx";
 import { TooltipBox } from "../charts/kit.tsx";
 import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
-import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/ChampionFeats.tsx";
+import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/Feats.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
@@ -14,7 +14,7 @@ import { useAccounts, useFeats, useGames, useMap, useMastery, useMatchList, useS
 import { championName } from "../lib/ddragon.ts";
 import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
-import { groupSummaries, rollingWinRate, summarize, timeBuckets } from "../lib/stats.ts";
+import { groupSummaries, rollingWinRate, summarize, timeBuckets, type Summary } from "../lib/stats.ts";
 
 export function ChampionDetail() {
   const t = useT();
@@ -84,17 +84,13 @@ export function ChampionDetail() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
             <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
             <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
             <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
             <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
-            <StatTile
-              label={t.champion.goldAt10}
-              value={<Delta value={s.goldDiff10} />}
-              sub={s.csDiff10 !== null ? t.champion.csAt10(`${s.csDiff10 > 0 ? "+" : ""}${one(s.csDiff10)}`) : t.champion.noTimelines}
-            />
+            <LaneTile s={s} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -103,13 +99,13 @@ export function ChampionDetail() {
           </div>
 
           {feats.data && (
-            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-              <FeatsCard data={feats.data} search={search} />
-              <div className="space-y-4">
+            <>
+              <FeatsCard data={feats.data} forms={feats.data.forms} search={search} subtitle={t.feats.subtitle} />
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
                 <KillDamageCard championId={id} data={feats.data} stale={feats.isPlaceholderData} />
                 <DeathDamageCard deaths={feats.data.deaths} stale={feats.isPlaceholderData} />
               </div>
-            </div>
+            </>
           )}
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -176,5 +172,35 @@ export function ChampionDetail() {
         </>
       )}
     </div>
+  );
+}
+
+/** The average leads over the lane opponent, from the timelines: one wide tile, two by two when it is narrow. */
+function LaneTile({ s }: { s: Summary }) {
+  const t = useT();
+  const leads = [
+    [t.lane.cs10, s.csDiff10, 1],
+    [t.lane.gold10, s.goldDiff10, 0],
+    [t.lane.xp10, s.xpDiff10, 0],
+    [t.lane.gold15, s.goldDiff15, 0],
+  ] as const;
+  return (
+    <Card className="@container px-4 py-3 md:col-span-3 xl:col-span-2">
+      <div className="text-xs text-ink-2">{t.lane.title}</div>
+      {s.goldDiff10 === null ? (
+        <div className="mt-1 text-xs text-ink-3">{t.champion.noTimelines}</div>
+      ) : (
+        <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 @[16rem]:grid-cols-4">
+          {leads.map(([label, value, digits]) => (
+            <div key={label} className="flex flex-col-reverse">
+              <dt className="truncate text-[11px] text-ink-3">{label}</dt>
+              <dd className="text-base font-semibold">
+                <Delta value={value} digits={digits} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Card>
   );
 }

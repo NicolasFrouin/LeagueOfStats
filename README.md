@@ -92,16 +92,21 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   build order, skill order, rune page, pings (the player's by type, and every player's total), objectives (each tower and inhibitor by name; point at one to see it
   on the map), kill map, damage by type, and every end-of-game stat of the ten players. A badge
   gives each player's biggest multikill in the game, in the list too. The player shown also has
-  their feats in that game beside the best player's, what their kills were made of, and what
-  killed them. Pointing
+  their lead over the lane opponent at 10 and 15 minutes, their feats in that game beside the best
+  player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
-- **Champions**: sortable stats per champion; each champion has its own page with lane matchups and,
-  in the spirit of the Eternals (which Riot's API does not give), its feats: multikills, solo kills,
-  tower dives, skillshots, allies saved, steals and more, with the total, the average and the best
-  game of each. **How you kill** splits your damage in each kill between basic attacks, passive and
-  abilities (with or without assists), **What kills you** ranks the enemy abilities that hurt the
-  most before your deaths. Both need timelines; about a fifth of the damage is items, runes and hits
-  Riot leaves unnamed, shown as such. Season milestone and grades sit beside the mastery.
+- **Champions**: sortable stats per champion; each champion has its own page with your average lead
+  over the lane opponent (CS, gold and XP at 10 minutes, gold at 15), lane matchups, and its
+  **feats**: 35 things counted in the spirit of the Eternals (which Riot's API does not give), with the
+  total, the average and the best game of each. **How you kill** splits your damage in each kill
+  between basic attacks, passive and abilities (with or without assists), **What kills you** ranks
+  what hurt the most before your deaths: enemy abilities, enemy champions, or kinds of damage. Both
+  need timelines; about a fifth of the damage is items, runes and hits Riot leaves unnamed, shown as
+  such. Season milestone and grades sit beside the mastery.
+- **Feats**: the same over every champion, with the accounts side by side (per game, in total or their
+  best game) and your nemeses, the enemy champions that kill you the most, in all or per game against
+  them. Point at a feat (or tap it) for what Riot counts under it. Older games lack some counts: they
+  are left out of the averages instead of counting as zero.
 - **Ranked**: rank per account, LP over time, LP per game.
 - **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate
   after a win or a loss.

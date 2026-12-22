@@ -5,7 +5,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { championFeats, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries/index.ts";
+import { featTotals, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries/index.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {
@@ -237,7 +237,7 @@ describe("mapSummary", () => {
   });
 });
 
-describe("championFeats", () => {
+describe("featTotals", () => {
   /** Player 1 in two games (the second is newer), on the same champion. */
   function withFeats() {
     const { db, tracked } = setup();
@@ -249,7 +249,7 @@ describe("championFeats", () => {
       { counts: { soloKills: 3, towerDives: 0 }, form: 1, kills: { n: 2, damage: [100, 0, 300, 0, 0, 0, 0, 0] }, deaths: { n: 1, damage: [[7, 2, 500], [7, 7, 900], [0, 8, 200]] } },
     );
     set("EUW1_2", { multikills: [2, 0, 0, 0] }, { counts: { soloKills: 1 }, form: 2, kills: { n: 1, damage: [0, 0, 100, 0, 0, 50, 0, 0] }, deaths: { n: 2, damage: [[7, 2, 100]] } });
-    return championFeats(db, parseFilters({ accounts: "puuid-1" }, tracked));
+    return featTotals(db, parseFilters({ accounts: "puuid-1" }, tracked));
   }
 
   test("adds games up, averages only over those Riot sent a count for, and keeps the best one", () => {
@@ -275,12 +275,59 @@ describe("championFeats", () => {
         { championId: 7, source: "q", damage: 600 },
         { championId: 0, source: "tower", damage: 200 },
       ],
+      // The enemy's items count here: it dealt them.
+      champions: [{ championId: 7, damage: 1500 }],
+      types: [
+        { source: "other", damage: 900 },
+        { source: "q", damage: 600 },
+        { source: "tower", damage: 200 },
+      ],
     });
+  });
+
+  test("gives each account its own sums, and leaves out one that did not play", () => {
+    const { db, tracked } = setup();
+    const set = (matchId: string, participantId: number, counts: unknown) =>
+      db.$client.run("UPDATE participants SET extras = '{}', feats = ? WHERE match_id = ? AND participant_id = ?", [JSON.stringify({ counts }), matchId, participantId]);
+    set("EUW1_1", 1, { soloKills: 3, fastestLegendary: 1500 });
+    set("EUW1_2", 1, { soloKills: 1, fastestLegendary: 900 });
+    set("EUW1_1", 2, { soloKills: 5 });
+    const feats = featTotals(db, parseFilters({}, [...tracked, "puuid-2", "puuid-nobody"]));
+    const of = (puuid: string) => feats.accounts.find((a) => a.puuid === puuid);
+    expect(of("puuid-1")).toMatchObject({ games: 2, feats: { soloKills: { total: 4, best: { value: 3 } } } });
+    expect(of("puuid-2")).toMatchObject({ games: 1, feats: { soloKills: { total: 5, games: 1 } } });
+    expect(of("puuid-nobody")).toBeUndefined();
+    expect(feats.feats.soloKills).toMatchObject({ total: 9, best: { puuid: "puuid-2", value: 5 } });
+    // A time: the earliest is the best, though it is the smallest.
+    expect(feats.feats.fastestLegendary).toMatchObject({ best: { matchId: "EUW1_2", value: 900 } });
+  });
+
+  test("counts who killed you, and the games against them, over the games with a timeline", () => {
+    const { db } = setup();
+    db.$client.run("DELETE FROM kill_events");
+    db.$client.run("UPDATE matches SET timeline_raw = CASE match_id WHEN 'EUW1_1' THEN x'00' END");
+    db.$client.run("UPDATE participants SET champion_id = 100 + participant_id");
+    const died = (matchId: string, killer: number, victim: number) =>
+      db.$client.run("INSERT INTO kill_events (match_id, t, killer, victim, assists, x, y) VALUES (?, 1, ?, ?, '[]', 1, 1)", [matchId, killer, victim]);
+    died("EUW1_1", 6, 1);
+    died("EUW1_1", 6, 1);
+    died("EUW1_1", 7, 1);
+    // Someone else's death, a tower's kill, and a game without a timeline.
+    died("EUW1_1", 8, 2);
+    died("EUW1_1", 0, 1);
+    died("EUW1_2", 9, 1);
+    const { nemeses } = featTotals(db, parseFilters({}, ["puuid-1"]));
+    expect(nemeses.filter((n) => n.deaths)).toEqual([
+      { championId: 106, games: 1, deaths: 2 },
+      { championId: 107, games: 1, deaths: 1 },
+    ]);
+    // Enemies only, met but harmless included.
+    expect(nemeses.map((n) => n.championId).sort()).toEqual([106, 107, 108, 109, 110]);
   });
 
   test("games stored before the feats existed count for nothing", () => {
     const { db, tracked } = setup();
     db.$client.run("UPDATE participants SET extras = '{}', feats = '{}'");
-    expect(championFeats(db, parseFilters({}, tracked))).toMatchObject({ feats: {}, kills: { n: 0 }, deaths: { n: 0, sources: [] }, forms: [] });
+    expect(featTotals(db, parseFilters({}, tracked))).toMatchObject({ feats: {}, kills: { n: 0 }, deaths: { n: 0, sources: [], champions: [], types: [] }, forms: [] });
   });
 });
