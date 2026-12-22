@@ -20,7 +20,7 @@ const ids = (value: string | undefined) => [...new Set((value ?? "").split(",").
 
 /** Query string: accounts=puuid,puuid (empty = every tracked account), queue, from, to (epoch ms), champion=id,id (any of them), role, remakes=1. */
 export function parseFilters(query: Record<string, string | undefined>, tracked: string[]): Filters {
-  const requested = (query.accounts ?? "").split(",").filter(Boolean);
+  const requested = [...new Set((query.accounts ?? "").split(",").filter(Boolean))];
   const puuids = requested.length ? requested.filter((p) => tracked.includes(p)) : tracked;
   const queue = query.queue && isQueueGroup(query.queue) ? query.queue : "all";
   const position = POSITIONS.find((p) => p === query.role) ?? null;

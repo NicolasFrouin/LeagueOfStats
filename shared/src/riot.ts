@@ -1,3 +1,7 @@
+/** Where the images come from: the browser is told to load them from nowhere else (Content-Security-Policy). */
+export const DATA_DRAGON = "https://ddragon.leagueoflegends.com";
+export const COMMUNITY_DRAGON = "https://raw.communitydragon.org";
+
 /** Game servers ("platforms") and the regional cluster that serves their match history. */
 export const PLATFORMS = {
   euw1: { label: "EUW", region: "europe" },
@@ -21,7 +25,16 @@ export type Platform = keyof typeof PLATFORMS;
 export type Region = (typeof PLATFORMS)[Platform]["region"];
 
 export function isPlatform(value: string): value is Platform {
-  return value in PLATFORMS;
+  return Object.hasOwn(PLATFORMS, value);
+}
+
+/** Riot allows 16 + 5 characters today; older names were a little longer. */
+const RIOT_ID_LENGTH = 40;
+
+/** "Name#EUW" in its two parts, or null when it is not a full Riot ID. */
+export function parseRiotId(value: unknown): { gameName: string; tagLine: string } | null {
+  const [gameName, tagLine] = String(value ?? "").split("#").map((s) => s.trim());
+  return gameName && tagLine && gameName.length + tagLine.length <= RIOT_ID_LENGTH ? { gameName, tagLine } : null;
 }
 
 /** account-v1 is not served from the sea cluster. */
@@ -50,7 +63,7 @@ export const QUEUE_GROUPS = {
 export type QueueGroup = keyof typeof QUEUE_GROUPS;
 
 export function isQueueGroup(value: string): value is QueueGroup {
-  return value in QUEUE_GROUPS;
+  return Object.hasOwn(QUEUE_GROUPS, value);
 }
 
 /** Queues listed by name in some group; "other" is everything else. */

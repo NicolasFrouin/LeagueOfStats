@@ -1,13 +1,13 @@
-import { PINGS as PING_TYPES, type ParticipantStatKey, type Ping } from "@los/shared";
+import { COMMUNITY_DRAGON, DATA_DRAGON, PINGS as PING_TYPES, type ParticipantStatKey, type Ping } from "@los/shared";
 import clsx from "clsx";
 import { useState } from "react";
 
 /** Riot's own game art, from CommunityDragon, pinned to one patch: Riot renames these files now and then. */
-const CDRAGON = "https://raw.communitydragon.org/16.24/game/assets";
+const CDRAGON = `${COMMUNITY_DRAGON}/16.24/game/assets`;
 const MINIMAP = `${CDRAGON}/ux/minimap/icons`;
 const PINGS = `${CDRAGON}/ux/minimap/pings`;
 /** The ward items' icons, clearer than the minimap's: Stealth Ward, Control Ward and Oracle Lens (the sweeper). */
-const ITEMS = "https://ddragon.leagueoflegends.com/cdn/16.24.1/img/item";
+const ITEMS = `${DATA_DRAGON}/cdn/16.24.1/img/item`;
 
 /** Each ping's icon on the game's ping wheel; Riot's API docs describe several ("getBack: yellow circle with a horizontal line"). */
 const PING_FILES: Record<Ping, string> = {

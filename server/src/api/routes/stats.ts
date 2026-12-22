@@ -3,13 +3,19 @@ import type { AppContext, Env } from "../context.ts";
 import { parseFilters } from "../filters.ts";
 import * as q from "../queries/index.ts";
 
+/** A whole number from the address, within bounds; anything else is the fallback. */
+const whole = (value: string | undefined, fallback: number, min: number, max: number) => {
+  const n = Math.trunc(Number(value ?? fallback));
+  return Number.isNaN(n) ? fallback : Math.min(max, Math.max(min, n));
+};
+
 /** Every stats page, over the filters and limited to the accounts the person may see. */
 export function statsRoutes(api: Hono<Env>, { db, staticData, listAccounts, visible }: AppContext) {
   api.get("/games", (c) => c.json(q.games(db, parseFilters(c.req.query(), visible(c)))));
 
   api.get("/matches", (c) => {
-    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit") ?? 20)));
-    const offset = Math.max(0, Number(c.req.query("offset") ?? 0));
+    const limit = whole(c.req.query("limit"), 20, 1, 100);
+    const offset = whole(c.req.query("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
     return c.json(q.matchList(db, parseFilters(c.req.query(), visible(c)), limit, offset));
   });
 

@@ -23,13 +23,19 @@ import { body, COOKIE, DEMO_USER, refused, startSession, type AppContext, type E
 
 const WINDOW = 15 * 60 * 1000;
 
-/** Behind Coolify's proxy the first forwarded address is the visitor's. */
-const address = (c: Context<Env>) => c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("x-real-ip") || "direct";
-
 /** Signing in and out, the first admin, one-time links, and your own account. */
-export function authRoutes(api: Hono<Env>, { db, demo, setupAllowed = true, writable }: AppContext) {
-  const failuresByName = new Throttle(10, WINDOW);
-  const failuresByAddress = new Throttle(30, WINDOW);
+export function authRoutes(api: Hono<Env>, { db, demo, setupAllowed = true, clientIpHeader, writable }: AppContext) {
+  const triesByName = new Throttle(10, WINDOW);
+  const triesByAddress = new Throttle(30, WINDOW);
+  /** Apart from the sign-ins, whose names anyone can make up. */
+  const triesByUser = new Throttle(10, WINDOW);
+
+  /**
+   * Who is asking, as the nearest proxy saw them: it adds the last X-Forwarded-For entry, and the visitor can make up
+   * the ones before. Behind a CDN that entry is the CDN itself; CLIENT_IP_HEADER names the header with the visitor's.
+   */
+  const address = (c: Context<Env>) =>
+    (clientIpHeader && c.req.header(clientIpHeader)?.trim()) || c.req.header("x-forwarded-for")?.split(",").at(-1)?.trim() || c.req.header("x-real-ip") || "direct";
 
   api.get("/auth/me", (c) => {
     if (demo) return c.json({ user: DEMO_USER, setupRequired: false } satisfies MeDto);
@@ -50,16 +56,15 @@ export function authRoutes(api: Hono<Env>, { db, demo, setupAllowed = true, writ
     const credentials = await body<Credentials>(c);
     const name = normalizeUsername(String(credentials.username ?? ""));
     const from = address(c);
-    if (failuresByName.blocked(name) || failuresByAddress.blocked(from)) {
+    if (triesByName.blocked(name) || triesByAddress.blocked(from)) {
       return c.json(refused("Too many attempts: wait 15 minutes.", "tooManyAttempts"), 429);
     }
+    triesByName.count(name);
+    triesByAddress.count(from);
     const user = await verifyCredentials(db, name, String(credentials.password ?? ""));
-    if (!user) {
-      failuresByName.fail(name);
-      failuresByAddress.fail(from);
-      return c.json(refused("Wrong username or password.", "badCredentials"), 401);
-    }
-    failuresByName.reset(name);
+    if (!user) return c.json(refused("Wrong username or password.", "badCredentials"), 401);
+    triesByName.reset(name);
+    triesByAddress.takeBack(from);
     startSession(c, createSession(db, user.id));
     return c.json({ user, setupRequired: false } satisfies MeDto);
   });
@@ -88,13 +93,13 @@ export function authRoutes(api: Hono<Env>, { db, demo, setupAllowed = true, writ
   api.patch("/auth/account", writable, async (c) => {
     const me = c.get("user");
     const request = await body<UpdateOwnAccountRequest>(c);
-    const key = `account:${me.id}`;
-    if (failuresByName.blocked(key)) return c.json(refused("Too many attempts: wait 15 minutes.", "tooManyAttempts"), 429);
+    const key = String(me.id);
+    if (triesByUser.blocked(key)) return c.json(refused("Too many attempts: wait 15 minutes.", "tooManyAttempts"), 429);
+    triesByUser.count(key);
     if (!(await verifyCredentials(db, me.username, String(request.currentPassword ?? "")))) {
-      failuresByName.fail(key);
       return c.json(refused("Your current password is wrong.", "wrongPassword"), 400);
     }
-    failuresByName.reset(key);
+    triesByUser.reset(key);
     const username = request.username !== undefined ? checkUsername(request.username) : null;
     const password = request.newPassword ? checkPassword(request.newPassword) : null;
     if (username && username !== me.username) renameUser(db, me.id, username);

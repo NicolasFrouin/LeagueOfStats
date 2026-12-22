@@ -1,5 +1,5 @@
-import { describe, expect, test } from "bun:test";
-import { createFirstAdmin, createUser } from "../auth/users.ts";
+import { describe, expect, spyOn, test } from "bun:test";
+import { createFirstAdmin, createUser, verifyCredentials } from "../auth/users.ts";
 import { openDb } from "../db/client.ts";
 import { accounts, invites } from "../db/schema.ts";
 import { storeMatch } from "../ingest/store.ts";
@@ -9,12 +9,12 @@ import { SyncEngine, toLiveGame } from "../sync/engine.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { createApp } from "./app.ts";
 
-function setup({ setupAllowed = true, demo = false } = {}) {
+function setup({ setupAllowed = true, demo = false, clientIpHeader = "" } = {}) {
   const db = openDb(":memory:");
   const riot = new RiotClient("");
   const engine = new SyncEngine(db, riot, { pollIntervalSeconds: 60, backfill: false, backfillTimelines: false });
   const staticData = new StaticData(`${import.meta.dir}/../../../data`);
-  const app = createApp({ db, riot, engine, staticData, demo, pollIntervalSeconds: 60, setupAllowed, webDist: "/nonexistent" });
+  const app = createApp({ db, riot, engine, staticData, demo, pollIntervalSeconds: 60, setupAllowed, clientIpHeader, webDist: "/nonexistent" });
   return { db, app, engine };
 }
 
@@ -122,6 +122,62 @@ describe("signing in", () => {
     expect(await locked.response.json()).toMatchObject({ code: "tooManyAttempts" });
   });
 
+  test("tries sent all at once count as much as one after the other", async () => {
+    const { db, app } = setup();
+    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+    const guesses = Array.from({ length: 30 }, (_, i) => (i === 29 ? "correct horse" : `guess number ${i}`));
+    const statuses = (await Promise.all(guesses.map((guess) => signIn(app, "nico", guess)))).map((r) => r.response.status);
+    expect(statuses.filter((s) => s === 401).length).toBe(10);
+    expect(statuses.filter((s) => s === 429).length).toBe(20);
+  });
+
+  test("a right password does not count as a try, for the name nor the address", async () => {
+    const { db, app } = setup();
+    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+    for (let i = 0; i < 31; i++) expect((await signIn(app, "nico", "correct horse")).response.status).toBe(200);
+  });
+
+  test("an address is blocked after 30 wrong tries, whatever the visitor claims theirs is", async () => {
+    const { app } = setup();
+    const from = (i: number, headers: Record<string, string>) => {
+      const request = post({ username: `name${i}`, password: "nope nope" });
+      return app.request("/api/auth/login", { ...request, headers: { ...request.headers, ...headers } });
+    };
+    // The proxy adds what it saw at the end; the first part came with the request.
+    for (let i = 0; i < 30; i++) expect((await from(i, { "X-Forwarded-For": `10.0.0.${i}, 203.0.113.7` })).status).toBe(401);
+    expect((await from(30, { "X-Forwarded-For": "10.0.0.99, 203.0.113.7" })).status).toBe(429);
+    expect((await from(31, { "X-Forwarded-For": "203.0.113.8" })).status).toBe(401);
+  });
+
+  test("behind a CDN, the address comes from the header it is configured with", async () => {
+    const { app } = setup({ clientIpHeader: "cf-connecting-ip" });
+    const from = (i: number, visitor: string) => {
+      const request = post({ username: `name${i}`, password: "nope nope" });
+      return app.request("/api/auth/login", { ...request, headers: { ...request.headers, "X-Forwarded-For": "198.51.100.1", "CF-Connecting-IP": visitor } });
+    };
+    for (let i = 0; i < 30; i++) expect((await from(i, "203.0.113.7")).status).toBe(401);
+    expect((await from(30, "203.0.113.7")).status).toBe(429);
+    // Someone else through the same CDN server.
+    expect((await from(31, "203.0.113.8")).status).toBe(401);
+  });
+
+  test("takes as long for a username that exists as for one that does not", async () => {
+    const { db } = setup();
+    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+    const verify = spyOn(Bun.password, "verify");
+    try {
+      for (const name of ["nico", "nobody"]) {
+        for (const password of ["wrong one", "", "x".repeat(300)]) {
+          verify.mockClear();
+          expect(await verifyCredentials(db, name, password)).toBeNull();
+          expect(verify).toHaveBeenCalledTimes(1);
+        }
+      }
+    } finally {
+      verify.mockRestore();
+    }
+  });
+
   test("refuses changes posted from another site", async () => {
     const { db, app } = setup();
     await createFirstAdmin(db, { username: "nico", password: "correct horse" });
@@ -131,6 +187,54 @@ describe("signing in", () => {
     expect(response.status).toBe(403);
     const same = await app.request("http://stats.example.com/api/invites", { ...request, headers: { ...request.headers, Origin: "http://stats.example.com" } });
     expect(same.status).toBe(201);
+    // What the browser itself says counts, even without an Origin or with made-up proxy headers.
+    for (const headers of [{ "Sec-Fetch-Site": "cross-site" }, { "Sec-Fetch-Site": "same-site" }, { "Sec-Fetch-Site": "cross-site", Origin: "https://evil.example", "X-Forwarded-Host": "evil.example" }]) {
+      expect((await app.request("http://stats.example.com/api/invites", { ...request, headers: { ...request.headers, ...headers } as Record<string, string> })).status).toBe(403);
+    }
+  });
+});
+
+describe("every answer", () => {
+  test("tells the browser to run only our scripts and never to show the app in another site", async () => {
+    const { app } = setup();
+    for (const path of ["/", "/api/health", "/api/accounts", "/api/nothing"]) {
+      const { headers } = await app.request(path);
+      expect(headers.get("content-security-policy")).toContain("default-src 'self'");
+      expect(headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
+      expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      expect(headers.get("x-content-type-options")).toBe("nosniff");
+      expect(headers.get("referrer-policy")).toBe("same-origin");
+      expect(headers.get("strict-transport-security")).toBeNull();
+    }
+    const secure = await app.request("/", { headers: { "X-Forwarded-Proto": "https" } });
+    expect(secure.headers.get("strict-transport-security")).toBe("max-age=15552000");
+  });
+
+  test("refuses a body no page would send", async () => {
+    const { app } = setup();
+    expect((await app.request("/api/auth/login", post({ username: "n".repeat(300_000), password: "x" }))).status).toBe(413);
+  });
+
+  test("odd input is refused or ignored, and never says how the server works", async () => {
+    const { db, app } = setup();
+    withAccounts(db);
+    await createFirstAdmin(db, { username: "nico", password: "correct horse" });
+    const { cookie } = await signIn(app, "nico", "correct horse");
+    for (const query of ["limit=abc", "limit=1.5", "limit=-3", "offset=1e400", "offset=x", "queue=constructor", "from=x"]) {
+      expect((await app.request(`/api/matches?${query}`, { headers: { Cookie: cookie } })).status).toBe(200);
+    }
+    for (const json of ["null", "3", "[]", "{bad"]) {
+      expect((await app.request("/api/auth/login", { method: "POST", body: json })).status).toBe(401);
+    }
+    // No page is built in the tests, so what matters is that these do not crash.
+    for (const path of ["/%", "/%ff", "/assets", "/..%2f.env", "/a%00b"]) expect((await app.request(path)).status).toBe(404);
+
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    db.$client.exec("DROP TABLE mastery");
+    const broken = await app.request("/api/mastery", { headers: { Cookie: cookie } });
+    log.mockRestore();
+    expect(broken.status).toBe(500);
+    expect(await broken.text()).not.toContain("mastery");
   });
 });
 
@@ -222,6 +326,21 @@ describe("members", () => {
     expect((await app.request("/api/accounts", { headers: { Cookie: member } })).status).toBe(401);
     expect((await app.request("/api/accounts", { headers: { Cookie: reset.cookie } })).status).toBe(200);
     expect((await signIn(app, "friend", "friend pass")).response.status).toBe(401);
+  });
+
+  test("changing their password cancels a reset link still waiting", async () => {
+    const { app, admin, member, id } = await adminAndMember();
+    const { token } = (await (await app.request(`/api/users/${id}/reset-link`, post({}, admin))).json()) as { token: string };
+    expect((await app.request("/api/auth/account", post({ currentPassword: "friend pass", newPassword: "whatever123" }, member, "PATCH"))).status).toBe(200);
+    expect((await app.request(`/api/auth/invite/${token}`)).status).toBe(404);
+    expect((await accept(app, token, { password: "taken over" })).response.status).toBe(400);
+    expect((await signIn(app, "friend", "whatever123")).response.status).toBe(200);
+  });
+
+  test("nobody signed out can block a member's own password change", async () => {
+    const { app, member, id } = await adminAndMember();
+    for (let i = 0; i < 12; i++) for (const name of [`account:${id}`, String(id)]) await signIn(app, name, "nope nope");
+    expect((await app.request("/api/auth/account", post({ currentPassword: "friend pass", newPassword: "whatever123" }, member, "PATCH"))).status).toBe(200);
   });
 
   test("removing a tracked account removes it from every member", async () => {
@@ -324,7 +443,7 @@ describe("follow requests", () => {
 
   test("need a full Riot ID, and a member can have five waiting at once", async () => {
     const { app, admin, member } = await adminAndMember();
-    expect(await (await ask(app, member, "NoTag")).json()).toMatchObject({ code: "invalidRiotId" });
+    for (const id of ["NoTag", `${"A".repeat(5_000)}#EUW`]) expect(await (await ask(app, member, id)).json()).toMatchObject({ code: "invalidRiotId" });
     for (let i = 0; i < 5; i++) expect((await ask(app, member, `Player${i}#EUW`)).status).toBe(201);
     expect(await (await ask(app, member, "Player5#EUW")).json()).toMatchObject({ code: "tooManyRequests" });
     // The admin adds accounts directly.
@@ -409,6 +528,15 @@ describe("permissions", () => {
     const seen = (await (await app.request("/api/accounts", { headers: { Cookie: joined.cookie } })).json()) as { puuid: string }[];
     expect(seen.map((a) => a.puuid)).toEqual(["puuid-1"]);
     expect(await me(app, joined.cookie)).toEqual(["requestFollow", "changeColor", "sync", "liveScout"]);
+
+    // An account taken from them is gone from the links they made with it.
+    const { token: older } = (await (await app.request("/api/invites", post({ puuids: ["puuid-1"] }, member))).json()) as { token: string };
+    expect((await app.request(`/api/users/${id}`, post({ puuids: ["other-1"] }, admin, "PATCH"))).status).toBe(204);
+    const listed = (await (await app.request("/api/invites", { headers: { Cookie: member } })).json()) as { puuids: string[] }[];
+    expect(listed.at(-1)?.puuids).toEqual([]);
+    const late = await accept(app, older, { username: "Fourth", password: "fourth pass" });
+    expect(late.response.status).toBe(201);
+    expect(await (await app.request("/api/accounts", { headers: { Cookie: late.cookie } })).json()).toEqual([]);
 
     // No longer allowed to invite: their unused links stop working.
     const later = ((await (await app.request("/api/invites", post({ puuids: [] }, member))).json()) as { token: string }).token;

@@ -44,6 +44,7 @@ export const env = {
   /** Creates the admin account on the first start (BASIC_AUTH_* is the name older deployments used). */
   adminUsername: (process.env.ADMIN_USERNAME || process.env.BASIC_AUTH_USER || "").trim(),
   adminPassword: process.env.ADMIN_PASSWORD || process.env.BASIC_AUTH_PASSWORD || "",
+  clientIpHeader: process.env.CLIENT_IP_HEADER?.trim().toLowerCase() ?? "",
   dataDir,
   dbPath: process.env.DB_PATH
     ? resolve(ROOT_DIR, process.env.DB_PATH)

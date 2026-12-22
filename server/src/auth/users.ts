@@ -107,12 +107,9 @@ export async function createFirstAdmin(db: Db, credentials: { username: string; 
 export async function verifyCredentials(db: Db, rawUsername: string, password: string): Promise<UserDto | null> {
   const user = db.select().from(users).where(eq(users.username, normalizeUsername(String(rawUsername ?? "")))).get();
   const candidate = typeof password === "string" && password.length <= MAX_PASSWORD_LENGTH ? password : "";
-  if (!user) {
-    decoy ??= hash(crypto.randomUUID());
-    await Bun.password.verify(candidate || "x", await decoy);
-    return null;
-  }
-  return candidate && (await Bun.password.verify(candidate, user.passwordHash)) ? toDto(user) : null;
+  // One verification whatever was sent: answering faster for a real username would tell that it exists.
+  const matches = await Bun.password.verify(candidate || "x", user ? user.passwordHash : await (decoy ??= hash(crypto.randomUUID())));
+  return user && candidate && matches ? toDto(user) : null;
 }
 
 const sha256 = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
@@ -205,8 +202,10 @@ export function findUser(db: Db, id: number) {
   return db.select().from(users).where(eq(users.id, id)).get() ?? null;
 }
 
+/** A reset link still waiting for this person stops working: whoever has it could undo the change. */
 export async function setPassword(db: Db, userId: number, password: string) {
   db.update(users).set({ passwordHash: await hash(checkPassword(password)) }).where(eq(users.id, userId)).run();
+  dropResetLinks(db, userId);
 }
 
 export function renameUser(db: Db, userId: number, rawUsername: string) {
@@ -226,12 +225,22 @@ const newToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).t
 
 type InviteRow = typeof invites.$inferSelect;
 
+/** What an invitation gives today: only accounts its author still sees, so access taken from them does not live on in their links. */
+function invitedPuuids(db: Db, row: InviteRow): string[] {
+  const puuids = JSON.parse(row.puuids) as string[];
+  // Links from before authors were kept: only the admin could make them.
+  if (!row.createdBy) return puuids;
+  const author = findUser(db, row.createdBy);
+  const seen = new Set(author ? visiblePuuids(db, toDto(author)) : []);
+  return puuids.filter((p) => seen.has(p));
+}
+
 function inviteDto(db: Db, row: InviteRow): InviteDto {
   return {
     id: row.id,
     kind: row.kind,
     username: row.userId ? (findUser(db, row.userId)?.username ?? null) : null,
-    puuids: JSON.parse(row.puuids) as string[],
+    puuids: invitedPuuids(db, row),
     invitedBy: row.createdBy ? (findUser(db, row.createdBy)?.username ?? null) : null,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
@@ -256,10 +265,14 @@ export function createInvite(db: Db, puuids: string[], createdBy: number): Invit
   return { invite: inviteDto(db, row), token };
 }
 
+function dropResetLinks(db: Db, userId: number) {
+  db.delete(invites).where(and(eq(invites.userId, userId), eq(invites.kind, "reset"))).run();
+}
+
 /** A new password link for a member; it replaces any earlier one for them. */
 export function createResetLink(db: Db, userId: number, createdBy: number): InviteLinkDto {
   dropExpiredLinks(db);
-  db.delete(invites).where(and(eq(invites.userId, userId), eq(invites.kind, "reset"))).run();
+  dropResetLinks(db, userId);
   const token = newToken();
   const now = Date.now();
   const row = db
@@ -320,6 +333,6 @@ export async function acceptLink(db: Db, token: string, input: { username?: stri
     return toDto(user);
   }
   const user = db.insert(users).values({ username: username!, passwordHash, role: "member", createdAt: Date.now() }).returning().get();
-  setShared(db, user.id, JSON.parse(claimed.puuids) as string[]);
+  setShared(db, user.id, invitedPuuids(db, claimed));
   return toDto(user);
 }

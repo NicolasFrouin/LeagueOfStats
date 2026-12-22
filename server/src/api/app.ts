@@ -1,13 +1,15 @@
-import type { ApiErrorBody } from "@los/shared";
+import { COMMUNITY_DRAGON, DATA_DRAGON, type ApiErrorBody } from "@los/shared";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
-import { existsSync } from "node:fs";
+import { secureHeaders } from "hono/secure-headers";
+import { existsSync, statSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { sessionUser } from "../auth/users.ts";
 import { UserError } from "../sync/engine.ts";
-import { COOKIE, createContext, DEMO_USER, refused, startSession, type Deps, type Env } from "./context.ts";
+import { COOKIE, createContext, DEMO_USER, https, refused, startSession, type Deps, type Env } from "./context.ts";
 import { accountRoutes } from "./routes/accounts.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { followRequestRoutes } from "./routes/followRequests.ts";
@@ -19,18 +21,59 @@ import { userRoutes } from "./routes/users.ts";
 const PUBLIC = new Set(["/health", "/auth/me", "/auth/login", "/auth/setup", "/auth/logout"]);
 const isPublic = (path: string) => PUBLIC.has(path) || /^\/auth\/invite\/[^/]+$/.test(path);
 
+/** Far more than any request of the UI, and nothing that could fill the memory. */
+const MAX_BODY = 256 * 1024;
+
+/**
+ * What the browser may do with our pages: run only our own scripts, load images only from us and Riot's art, and never
+ * show the app inside another site, where a click could be steered onto a button of ours.
+ */
+const HEADERS = secureHeaders({
+  contentSecurityPolicy: {
+    defaultSrc: ["'self'"],
+    imgSrc: ["'self'", "data:", DATA_DRAGON, COMMUNITY_DRAGON],
+    objectSrc: ["'none'"],
+    baseUri: ["'none'"],
+    formAction: ["'self'"],
+    frameAncestors: ["'self'"],
+  },
+  // The address of an invitation is a secret: other sites never get to see where a request came from.
+  referrerPolicy: "same-origin",
+  // Set below, only when the visitor came over https.
+  strictTransportSecurity: false,
+});
+
+/** An address that does not decode ("/%") is no file of ours. */
+function decoded(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return "/";
+  }
+}
+
 export function createApp(deps: Deps) {
   const { db, demo, webDist } = deps;
   const app = new Hono<Env>();
+  app.use("*", HEADERS);
+  app.use("*", async (c, next) => {
+    await next();
+    // Six months, for this name only: the domain's other sites decide for themselves.
+    if (https(c)) c.res.headers.set("Strict-Transport-Security", "max-age=15552000");
+  });
   app.use("/api/*", compress());
 
   const api = new Hono<Env>();
 
   // A form on another site cannot post here with the visitor's cookie (SameSite=Lax), and a script cannot either:
-  // any request that changes something must come from this origin.
+  // any request that changes something must come from this origin. Browsers say so themselves in Sec-Fetch-Site (over
+  // https); the Origin is checked too, for the others.
   api.use("*", async (c, next) => {
+    const reads = ["GET", "HEAD", "OPTIONS"].includes(c.req.method);
+    const site = c.req.header("sec-fetch-site");
+    if (!reads && site && site !== "same-origin" && site !== "none") return c.json(refused("Requests from another site are refused.", "forbidden"), 403);
     const origin = c.req.header("origin");
-    if (origin && !["GET", "HEAD", "OPTIONS"].includes(c.req.method)) {
+    if (!reads && origin) {
       const hosts = [c.req.header("x-forwarded-host"), c.req.header("host"), new URL(c.req.url).host].flatMap((h) => (h ? h.split(",").map((s) => s.trim()) : []));
       let host = "";
       try {
@@ -42,6 +85,8 @@ export function createApp(deps: Deps) {
     }
     await next();
   });
+
+  api.use("*", bodyLimit({ maxSize: MAX_BODY, onError: (c) => c.json({ error: "This request is too large." } satisfies ApiErrorBody, 413) }));
 
   api.use("*", async (c, next) => {
     if (demo) {
@@ -73,15 +118,16 @@ export function createApp(deps: Deps) {
   app.onError((error, c) => {
     if (error instanceof UserError) return c.json({ error: error.message, code: error.code, params: error.params } satisfies ApiErrorBody, 400);
     if (error instanceof HTTPException) return error.getResponse();
+    // The details are for the log: they can say things about the server that no visitor needs.
     console.error(error);
-    return c.json({ error: error.message }, 500);
+    return c.json({ error: "Something went wrong on the server." }, 500);
   });
 
   /** The built UI: real files when they exist, index.html for every other path (client-side routing). */
   function serveWeb(path: string) {
     const root = resolve(webDist);
-    const file = resolve(root, `.${decodeURIComponent(path)}`);
-    if (file.startsWith(root + sep) && existsSync(file) && Bun.file(file).size > 0 && !file.endsWith(sep)) {
+    const file = resolve(root, `.${decoded(path)}`);
+    if (file.startsWith(root + sep) && existsSync(file) && statSync(file).isFile()) {
       const immutable = file.includes(`${sep}assets${sep}`);
       return new Response(Bun.file(file), {
         headers: immutable ? { "Cache-Control": "public, max-age=31536000, immutable" } : {},

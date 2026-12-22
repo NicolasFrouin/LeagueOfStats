@@ -20,6 +20,8 @@ export interface Deps {
   pollIntervalSeconds: number;
   /** False when the admin comes from ADMIN_USERNAME / ADMIN_PASSWORD: then nobody may claim it from the browser. */
   setupAllowed?: boolean;
+  /** The header a CDN puts the visitor's address in, when there is one in front (CLIENT_IP_HEADER). */
+  clientIpHeader?: string;
   webDist: string;
 }
 
@@ -31,7 +33,11 @@ export const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin", perm
 
 export const refused = (error: string, code: ApiErrorBody["code"]): ApiErrorBody => ({ error, code });
 
-export const body = async <T,>(c: Context<Env>) => (await c.req.json().catch(() => ({}))) as Partial<T>;
+/** What was sent, or {} when it is not a JSON object. */
+export const body = async <T,>(c: Context<Env>) => {
+  const json: unknown = await c.req.json().catch(() => null);
+  return (json && typeof json === "object" ? json : {}) as Partial<T>;
+};
 
 export const admin = async (c: Context<Env>, next: Next) => {
   if (c.get("user").role !== "admin") return c.json(refused("Only the admin can do this.", "forbidden"), 403);
@@ -43,7 +49,7 @@ export const allowed = (permission: Permission) => async (c: Context<Env>, next:
   await next();
 };
 
-const https = (c: Context<Env>) =>
+export const https = (c: Context<Env>) =>
   c.req.header("x-forwarded-proto")?.split(",")[0]?.trim() === "https" || new URL(c.req.url).protocol === "https:";
 export const startSession = (c: Context<Env>, token: string) =>
   setCookie(c, COOKIE, token, { httpOnly: true, sameSite: "Lax", secure: https(c), path: "/", maxAge: SESSION_DAYS * 24 * 60 * 60 });

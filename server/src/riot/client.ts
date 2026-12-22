@@ -1,4 +1,4 @@
-import { accountRegion, PLATFORMS, type Platform } from "@los/shared";
+import { accountRegion, isPlatform, PLATFORMS, type Platform } from "@los/shared";
 import { parseLimitHeader, RateLimiter } from "./rateLimiter.ts";
 import type {
   AccountDto,
@@ -111,7 +111,7 @@ export class RiotClient {
       allow404: true,
     });
     const region = result?.region?.toLowerCase();
-    return region && region in PLATFORMS ? (region as Platform) : null;
+    return region && isPlatform(region) ? region : null;
   }
 
   async summoner(platform: Platform, puuid: string) {

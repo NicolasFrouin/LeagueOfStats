@@ -18,6 +18,8 @@ services:
       - POLL_INTERVAL_SECONDS=${POLL_INTERVAL_SECONDS:-120}
       - BACKFILL=${BACKFILL:-true}
       - BACKFILL_TIMELINES=${BACKFILL_TIMELINES:-true}
+      # Behind Cloudflare's proxy: cf-connecting-ip (see .env.example).
+      - CLIENT_IP_HEADER=${CLIENT_IP_HEADER:-}
     volumes:
       - leagueofstats-data:/data
     healthcheck:

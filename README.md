@@ -38,7 +38,9 @@ one port. To host it, see [Deploy on Coolify](#deploy-on-coolify).
 4. **Domain**: with a wildcard domain on the server, Coolify generates one. Otherwise, set it in the
    `leagueofstats` service's **Domains** field, ending with the container port:
    `https://stats.example.com:3000`.
-5. **Deploy**. The container turns healthy once `/api/health` answers; then open the domain, sign
+5. **Behind Cloudflare's proxy** (the orange cloud), also set `CLIENT_IP_HEADER` to `cf-connecting-ip`,
+   so that wrong sign-ins are counted per visitor and not per Cloudflare server.
+6. **Deploy**. The container turns healthy once `/api/health` answers; then open the domain, sign
    in as the admin, and add your accounts in **Settings**.
 
 The database lives in the `leagueofstats-data` volume (`/data/leagueofstats.sqlite`), which
@@ -187,8 +189,12 @@ username and password.
 
 Passwords are hashed with Argon2id. A session is a random token in an HttpOnly, SameSite=Lax cookie
 that lasts 30 days from the last visit; the database keeps only SHA-256 hashes of sessions and links. Ten wrong passwords
-for a username lock it for 15 minutes. A password change signs that person out of their other
-browsers. The demo needs no sign-in and cannot be changed; its first account is always in a made-up game, so the live scout has something to show.
+for a username lock it for 15 minutes, and thirty from one address block that address; whoever is
+already signed in stays so. A password change signs that person out of their other browsers and
+cancels a reset link still waiting. An invitation only ever gives the accounts its author still sees.
+The browser is told to run only the app's own scripts, to load images only from Riot's Data Dragon
+and CommunityDragon, and never to show the app inside another site: an image from a new host has to
+be allowed in `server/src/api/app.ts`. The demo needs no sign-in and cannot be changed; its first account is always in a made-up game, so the live scout has something to show.
 
 ## Display
 

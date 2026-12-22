@@ -37,6 +37,7 @@ const app = createApp({
   demo: env.demo,
   pollIntervalSeconds: env.pollIntervalSeconds,
   setupAllowed: !adminFromEnv,
+  clientIpHeader: env.clientIpHeader,
   webDist: env.webDist,
 });
 

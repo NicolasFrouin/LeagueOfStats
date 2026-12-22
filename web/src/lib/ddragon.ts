@@ -1,7 +1,7 @@
-import type { StaticDataDto } from "@los/shared";
+import { DATA_DRAGON, type StaticDataDto } from "@los/shared";
 import type { Messages } from "../i18n/en.tsx";
 
-const CDN = "https://ddragon.leagueoflegends.com/cdn";
+const CDN = `${DATA_DRAGON}/cdn`;
 
 export const MAP_IMAGE = `${CDN}/6.8.1/img/map/map11.png`;
 /** Summoner's Rift game coordinates, for placing positions on the minimap image. */

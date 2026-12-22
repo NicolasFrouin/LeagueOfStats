@@ -1,4 +1,4 @@
-import { isPlatform, PALETTE_COLORS, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
+import { isPlatform, PALETTE_COLORS, parseRiotId, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { accounts, mastery, masterySnapshots, matches, matchQueue, participants } from "../db/schema.ts";
@@ -322,8 +322,9 @@ export class SyncEngine {
 
   /** Tracks a Riot account and returns its puuid. With `reuse`, an account already tracked is returned instead of refused. */
   async addAccount(riotId: string, requested: Platform | "auto", { reuse = false } = {}) {
-    const [gameName, tagLine] = riotId.split("#").map((s) => s.trim());
-    if (!gameName || !tagLine) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
+    const parsed = parseRiotId(riotId);
+    if (!parsed) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
+    const { gameName, tagLine } = parsed;
 
     const lookupPlatform: Platform = requested === "auto" ? "euw1" : requested;
     const riotAccount = await this.riot.accountByRiotId(lookupPlatform, gameName, tagLine);

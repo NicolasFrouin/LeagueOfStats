@@ -1,4 +1,4 @@
-import { isPlatform, type CreateFollowRequest, type FollowRequestDto, type FollowRequestStatus, type Platform, type UserDto } from "@los/shared";
+import { isPlatform, parseRiotId, type CreateFollowRequest, type FollowRequestDto, type FollowRequestStatus, type Platform, type UserDto } from "@los/shared";
 import { and, desc, eq, gt, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { followRequests, userAccounts, users } from "../db/schema.ts";
@@ -43,10 +43,8 @@ export function pendingRequests(db: Db) {
 }
 
 export function createRequest(db: Db, user: UserDto, request: Partial<CreateFollowRequest>, now = Date.now()): FollowRequestDto {
-  const [gameName, tagLine] = String(request.riotId ?? "")
-    .split("#")
-    .map((s) => s.trim());
-  if (!gameName || !tagLine) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
+  const riotId = parseRiotId(request.riotId);
+  if (!riotId) throw new UserError("invalidRiotId", 'Use the full Riot ID, like "Name#EUW".');
   const platform = request.platform && isPlatform(request.platform) ? request.platform : "auto";
   const waiting = db
     .select({ n: sql<number>`count(*)` })
@@ -58,7 +56,7 @@ export function createRequest(db: Db, user: UserDto, request: Partial<CreateFoll
     .insert(followRequests)
     .values({
       userId: user.id,
-      riotId: `${gameName}#${tagLine}`,
+      riotId: `${riotId.gameName}#${riotId.tagLine}`,
       platform,
       message: String(request.message ?? "").trim().slice(0, MESSAGE_LENGTH),
       createdAt: now,

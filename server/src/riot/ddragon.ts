@@ -1,8 +1,7 @@
-import { DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
+import { DATA_DRAGON, DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const DDRAGON = "https://ddragon.leagueoflegends.com";
 const QUEUES_URL = "https://static.developer.riotgames.com/docs/lol/queues.json";
 const ONE_DAY = 24 * 60 * 60 * 1000;
 
@@ -57,8 +56,8 @@ interface DDragonSpell {
 }
 
 async function download(locale: string): Promise<StaticDataDto> {
-  const [version] = await getJson<string[]>(`${DDRAGON}/api/versions.json`);
-  const base = `${DDRAGON}/cdn/${version}/data/${locale}`;
+  const [version] = await getJson<string[]>(`${DATA_DRAGON}/api/versions.json`);
+  const base = `${DATA_DRAGON}/cdn/${version}/data/${locale}`;
   const [champions, items, runes, spells, queues] = await Promise.all([
     getJson<{ data: Record<string, DDragonChampion> }>(`${base}/champion.json`),
     getJson<{ data: Record<string, DDragonItem> }>(`${base}/item.json`),
@@ -165,7 +164,7 @@ export class StaticData {
     if (version) {
       const file = resolve(this.dir, `items-${version}-${locale}.json`);
       if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as ItemDetailsDto;
-      const response = await fetch(`${DDRAGON}/cdn/${version}/data/${locale}/item.json`);
+      const response = await fetch(`${DATA_DRAGON}/cdn/${version}/data/${locale}/item.json`);
       if (response.ok) {
         const details = itemDetails(version, (await response.json()) as { data: Record<string, DDragonItem> });
         writeFileSync(file, JSON.stringify(details));
@@ -186,7 +185,7 @@ export class StaticData {
     const cacheKey = `${data.version}-${locale}-${key}`;
     let set = this.championSets.get(cacheKey);
     if (!set) {
-      set = getJson<{ data: Record<string, DDragonChampionSpells> }>(`${DDRAGON}/cdn/${data.version}/data/${locale}/champion/${key}.json`)
+      set = getJson<{ data: Record<string, DDragonChampionSpells> }>(`${DATA_DRAGON}/cdn/${data.version}/data/${locale}/champion/${key}.json`)
         .then((json) => {
           const champion = json.data[key];
           const named = (s: { name: string; image: { full: string } }) => ({ name: s.name, image: s.image.full });
