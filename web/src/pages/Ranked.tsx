@@ -7,7 +7,7 @@ import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Seg
 import { rankName, useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useRanked, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
-import { inPeriod, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
+import { inPeriod, matchLink, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { dateTime, int, one, pct, timeAgo } from "../lib/format.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
@@ -115,7 +115,7 @@ export function Ranked() {
                 {(games.data ?? []).slice(0, 40).map((g) => (
                   <tr key={`${g.matchId}-${g.puuid}`} className="border-t border-line hover:bg-surface-2">
                     <td className="py-1.5 pl-4">
-                      <Link to={{ pathname: `/matches/${g.matchId}`, search }} className="flex items-center gap-2">
+                      <Link to={matchLink(g.matchId, g.puuid, search)} className="flex items-center gap-2">
                         <ChampionIcon id={g.championId} size={24} />
                         <span className="text-ink">{championName(statics, g.championId)}</span>
                         <span className="text-xs text-ink-3">{dateTime(g.start)}</span>

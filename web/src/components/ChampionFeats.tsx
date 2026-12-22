@@ -8,6 +8,7 @@ import { useT } from "../i18n/index.tsx";
 import type { Messages } from "../i18n/en.tsx";
 import { useChampionSpells, useStatic } from "../lib/api.ts";
 import { abilityIcon, championName, passiveIcon } from "../lib/ddragon.ts";
+import { matchLink } from "../lib/filters.ts";
 import { compact, date, int, one, pct, two } from "../lib/format.ts";
 import { GAME_ICONS, GameIcon } from "./gameIcons.tsx";
 import { ChampionIcon } from "./icons.tsx";
@@ -22,7 +23,7 @@ const average = (n: number) => (n >= 100 ? int(n) : n >= 1 ? one(n) : two(n));
 function BestGame({ best, search, children }: { best: NonNullable<FeatTotal["best"]>; search: string; children: ReactNode }) {
   const t = useT();
   return (
-    <Link to={{ pathname: `/matches/${best.matchId}`, search }} title={t.feats.openGame(date(best.start))} className="text-ink underline decoration-line underline-offset-2 hover:decoration-accent">
+    <Link to={matchLink(best.matchId, best.puuid, search)} title={t.feats.openGame(date(best.start))} className="text-ink underline decoration-line underline-offset-2 hover:decoration-accent">
       {children}
     </Link>
   );

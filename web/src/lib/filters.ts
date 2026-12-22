@@ -93,6 +93,8 @@ export function useFilters() {
             if (key === "champions" || key === "accounts") {
               const ids = value as (number | string)[];
               const name = key === "champions" ? "champion" : "account";
+              // Picking accounts on a match page shows one of them, not the player its link asked for.
+              if (key === "accounts") next.delete("player");
               if (ids.length) next.set(name, ids.join(","));
               else next.delete(name);
               continue;
@@ -123,7 +125,30 @@ export function useFilters() {
   );
 
   const apiQuery = useMemo(() => toApiQuery(filters), [filters]);
-  return { filters, set, apiQuery, search: params.toString() };
+  // Whose game a link opened (see matchLink): the match page's own business, so other links leave it behind.
+  const player = params.get("player");
+  const search = useMemo(() => {
+    const kept = new URLSearchParams(params);
+    kept.delete("player");
+    return kept.toString();
+  }, [params]);
+  return { filters, set, apiQuery, search, player };
+}
+
+/** A link to a game, seen from one player: several accounts may have played it. */
+export function matchLink(matchId: string, puuid: string, search: string) {
+  const params = new URLSearchParams(search);
+  params.set("player", puuid);
+  return { pathname: `/matches/${matchId}`, search: params.toString() };
+}
+
+/**
+ * The player a match page opens on: the one its link names, else the first of the filtered accounts in the game, else
+ * the first tracked account, else anyone.
+ */
+export function openingPlayer<P extends { puuid: string; color: string | null }>(participants: P[], player: string | null, accounts: string[]): P {
+  const tracked = participants.filter((p) => p.color !== null);
+  return participants.find((p) => p.puuid === player) ?? tracked.find((p) => accounts.includes(p.puuid)) ?? tracked[0] ?? participants[0];
 }
 
 export function toApiQuery(f: UiFilters, overrides: Partial<UiFilters> = {}): string {

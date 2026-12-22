@@ -11,7 +11,7 @@ import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Select, Spi
 import { ladderName, useT } from "../i18n/index.tsx";
 import { useAccounts, useChampionSpells, useGames, useItemGames, useRanked, useRecapGames, useStatic, useTeammates } from "../lib/api.ts";
 import { abilityIcon, championName } from "../lib/ddragon.ts";
-import { toApiQuery, useFilters } from "../lib/filters.ts";
+import { matchLink, toApiQuery, useFilters } from "../lib/filters.ts";
 import { clock, compact, date, hourOfDay, hours, int, kdaRatio, pct, span, weekdays } from "../lib/format.ts";
 import { itemSummary } from "../lib/items.ts";
 import { recap, recapExtras, yearEnd, yearsOf, yearStart, type RecapExtras, type RecordGame } from "../lib/recap.ts";
@@ -129,7 +129,7 @@ export function Recap() {
               const account = byPuuid.get(rec.row.puuid);
               return (
                 <li key={key}>
-                  <Link to={{ pathname: `/matches/${rec.row.matchId}`, search }} className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-surface-2">
+                  <Link to={matchLink(rec.row.matchId, rec.row.puuid, search)} className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-surface-2">
                     <ChampionIcon id={rec.row.championId} size={30} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-ink">{t.recap.record[key]}</span>

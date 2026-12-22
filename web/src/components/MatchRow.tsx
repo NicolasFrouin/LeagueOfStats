@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { useT } from "../i18n/index.tsx";
 import { useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
+import { matchLink } from "../lib/filters.ts";
 import { clock, dateTime, kdaRatio, one, pct, timeAgo } from "../lib/format.ts";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "./icons.tsx";
 import { AccountDot, Delta, Result } from "./ui.tsx";
@@ -21,7 +22,7 @@ export function MatchRow({ match: m, accounts, search }: { match: MatchListItem;
 
   return (
     <Link
-      to={{ pathname: `/matches/${m.matchId}`, search }}
+      to={matchLink(m.matchId, first.puuid, search)}
       className="group relative flex items-center gap-3 overflow-hidden rounded-xl border border-line bg-surface py-2.5 pr-3 pl-4 hover:bg-surface-2"
     >
       <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: m.remake || mixed ? "var(--axis)" : first.win ? "var(--good)" : "var(--bad)" }} />

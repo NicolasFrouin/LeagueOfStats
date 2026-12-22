@@ -1,7 +1,7 @@
 import type { ParticipantDetail } from "@los/shared";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { TooltipBox } from "../../charts/kit.tsx";
 import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
@@ -12,7 +12,7 @@ import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from
 import { useT } from "../../i18n/index.tsx";
 import { useMatch, useStatic } from "../../lib/api.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
-import { useFilters } from "../../lib/filters.ts";
+import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct } from "../../lib/format.ts";
 import { AllStats } from "./AllStats.tsx";
 import { MatchPings } from "./MatchPings.tsx";
@@ -23,19 +23,21 @@ import { SkillOrder } from "./SkillOrder.tsx";
 export function MatchDetail() {
   const t = useT();
   const { matchId = "" } = useParams();
-  const { search } = useFilters();
+  const { search, filters, player } = useFilters();
   const match = useMatch(matchId);
   const { data: statics } = useStatic();
   const tracked = match.data?.participants.filter((p) => p.color !== null) ?? [];
   const [focusId, setFocusId] = useState<number | null>(null);
   const [hoveredObjective, setHoveredObjective] = useState<number | null>(null);
   const [pinnedObjective, setPinnedObjective] = useState<number | null>(null);
+  // Picking an account in the sidebar takes over from the player clicked on the page.
+  useEffect(() => setFocusId(null), [matchId, player, filters.accounts]);
 
   if (match.isLoading) return <Spinner />;
   if (!match.data) return <EmptyState title={t.match.notFound}>{t.match.notFoundBody}</EmptyState>;
 
   const m = match.data;
-  const focus = m.participants.find((p) => p.participantId === focusId) ?? tracked[0] ?? m.participants[0];
+  const focus = m.participants.find((p) => p.participantId === focusId) ?? openingPlayer(m.participants, player, filters.accounts);
   const opponent = m.participants.find((p) => p.teamId !== focus.teamId && p.position && p.position === focus.position) ?? null;
   const teams = [...m.teams].sort((a, b) => (a.teamId === focus.teamId ? -1 : b.teamId === focus.teamId ? 1 : 0));
   const timeline = m.timeline;
