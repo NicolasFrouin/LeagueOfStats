@@ -1,3 +1,4 @@
+import type { ParticipantFeats } from "./feats.ts";
 import type { ItemKind } from "./items.ts";
 import type { HexBin } from "./map.ts";
 import type { ParticipantStatKey, Ping, Platform, QuestRole } from "./riot.ts";
@@ -137,14 +138,16 @@ export interface RuneGameDto {
   shards: number[];
 }
 
+/** Doubles, triples, quadras and pentas, as Riot counts them: a triple is also a double. */
+export type Multikills = [number, number, number, number];
+
 /**
  * End-of-game facts the recap adds up, read from match-v5 when the game is extracted. A field is missing when Riot
  * did not send it for that game (pings before 2023, challenges in some modes).
  */
 export interface ParticipantExtras {
   pings?: Partial<Record<Ping, number>>;
-  /** Doubles, triples, quadras and pentas. */
-  multikills?: [number, number, number, number];
+  multikills?: Multikills;
   killingSprees?: number;
   /** Damage to champions: physical, magic, true. */
   damageByType?: [number, number, number];
@@ -288,6 +291,8 @@ export interface MatchPlayerRow extends GameRow {
   spells: [number, number];
   keystone: number;
   subStyle: number;
+  /** Null when Riot did not send the counts. */
+  multikills: Multikills | null;
 }
 
 /** One game, once, even when several tracked accounts played it. */
@@ -348,6 +353,10 @@ export interface ParticipantDetail {
   color: string | null;
   /** End-of-game stats from the raw game; a stat Riot did not send yet (older games) is missing. */
   stats: Partial<Record<ParticipantStatKey, number>>;
+  /** Null when Riot did not send the counts. */
+  multikills: Multikills | null;
+  /** Riot's challenge counts, and the damage by ability around this player's kills and deaths. */
+  feats: ParticipantFeats;
 }
 
 export interface TeamDetail {

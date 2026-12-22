@@ -83,7 +83,8 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
   const rows = ids.length
     ? (db.$client
         .query(
-          `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level
+          `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level,
+             json_extract(p.extras, '$.multikills') AS multikills
            ${GAME_FROM} WHERE ${where.sql} AND p.match_id IN (${inIds}) ORDER BY m.game_start DESC, p.participant_id`,
         )
         .all(...where.params, ...ids) as Row[])
@@ -109,6 +110,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
       spells: [r.spell1, r.spell2],
       keystone: r.keystone,
       subStyle: r.sub_style,
+      multikills: r.multikills ? JSON.parse(r.multikills) : null,
     }));
     const first = players[0];
     return {

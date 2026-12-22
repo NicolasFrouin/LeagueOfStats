@@ -1,4 +1,4 @@
-import { DAMAGE_SOURCES } from "@los/shared";
+import { DAMAGE_SOURCES, deathSources, type DamageSource } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import type { TimelineEventDto, VictimDamageDto } from "../riot/types.ts";
 import { participant } from "../test/fixtures.ts";
@@ -101,5 +101,24 @@ describe("featsOf", () => {
     const p = participant(1, { challenges: { killsNearEnemyTurret: 2, effectiveHealAndShielding: 1234.56, saveAllyFromDeath: 0 }, largestKillingSpree: 5, championTransform: 0 });
     expect(featsOf(p, undefined)).toEqual({ counts: { towerDives: 2, healShield: 1235, alliesSaved: 0, killingSpree: 5 } });
     expect(featsOf(participant(1, { championTransform: 2 }), undefined)).toEqual({ form: 2 });
+  });
+});
+
+describe("deathSources", () => {
+  const index = (source: DamageSource) => DAMAGE_SOURCES.indexOf(source);
+
+  test("merges the same enemy's ability over several deaths and puts the biggest first", () => {
+    expect(deathSources([[7, index("q"), 100], [0, index("tower"), 150], [7, index("q"), 80], [8, index("q"), 20]])).toEqual({
+      total: 350,
+      sources: [
+        { championId: 7, source: "q", damage: 180 },
+        { championId: 0, source: "tower", damage: 150 },
+        { championId: 8, source: "q", damage: 20 },
+      ],
+    });
+  });
+
+  test("counts items and runes in the total only, and stops at the limit", () => {
+    expect(deathSources([[7, index("other"), 500], [7, index("e"), 30], [7, index("r"), 20]], 1)).toEqual({ total: 550, sources: [{ championId: 7, source: "e", damage: 30 }] });
   });
 });

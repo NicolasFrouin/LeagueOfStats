@@ -12,6 +12,7 @@ import { matchLink } from "../lib/filters.ts";
 import { compact, date, int, one, pct, two } from "../lib/format.ts";
 import { GAME_ICONS, GameIcon } from "./gameIcons.tsx";
 import { ChampionIcon } from "./icons.tsx";
+import { MultikillTiles } from "./Multikills.tsx";
 import { Card, CardHeader, EmptyState, Segmented } from "./ui.tsx";
 
 const ABILITIES: readonly DamageSource[] = ["q", "w", "e", "r"];
@@ -32,7 +33,6 @@ function BestGame({ best, search, children }: { best: NonNullable<FeatTotal["bes
 /** Multikills, then every feat that happened at least once: total, average and best game. */
 export function FeatsCard({ data, search }: { data: ChampionFeatsDto; search: string }) {
   const t = useT();
-  const multikills = [t.recap.doubles, t.recap.triples, t.recap.quadras, t.recap.pentas];
   const rows = FEATS.flatMap((feat) => {
     const sum = data.feats[feat];
     return sum?.best ? [{ feat, sum, best: sum.best }] : [];
@@ -40,19 +40,15 @@ export function FeatsCard({ data, search }: { data: ChampionFeatsDto; search: st
   return (
     <Card className="pb-2">
       <CardHeader title={t.feats.title} subtitle={t.feats.subtitle} />
-      <dl className="grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
-        {multikills.map((label, i) => {
+      <MultikillTiles>
+        {(i) => {
           const m = data.multikills[i];
-          return (
-            <div key={label} className="bg-surface px-4 py-2">
-              <dt className="text-xs text-ink-2">{label}</dt>
-              <dd className="tnum text-lg font-semibold text-ink">{m.best ? <BestGame best={m.best} search={search}>{int(m.total)}</BestGame> : int(0)}</dd>
-              <dd className="tnum text-xs text-ink-3">{m.total ? (m.total >= m.games ? t.feats.perGame(one(m.total / m.games)) : t.feats.oneEvery(int(Math.round(m.games / m.total)))) : " "}</dd>
-            </div>
-          );
-        })}
-      </dl>
-      <p className="px-4 pt-1.5 text-xs text-ink-3">{t.feats.nested}</p>
+          return {
+            value: m.best ? <BestGame best={m.best} search={search}>{int(m.total)}</BestGame> : int(0),
+            sub: m.total ? (m.total >= m.games ? t.feats.perGame(one(m.total / m.games)) : t.feats.oneEvery(int(Math.round(m.games / m.total)))) : "\u00a0",
+          };
+        }}
+      </MultikillTiles>
       {data.forms.length > 0 && (
         <p className="tnum px-4 pt-2 text-sm text-ink-2">
           {data.forms.map((f) => t.feats.form(t.feats.forms[f.form], f.games, pct(f.wins / f.games))).join(" · ")}
@@ -119,13 +115,26 @@ function SourceIcon({ source, spells, size = 22 }: { source: DamageSource; spell
   );
 }
 
-/** The share of each of the champion's sources in the damage dealt to those they killed (or helped kill). */
-export function KillDamageCard({ championId, data, stale }: { championId: number; data: ChampionFeatsDto; stale?: boolean }) {
+/**
+ * The share of each of the champion's sources in the damage dealt to those they killed (or helped kill).
+ * `game` words it for one player's single game, whose kills and assists tell "none" from "none detailed".
+ */
+export function KillDamageCard({
+  championId,
+  data,
+  stale,
+  game,
+}: {
+  championId: number;
+  data: Pick<ChampionFeatsDto, "kills" | "assists" | "casts">;
+  stale?: boolean;
+  game?: { name: string; kills: number; assists: number };
+}) {
   const t = useT();
   const spells = useChampionSpells(championId).data;
-  const [scope, setScope] = useState<"kills" | "takedowns">("kills");
+  const [scope, setScope] = useState<"kills" | "takedowns">(game && !data.kills.n && data.assists.n ? "takedowns" : "kills");
   const n = data.kills.n + (scope === "takedowns" ? data.assists.n : 0);
-  const damage = data.kills.damage.map((v, i) => v + (scope === "takedowns" ? data.assists.damage[i] : 0));
+  const damage = CHAMPION_SOURCES.map((_, i) => (data.kills.damage[i] ?? 0) + (scope === "takedowns" ? (data.assists.damage[i] ?? 0) : 0));
   const total = damage.reduce((a, b) => a + b, 0);
   const casts = (source: DamageSource) => {
     const slot = ABILITIES.indexOf(source);
@@ -134,10 +143,15 @@ export function KillDamageCard({ championId, data, stale }: { championId: number
   const rows = CHAMPION_SOURCES.map((source, i) => ({ source, damage: damage[i], casts: casts(source) }))
     .filter((r) => r.damage > 0)
     .sort((a, b) => b.damage - a.damage);
+  const casted = game ? int : average;
+  const text = game
+    ? { title: t.match.killsTitle(game.name), kills: t.match.killsSubtitle(n), takedowns: t.match.takedownsSubtitle(n), casts: t.match.casts, castsColumn: t.match.castsColumn }
+    : { title: t.feats.killsTitle, kills: t.feats.killsSubtitle(int(n)), takedowns: t.feats.takedownsSubtitle(int(n)), casts: t.feats.casts, castsColumn: t.feats.castsPerGame };
+  const nothing = game && !game.kills && (scope === "kills" || !game.assists);
   return (
     <ChartCard
-      title={t.feats.killsTitle}
-      subtitle={scope === "kills" ? t.feats.killsSubtitle(int(n)) : t.feats.takedownsSubtitle(int(n))}
+      title={text.title}
+      subtitle={n ? text[scope] : undefined}
       stale={stale}
       actions={
         <Segmented
@@ -151,8 +165,8 @@ export function KillDamageCard({ championId, data, stale }: { championId: number
         />
       }
       table={{
-        columns: [t.feats.source, t.common.damage, t.feats.share, t.feats.castsPerGame],
-        rows: rows.map((r) => [sourceName(t, r.source, spells), int(r.damage), pct(r.damage / total), r.casts === null ? "–" : average(r.casts)]),
+        columns: [t.feats.source, t.common.damage, t.feats.share, text.castsColumn],
+        rows: rows.map((r) => [sourceName(t, r.source, spells), int(r.damage), pct(r.damage / total), r.casts === null ? "–" : casted(r.casts)]),
       }}
     >
       {rows.length ? (
@@ -168,11 +182,11 @@ export function KillDamageCard({ championId, data, stale }: { championId: number
             ),
             value: r.damage,
             display: pct(r.damage / total),
-            detail: r.casts === null ? undefined : t.feats.casts(average(r.casts)),
+            detail: r.casts === null ? undefined : text.casts(casted(r.casts)),
           }))}
         />
       ) : (
-        <EmptyState title={t.feats.noDamage}>{t.feats.noDamageBody}</EmptyState>
+        <EmptyState title={!nothing ? t.feats.noDamage : scope === "kills" ? t.match.noKills : t.match.noTakedowns}>{game ? undefined : t.feats.noDamageBody}</EmptyState>
       )}
     </ChartCard>
   );
@@ -200,15 +214,14 @@ function DeathSourceLabel({ championId, source }: { championId: number; source: 
 }
 
 /** The enemy abilities, attacks and towers that dealt the most before this champion's deaths. */
-export function DeathDamageCard({ data, stale }: { data: ChampionFeatsDto; stale?: boolean }) {
+export function DeathDamageCard({ deaths, stale, game }: { deaths: ChampionFeatsDto["deaths"]; stale?: boolean; game?: { name: string; deaths: number } }) {
   const t = useT();
   const { data: statics } = useStatic();
-  const { deaths } = data;
   const who = (championId: number) => (championId ? championName(statics, championId) : "");
   return (
     <ChartCard
-      title={t.feats.deathsTitle}
-      subtitle={t.feats.deathsSubtitle(int(deaths.n))}
+      title={game ? t.match.deathsTitle(game.name) : t.feats.deathsTitle}
+      subtitle={!deaths.n ? undefined : game ? t.match.deathsSubtitle(deaths.n) : t.feats.deathsSubtitle(int(deaths.n))}
       stale={stale}
       table={{
         columns: [t.common.champion, t.feats.source, t.common.damage, t.feats.share],
@@ -228,7 +241,7 @@ export function DeathDamageCard({ data, stale }: { data: ChampionFeatsDto; stale
           }))}
         />
       ) : (
-        <EmptyState title={t.feats.noDamage}>{t.feats.noDamageBody}</EmptyState>
+        <EmptyState title={game && !game.deaths ? t.match.noDeaths : t.feats.noDamage}>{game ? undefined : t.feats.noDamageBody}</EmptyState>
       )}
     </ChartCard>
   );

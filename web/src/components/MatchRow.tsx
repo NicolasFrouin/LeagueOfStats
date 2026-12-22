@@ -8,6 +8,7 @@ import { championName, queueName } from "../lib/ddragon.ts";
 import { matchLink } from "../lib/filters.ts";
 import { clock, dateTime, kdaRatio, one, pct, timeAgo } from "../lib/format.ts";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "./icons.tsx";
+import { MultikillBadge } from "./Multikills.tsx";
 import { AccountDot, Delta, Result } from "./ui.tsx";
 
 /** One game, once: when tracked accounts played it together, each gets its own line in the same row. */
@@ -115,6 +116,7 @@ function PlayerLine({
           {p.kills} / <span className="text-bad-text">{p.deaths}</span> / {p.assists}
         </div>
         <div className="truncate text-xs text-ink-2">{t.matches.kdaShort(kdaRatio(p.kills, p.deaths, p.assists), pct(p.kp))}</div>
+        <MultikillBadge counts={p.multikills} className="mt-1" />
       </div>
 
       <div className="hidden w-24 shrink-0 text-xs text-ink-2 sm:block">

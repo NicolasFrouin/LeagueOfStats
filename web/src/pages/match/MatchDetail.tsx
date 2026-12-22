@@ -7,6 +7,7 @@ import { TooltipBox } from "../../charts/kit.tsx";
 import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
 import { DamageByTypeChart, GoldDiffChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
+import { MultikillBadge } from "../../components/Multikills.tsx";
 import { RunePage } from "../../components/runes.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
@@ -15,6 +16,7 @@ import { championName, queueName } from "../../lib/ddragon.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct } from "../../lib/format.ts";
 import { AllStats } from "./AllStats.tsx";
+import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
 import { MatchPings } from "./MatchPings.tsx";
 import { objectiveLabel, Objectives } from "./Objectives.tsx";
 import { Scoreboard, TEAM_OBJECTIVES } from "./Scoreboard.tsx";
@@ -98,6 +100,7 @@ export function MatchDetail() {
             <div className="flex items-center gap-3">
               <span className="text-lg font-semibold">{championName(statics, focus.championId)}</span>
               <Result win={focus.win} remake={m.remake} />
+              <MultikillBadge counts={focus.multikills} />
             </div>
             <div className="text-sm text-ink-2">
               {queueName(t, statics, m.queueId, m.gameMode)} · {dateTime(m.start)} · {clock(m.duration)} · {t.match.patch(m.patch)}
@@ -163,6 +166,8 @@ export function MatchDetail() {
       {timeline && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="min-w-0 space-y-4">
+            <GameFeats players={players} focus={focus} onFocus={setFocusId} />
+            <GameDeaths focus={focus} />
             <Card>
               <CardHeader title={t.match.build(name(focus))} subtitle={t.match.buildSubtitle} />
               <div className="flex flex-wrap gap-x-4 gap-y-3 px-4 pb-4">
@@ -201,6 +206,7 @@ export function MatchDetail() {
             />
           </div>
           <div className="min-w-0 space-y-4">
+            <GameKills focus={focus} />
             {onRift ? (
               <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
             ) : (
@@ -212,6 +218,7 @@ export function MatchDetail() {
           </div>
         </div>
       )}
+      {!timeline && <GameFeats players={players} focus={focus} onFocus={setFocusId} />}
       {!timeline && hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
 
       <MatchPings players={players} focus={focus} onFocus={setFocusId} />

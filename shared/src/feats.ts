@@ -68,3 +68,22 @@ export interface ChampionFeatsDto {
   /** Kayn only. */
   forms: { form: 1 | 2; games: number; wins: number }[];
 }
+
+/**
+ * What hurt the most before the deaths, from every ParticipantFeats.deaths entry given, merged by enemy and source.
+ * "Items and runes of Ahri" says little, so those only count in the total: the list is about abilities and attacks.
+ */
+export function deathSources(damage: Iterable<[number, number, number]>, limit = 10): Pick<ChampionFeatsDto["deaths"], "total" | "sources"> {
+  let total = 0;
+  const merged = new Map<string, { championId: number; source: DamageSource; damage: number }>();
+  for (const [championId, index, amount] of damage) {
+    total += amount;
+    const source = DAMAGE_SOURCES[index];
+    if (source === "other") continue;
+    const key = `${championId}:${index}`;
+    const sum = merged.get(key) ?? { championId, source, damage: 0 };
+    sum.damage += amount;
+    merged.set(key, sum);
+  }
+  return { total, sources: [...merged.values()].sort((a, b) => b.damage - a.damage).slice(0, limit) };
+}

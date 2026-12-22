@@ -1,9 +1,6 @@
-import { CHAMPION_SOURCES, DAMAGE_SOURCES, FEATS, type ChampionFeatsDto, type FeatTotal, type ParticipantExtras, type ParticipantFeats } from "@los/shared";
+import { CHAMPION_SOURCES, deathSources, FEATS, type ChampionFeatsDto, type FeatTotal, type ParticipantExtras, type ParticipantFeats } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { whereSql, type Filters } from "../filters.ts";
-
-/** How many of the things that hurt the most are listed. */
-const DEATH_SOURCES = 10;
 
 /**
  * The feats of the filtered games, added up here so the page gets totals, averages and best games without every game:
@@ -25,7 +22,7 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
   const casts = { games: 0, total: [0, 0, 0, 0] };
   const kills = { n: 0, damage: zeros() };
   const assists = { n: 0, damage: zeros() };
-  const deaths = { n: 0, total: 0, sources: new Map<string, number>() };
+  const deaths = { n: 0, damage: [] as [number, number, number][] };
   const forms = new Map<1 | 2, { games: number; wins: number }>();
 
   for (const row of rows) {
@@ -53,11 +50,7 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
     }
     if (game.deaths) {
       deaths.n += game.deaths.n;
-      for (const [championId, source, amount] of game.deaths.damage) {
-        deaths.total += amount;
-        const key = `${championId}:${source}`;
-        deaths.sources.set(key, (deaths.sources.get(key) ?? 0) + amount);
-      }
+      deaths.damage.push(...game.deaths.damage);
     }
     if (game.form) {
       const form = forms.get(game.form) ?? { games: 0, wins: 0 };
@@ -65,7 +58,6 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
     }
   }
 
-  const other = DAMAGE_SOURCES.indexOf("other");
   return {
     games: rows.length,
     multikills,
@@ -73,17 +65,7 @@ export function championFeats(db: Db, f: Filters): ChampionFeatsDto {
     casts,
     kills,
     assists,
-    deaths: {
-      n: deaths.n,
-      total: deaths.total,
-      // "Items and runes of Ahri" says little: the list is about abilities and attacks.
-      sources: [...deaths.sources]
-        .map(([key, damage]) => ({ key: key.split(":").map(Number), damage }))
-        .filter((s) => s.key[1] !== other)
-        .sort((a, b) => b.damage - a.damage)
-        .slice(0, DEATH_SOURCES)
-        .map((s) => ({ championId: s.key[0], source: DAMAGE_SOURCES[s.key[1]], damage: s.damage })),
-    },
+    deaths: { n: deaths.n, ...deathSources(deaths.damage) },
     forms: [...forms].map(([form, r]) => ({ form, ...r })).sort((a, b) => b.games - a.games),
   };
 }

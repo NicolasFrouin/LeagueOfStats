@@ -2,6 +2,7 @@ import type { ParticipantDetail, Position, TeamDetail } from "@los/shared";
 import clsx from "clsx";
 import { GAME_ICONS, GameIcon, type GameIconName } from "../../components/gameIcons.tsx";
 import { ChampionIcon, ItemIcon, QuestSlot, RuneIcon, SpellIcon } from "../../components/icons.tsx";
+import { MultikillBadge } from "../../components/Multikills.tsx";
 import { AccountDot, Card, Result } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useStatic } from "../../lib/api.ts";
@@ -71,21 +72,23 @@ export function Scoreboard({
       </div>
       <div className="overflow-x-auto">
         {/* Fixed column widths, the same in both teams' tables, so their columns line up. */}
-        <table className="w-full min-w-[1080px] table-fixed text-sm">
+        <table className="w-full min-w-[1120px] table-fixed text-sm">
           <colgroup>
             <col />
             <col className="w-20" />
-            <col className="w-20" />
-            <col className="w-52" />
+            <col className="w-24" />
+            <col className="w-16" />
+            <col className="w-48" />
             <col className="w-16" />
             <col className="w-16" />
             <col className="w-20" />
-            <col className="w-[272px]" />
+            <col className="w-[248px]" />
           </colgroup>
           <thead className="text-xs text-ink-2">
             <tr>
               <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
               <th className="text-right font-medium">{t.common.kda}</th>
+              <th className="pl-4 text-left font-medium">{t.multikills.column}</th>
               <th className="text-right font-medium">{t.common.cs}</th>
               <th className="pl-6 text-left font-medium">{t.match.damageToChampions}</th>
               <th className="text-right font-medium">{t.common.gold}</th>
@@ -112,10 +115,11 @@ export function Scoreboard({
                       <RuneIcon id={p.subStyle} size={15} />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 truncate font-medium text-ink">
+                      <div className="flex items-center gap-1.5 font-medium text-ink">
                         <AccountDot color={p.color} />
-                        {p.gameName}
-                        <span className="font-normal text-ink-3">#{p.tagLine}</span>
+                        <span className="truncate" title={`${p.gameName}#${p.tagLine}`}>
+                          {p.gameName} <span className="font-normal text-ink-3">#{p.tagLine}</span>
+                        </span>
                       </div>
                       <div className="text-xs text-ink-2">
                         {championName(statics, p.championId)}
@@ -129,6 +133,9 @@ export function Scoreboard({
                     {p.kills}/{p.deaths}/{p.assists}
                   </div>
                   <div className="text-xs text-ink-2">{kdaRatio(p.kills, p.deaths, p.assists)}</div>
+                </td>
+                <td className="pl-4">
+                  <MultikillBadge counts={p.multikills} short />
                 </td>
                 <td className="text-right">
                   <div className="text-ink">{p.cs}</div>

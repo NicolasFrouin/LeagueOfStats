@@ -88,7 +88,10 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Matches** and **match detail**: scoreboard (with each team's towers, dragons, grubs, heralds and
   barons as icons), team gold lead, you against your lane opponent,
   build order, skill order, rune page, pings (the player's by type, and every player's total), objectives (each tower and inhibitor by name; point at one to see it
-  on the map), kill map, damage by type, and every end-of-game stat of the ten players. Pointing
+  on the map), kill map, damage by type, and every end-of-game stat of the ten players. A badge
+  gives each player's biggest multikill in the game, in the list too. The player shown also has
+  their feats in that game beside the best player's, what their kills were made of, and what
+  killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
 - **Champions**: sortable stats per champion; each champion has its own page with lane matchups and,
   in the spirit of the Eternals (which Riot's API does not give), its feats: multikills, solo kills,

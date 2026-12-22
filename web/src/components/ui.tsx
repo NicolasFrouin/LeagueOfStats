@@ -106,8 +106,8 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Badge({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={clsx("inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs text-ink-2", className)}>{children}</span>;
+export function Badge({ children, className, strong }: { children: ReactNode; className?: string; strong?: boolean }) {
+  return <span className={clsx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs", strong ? "bg-accent font-semibold text-white" : "bg-surface-2 text-ink-2", className)}>{children}</span>;
 }
 
 /** Status is never color alone: an icon and a word ride with it. */

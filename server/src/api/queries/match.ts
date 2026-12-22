@@ -1,4 +1,4 @@
-import { PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantStatKey, type QuestRole } from "@los/shared";
+import { PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantExtras, type ParticipantFeats, type ParticipantStatKey, type QuestRole } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { timelineDetail } from "../../ingest/extract.ts";
 import { unpack } from "../../ingest/store.ts";
@@ -48,6 +48,8 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     questAt: p.quest_at ?? null,
     color: colors.get(p.puuid) ?? null,
     stats: statsOf(raw.get(p.participant_id)),
+    multikills: (JSON.parse(p.extras) as ParticipantExtras).multikills ?? null,
+    feats: JSON.parse(p.feats) as ParticipantFeats,
   }));
 
   const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));

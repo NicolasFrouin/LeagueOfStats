@@ -113,6 +113,21 @@ describe("matchDetail", () => {
     expect(stats).not.toHaveProperty("notAStat");
     expect(stats).not.toHaveProperty("trueDamageTaken");
   });
+
+  test("gives each player's multikills and feats, and none for a player Riot sent none for", () => {
+    const db = openDb(":memory:");
+    const players = Array.from({ length: 10 }, (_, i) => participant(i + 1));
+    Object.assign(players[0], { doubleKills: 2, tripleKills: 1, quadraKills: 0, pentaKills: 0, challenges: { soloKills: 3 } });
+    delete (players[1] as Partial<(typeof players)[number]>).doubleKills;
+    storeMatch(db, match({}, players));
+    const [first, second] = matchDetail(db, "EUW1_1", new Map())!.participants;
+    expect(first.multikills).toEqual([2, 1, 0, 0]);
+    expect(first.feats.counts).toMatchObject({ soloKills: 3 });
+    expect(second.multikills).toBeNull();
+    // The list says the same for the tracked players' rows.
+    const rows = matchList(db, parseFilters({}, ["puuid-1", "puuid-2"]), 20, 0).items[0].players;
+    expect(rows.map((r) => r.multikills)).toEqual([[2, 1, 0, 0], null]);
+  });
 });
 
 describe("queue filters", () => {

@@ -107,7 +107,7 @@ export function ChampionDetail() {
               <FeatsCard data={feats.data} search={search} />
               <div className="space-y-4">
                 <KillDamageCard championId={id} data={feats.data} stale={feats.isPlaceholderData} />
-                <DeathDamageCard data={feats.data} stale={feats.isPlaceholderData} />
+                <DeathDamageCard deaths={feats.data.deaths} stale={feats.isPlaceholderData} />
               </div>
             </div>
           )}

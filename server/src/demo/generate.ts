@@ -547,7 +547,8 @@ async function main() {
       Object.assign(p.challenges!, featStats({ minutes: minutesPlayed, role: roleOf.get(p.participantId) ?? "", kills: p.kills, assists: p.assists, multi: p.largestMultiKill, aram }));
       p.championTransform = p.championName === "Kayn" && minutesPlayed > 12 ? (featRand() < 0.6 ? 1 : 2) : 0;
       if (p.largestMultiKill === 5) p.pentaKills = 1;
-      p.doubleKills = p.largestMultiKill >= 2 ? int(1, 3) : 0;
+      // The biggest one is also a double; any other needs two more kills.
+      p.doubleKills = p.largestMultiKill >= 2 ? Math.min(int(1, 3), 1 + Math.floor((p.kills - p.largestMultiKill) / 2)) : 0;
       p.tripleKills = p.largestMultiKill >= 3 ? 1 : 0;
       p.quadraKills = p.largestMultiKill >= 4 ? 1 : 0;
     }

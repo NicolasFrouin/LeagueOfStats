@@ -346,6 +346,19 @@ export const en = {
     fact: "Quest",
   },
 
+  /** A game's multikills, from doubles to pentas. */
+  multikills: {
+    column: "Multikill",
+    names: ["Double kill", "Triple kill", "Quadra kill", "Penta kill"],
+    short: ["Double", "Triple", "Quadra", "Penta"],
+    count: [
+      (n: number) => count(n, "double kill", "double kills"),
+      (n: number) => count(n, "triple kill", "triple kills"),
+      (n: number) => count(n, "quadra kill", "quadra kills"),
+      (n: number) => count(n, "penta kill", "penta kills"),
+    ],
+  },
+
   matches: {
     title: "Matches",
     subtitle: (n: number) => `${count(n, "game", "games")} in this slice`,
@@ -401,6 +414,21 @@ export const en = {
       `${count(total, "ping", "pings")} in this game, ${rank === 1 ? "the most of all ten players" : `${rank === 2 ? "2nd" : rank === 3 ? "3rd" : `${rank}th`} of ten players`}`,
     pingsByPlayer: "Every player",
     noPings: (name: string) => `${name} did not ping in this game`,
+    feats: (name: string) => `${name}'s feats`,
+    featsSubtitle: "What Riot counted in this game, next to the best player's count",
+    thisGame: "This game",
+    gameBest: "Game's best",
+    noFeats: "No other feats in this game",
+    killsTitle: (name: string) => `How ${name} killed`,
+    killsSubtitle: (n: number) => `Their damage to the champion killed, over ${count(n, "kill", "kills")}`,
+    takedownsSubtitle: (n: number) => `Their damage to the champion killed, over ${count(n, "kill or assist", "kills and assists")}`,
+    casts: (n: string) => `${n} casts`,
+    castsColumn: "Casts",
+    noKills: "No kills in this game",
+    noTakedowns: "No kills or assists in this game",
+    deathsTitle: (name: string) => `What killed ${name}`,
+    deathsSubtitle: (n: number) => `Damage taken in the fight before dying, over ${count(n, "death", "deaths")}; items and runes left out`,
+    noDeaths: "No deaths in this game",
     /** What a team took, for the icons beside the scoreboard ("3 dragons"). */
     teamObjectives: {
       tower: (n: number) => count(n, "tower", "towers"),
@@ -482,7 +510,7 @@ export const en = {
       soloKills: "Solo kills",
       outnumberedKills: "Kills while outnumbered",
       towerDives: "Kills near an enemy tower",
-      underTowerKills: "Kills under your tower",
+      underTowerKills: "Kills under own tower",
       oneSpellMultikills: "Multikills with a single spell",
       flashMultikills: "Multikills after flashing in",
       skillshotsHit: "Skillshots hit",
