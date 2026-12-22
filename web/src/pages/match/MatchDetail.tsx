@@ -1,0 +1,244 @@
+import type { ParticipantDetail } from "@los/shared";
+import clsx from "clsx";
+import { ArrowLeft } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { TooltipBox } from "../../charts/kit.tsx";
+import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
+import { DamageByTypeChart, GoldDiffChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
+import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
+import { RunePage } from "../../components/runes.tsx";
+import { AccountDot, Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../../components/ui.tsx";
+import { useT } from "../../i18n/index.tsx";
+import { useMatch, useStatic } from "../../lib/api.ts";
+import { championName, queueName } from "../../lib/ddragon.ts";
+import { useFilters } from "../../lib/filters.ts";
+import { clock, compact, dateTime, int, kdaRatio, one, pct } from "../../lib/format.ts";
+import { AllStats } from "./AllStats.tsx";
+import { MatchPings } from "./MatchPings.tsx";
+import { objectiveLabel, Objectives } from "./Objectives.tsx";
+import { Scoreboard, TEAM_OBJECTIVES } from "./Scoreboard.tsx";
+import { SkillOrder } from "./SkillOrder.tsx";
+
+export function MatchDetail() {
+  const t = useT();
+  const { matchId = "" } = useParams();
+  const { search } = useFilters();
+  const match = useMatch(matchId);
+  const { data: statics } = useStatic();
+  const tracked = match.data?.participants.filter((p) => p.color !== null) ?? [];
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const [hoveredObjective, setHoveredObjective] = useState<number | null>(null);
+  const [pinnedObjective, setPinnedObjective] = useState<number | null>(null);
+
+  if (match.isLoading) return <Spinner />;
+  if (!match.data) return <EmptyState title={t.match.notFound}>{t.match.notFoundBody}</EmptyState>;
+
+  const m = match.data;
+  const focus = m.participants.find((p) => p.participantId === focusId) ?? tracked[0] ?? m.participants[0];
+  const opponent = m.participants.find((p) => p.teamId !== focus.teamId && p.position && p.position === focus.position) ?? null;
+  const teams = [...m.teams].sort((a, b) => (a.teamId === focus.teamId ? -1 : b.teamId === focus.teamId ? 1 : 0));
+  const timeline = m.timeline;
+  const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
+  const onRift = m.gameMode === "CLASSIC";
+  // Focus team first, everywhere players are listed.
+  const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
+
+  const shown = timeline?.objectives[hoveredObjective ?? pinnedObjective ?? -1];
+  const highlight: MapHighlight | null =
+    shown && shown.x !== null && shown.y !== null
+      ? { x: shown.x, y: shown.y, label: `${objectiveLabel(t, shown)} · ${clock(shown.t / 1000)}`, ally: shown.teamId === focus.teamId }
+      : null;
+
+  const damageRows: DamageRow[] = players.map((p, i) => ({
+    key: String(p.participantId),
+    name: `${name(p)} · ${championName(statics, p.championId)}`,
+    label: (
+      <span className="flex min-w-0 items-center gap-2">
+        <ChampionIcon id={p.championId} size={20} />
+        <span className="truncate">{name(p)}</span>
+      </span>
+    ),
+    focus: p.participantId === focus.participantId,
+    newTeam: i > 0 && p.teamId !== players[i - 1].teamId,
+    dealt: [p.stats.physicalDamageDealtToChampions ?? 0, p.stats.magicDamageDealtToChampions ?? 0, p.stats.trueDamageDealtToChampions ?? 0],
+    taken: [p.stats.physicalDamageTaken ?? 0, p.stats.magicDamageTaken ?? 0, p.stats.trueDamageTaken ?? 0],
+  }));
+  const hasDamageTypes = damageRows.some((r) => r.dealt.some((v) => v > 0));
+
+  const mapPoints: MapPoint[] = (timeline?.kills ?? []).flatMap((k, i) => {
+    const kind = k.killer === focus.participantId ? "kill" : k.victim === focus.participantId ? "death" : null;
+    if (!kind) return [];
+    const other = m.participants.find((p) => p.participantId === (kind === "kill" ? k.victim : k.killer));
+    const label =
+      kind === "kill" ? t.match.killed(other ? championName(statics, other.championId) : "?") : t.match.killedBy(other ? championName(statics, other.championId) : t.match.towerOrMonster);
+    return [
+      {
+        key: String(i),
+        x: k.x,
+        y: k.y,
+        kind,
+        tooltip: <TooltipBox title={mapTime(k.t)} rows={[{ key: "k", label, value: kind === "kill" ? t.common.kill : t.common.death }]} />,
+      },
+    ];
+  });
+
+  return (
+    <div className="space-y-4">
+      <Link to={{ pathname: "/matches", search }} className="inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
+        <ArrowLeft size={15} /> {t.nav.matches}
+      </Link>
+
+      <Card className="px-5 py-4">
+        <div className="flex flex-wrap items-center gap-5">
+          <ChampionIcon id={focus.championId} size={56} className="rounded-xl" />
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="text-lg font-semibold">{championName(statics, focus.championId)}</span>
+              <Result win={focus.win} remake={m.remake} />
+            </div>
+            <div className="text-sm text-ink-2">
+              {queueName(t, statics, m.queueId, m.gameMode)} · {dateTime(m.start)} · {clock(m.duration)} · {t.match.patch(m.patch)}
+            </div>
+          </div>
+          <div className="ml-auto flex flex-wrap gap-6 text-sm">
+            <Fact label={t.common.kda} value={`${focus.kills} / ${focus.deaths} / ${focus.assists}`} sub={t.match.ratio(kdaRatio(focus.kills, focus.deaths, focus.assists))} />
+            <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
+            <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
+            <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+            {focus.questDone !== null && (
+              <Fact
+                label={t.quest.fact}
+                value={focus.questDone ? (focus.questAt !== null ? clock(focus.questAt / 1000) : t.quest.done) : t.quest.notDone}
+                sub={questGap(t, focus.questAt, opponent?.questAt ?? null)}
+              />
+            )}
+            {m.lpDeltas[focus.puuid] !== undefined && <Fact label={t.common.lp} value={<Delta value={m.lpDeltas[focus.puuid]} />} />}
+          </div>
+        </div>
+        {tracked.length > 1 && (
+          <div className="mt-3 flex gap-2 border-t border-line pt-3 text-sm">
+            {tracked.map((p) => (
+              <button key={p.participantId} onClick={() => setFocusId(p.participantId)} className={clsx("flex items-center gap-1.5 rounded-lg px-2 py-1", p === focus ? "bg-surface-3" : "text-ink-2 hover:bg-surface-2")}>
+                <AccountDot color={p.color} />
+                {p.gameName}
+              </button>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {timeline ? (
+        <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+          <GoldDiffChart points={timeline.goldDiff} team={focus.teamId} />
+          <LaneChart
+            me={timeline.frames[focus.participantId] ?? []}
+            opponent={opponent ? (timeline.frames[opponent.participantId] ?? null) : null}
+            meLabel={championName(statics, focus.championId)}
+            opponentLabel={opponent ? championName(statics, opponent.championId) : ""}
+          />
+        </div>
+      ) : (
+        <Card>
+          <EmptyState title={t.match.noTimeline}>{t.match.noTimelineBody}</EmptyState>
+        </Card>
+      )}
+
+      {teams.map((team) => (
+        <Scoreboard
+          key={team.teamId}
+          team={team}
+          players={m.participants.filter((p) => p.teamId === team.teamId)}
+          objectives={TEAM_OBJECTIVES.filter(([key]) => teams.some((x) => x.objectives[key] > 0))}
+          focus={focus}
+          onFocus={setFocusId}
+          patch={m.patch}
+          duration={m.duration}
+          remake={m.remake}
+        />
+      ))}
+
+      {timeline && (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="min-w-0 space-y-4">
+            <Card>
+              <CardHeader title={t.match.build(name(focus))} subtitle={t.match.buildSubtitle} />
+              <div className="flex flex-wrap gap-x-4 gap-y-3 px-4 pb-4">
+                {groupByMinute(timeline.builds[focus.participantId] ?? []).map(([minute, items]) => (
+                  <div key={minute}>
+                    <div className="mb-1 text-[11px] text-ink-3">{minute}'</div>
+                    <div className="flex gap-0.5">
+                      {items.map((b, i) => (
+                        <span key={i} className={clsx("relative", b.sold && "opacity-40")}>
+                          <ItemIcon id={b.itemId} patch={m.patch} size={28} />
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+            <SkillOrder skills={timeline.skills[focus.participantId] ?? []} />
+            {focus.keystone > 0 && (
+              <Card>
+                <CardHeader title={t.runes.of(name(focus))} />
+                <div className="px-4 pb-4">
+                  <RunePage primaryStyle={focus.primaryStyle} subStyle={focus.subStyle} runes={focus.runes} shards={focus.shards} />
+                </div>
+              </Card>
+            )}
+            <Objectives
+              objectives={timeline.objectives}
+              focusTeam={focus.teamId}
+              participants={m.participants}
+              mappable={onRift}
+              active={hoveredObjective ?? pinnedObjective}
+              pinned={pinnedObjective}
+              onHover={setHoveredObjective}
+              onPin={setPinnedObjective}
+            />
+          </div>
+          <div className="min-w-0 space-y-4">
+            {onRift ? (
+              <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
+            ) : (
+              <Card>
+                <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
+              </Card>
+            )}
+            {hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
+          </div>
+        </div>
+      )}
+      {!timeline && hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
+
+      <MatchPings players={players} focus={focus} onFocus={setFocusId} />
+      <AllStats players={players} focus={focus} onFocus={setFocusId} />
+    </div>
+  );
+}
+
+/** "1:20 before the lane opponent", when both completed their quest. */
+function questGap(t: ReturnType<typeof useT>, mine: number | null, theirs: number | null) {
+  if (mine === null || theirs === null) return undefined;
+  return t.quest.vsOpponent(clock(Math.abs(mine - theirs) / 1000), mine <= theirs);
+}
+
+function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+  return (
+    <div>
+      <div className="text-xs text-ink-2">{label}</div>
+      <div className="tnum font-semibold">{value}</div>
+      {sub && <div className="text-xs text-ink-3">{sub}</div>}
+    </div>
+  );
+}
+
+function groupByMinute(builds: { t: number; itemId: number; sold: boolean }[]) {
+  const groups = new Map<number, typeof builds>();
+  for (const b of builds) {
+    const minute = Math.floor(b.t / 60_000);
+    groups.set(minute, [...(groups.get(minute) ?? []), b]);
+  }
+  return [...groups.entries()];
+}

@@ -17,7 +17,7 @@ import { LiveScout } from "./pages/LiveScout.tsx";
 import { Recap } from "./pages/Recap.tsx";
 import { Runes } from "./pages/Runes.tsx";
 import { MapPage } from "./pages/MapPage.tsx";
-import { MatchDetail } from "./pages/MatchDetail.tsx";
+import { MatchDetail } from "./pages/match/MatchDetail.tsx";
 import { Matches } from "./pages/Matches.tsx";
 import { Ranked } from "./pages/Ranked.tsx";
 import { Settings } from "./pages/settings/Settings.tsx";
