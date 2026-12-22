@@ -2,7 +2,7 @@ import { ArrowLeft, Filter, FilterX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useParams } from "react-router";
 import { ChartCard } from "../charts/kit.tsx";
-import { MapPlot, mapTime } from "../charts/match.tsx";
+import { MapPlot, mapTime } from "../charts/map.tsx";
 import { TooltipBox } from "../charts/kit.tsx";
 import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/ChampionFeats.tsx";

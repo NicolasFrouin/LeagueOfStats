@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { TooltipBox } from "../charts/kit.tsx";
-import { MapPlot, mapTime } from "../charts/match.tsx";
+import { MapPlot, mapTime } from "../charts/map.tsx";
 import { Card, EmptyState, PageTitle, Spinner } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useMap, useStatic } from "../lib/api.ts";
