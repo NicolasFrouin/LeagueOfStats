@@ -247,7 +247,6 @@ function FilterBar() {
   const { filters, set } = useFilters();
   // The recap picks a year instead.
   const { pathname } = useLocation();
-  const accounts = useAccounts();
 
   return (
     <div className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">

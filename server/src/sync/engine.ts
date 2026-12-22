@@ -1,5 +1,5 @@
 import { isPlatform, PALETTE_COLORS, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { accounts, mastery, masterySnapshots, matches, matchQueue, participants } from "../db/schema.ts";
 import { storeMatch } from "../ingest/store.ts";

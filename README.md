@@ -204,8 +204,12 @@ server/   Bun + Hono + Drizzle on SQLite
   src/riot/     Riot client with a per-host rate limiter, Data Dragon cache
   src/sync/     the poll loop (live game, new games, rank, mastery) and the fetch worker (queue, backfill)
   src/ingest/   raw JSON -> stats tables
-  src/api/      the JSON API the UI reads
+  src/api/      the JSON API the UI reads: app.ts (what runs on every request), context.ts (the guards),
+                routes/ (one file per area) and queries/ (one per subject)
 web/      React + Vite + Tailwind + Recharts
+  src/pages/    one file per page; match/ and settings/ have one per section or tab
+  src/charts/   the charts and the map
+  src/lib/      API hooks, filters, and the statistics worked out in the browser
 ```
 
 The raw match and timeline JSON is the source of truth. To compute something new from games you
