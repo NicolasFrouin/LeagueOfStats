@@ -129,6 +129,7 @@ export function Dashboard() {
             >
               {view.roles.length ? (
                 <BarList
+                  labels="short"
                   rows={POSITIONS.map((p) => view.roles.find((r) => r.key === p))
                     .filter((r) => !!r)
                     .map((r) => ({
