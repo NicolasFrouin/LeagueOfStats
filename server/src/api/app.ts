@@ -66,7 +66,7 @@ import type { RiotClient } from "../riot/client.ts";
 import type { StaticData } from "../riot/ddragon.ts";
 import { UserError, type SyncEngine } from "../sync/engine.ts";
 import { parseFilters } from "./filters.ts";
-import * as q from "./queries.ts";
+import * as q from "./queries/index.ts";
 
 interface Deps {
   db: Db;

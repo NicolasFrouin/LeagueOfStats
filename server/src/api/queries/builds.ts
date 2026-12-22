@@ -1,0 +1,67 @@
+import type { ItemGameDto, RuneGameDto } from "@los/shared";
+import type { Db } from "../../db/client.ts";
+import { whereSql, type Filters } from "../filters.ts";
+import type { Row } from "./rows.ts";
+
+/**
+ * The item stats' games, newest first. Arena is left out: its items and shop work differently. `keep` picks the
+ * purchases worth sending (the caller knows which items are finished).
+ */
+export function itemGames(db: Db, f: Filters, keep: (itemId: number, t: number) => boolean): ItemGameDto[] {
+  const where = whereSql(f);
+  const scope = `FROM participants p JOIN matches m ON m.match_id = p.match_id WHERE ${where.sql} AND m.game_mode != 'CHERRY'`;
+  const rows = db.$client
+    .query(
+      `SELECT p.match_id, p.participant_id, p.puuid, p.champion_id, p.win, p.items, m.game_start, m.game_duration,
+              m.timeline_raw IS NOT NULL AS has_timeline
+       ${scope} ORDER BY m.game_start DESC`,
+    )
+    .all(...where.params) as Row[];
+  const buys = new Map<string, [number, number][]>();
+  const events = db.$client
+    .query(
+      `SELECT b.match_id, b.participant_id, b.item_id, b.t
+       FROM item_buys b JOIN participants p ON p.match_id = b.match_id AND p.participant_id = b.participant_id
+       JOIN matches m ON m.match_id = p.match_id
+       WHERE ${where.sql} AND m.game_mode != 'CHERRY' ORDER BY b.t`,
+    )
+    .all(...where.params) as Row[];
+  for (const e of events) {
+    if (!keep(e.item_id, e.t)) continue;
+    const key = `${e.match_id}:${e.participant_id}`;
+    buys.set(key, [...(buys.get(key) ?? []), [e.item_id, Math.round(e.t / 1000)]]);
+  }
+  return rows.map((r) => ({
+    matchId: r.match_id,
+    puuid: r.puuid,
+    championId: r.champion_id,
+    win: !!r.win,
+    start: r.game_start,
+    duration: r.game_duration,
+    items: JSON.parse(r.items),
+    buys: r.has_timeline ? (buys.get(`${r.match_id}:${r.participant_id}`) ?? []) : null,
+  }));
+}
+
+/** Runes of the tracked players' games, newest first; Arena has augments instead and is left out. */
+export function runeGames(db: Db, f: Filters): RuneGameDto[] {
+  const where = whereSql(f);
+  const rows = db.$client
+    .query(
+      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.keystone, p.primary_style, p.sub_style, p.runes, p.shards
+       FROM participants p JOIN matches m ON m.match_id = p.match_id
+       WHERE ${where.sql} AND m.game_mode != 'CHERRY' AND p.keystone > 0 ORDER BY m.game_start DESC`,
+    )
+    .all(...where.params) as Row[];
+  return rows.map((r) => ({
+    matchId: r.match_id,
+    puuid: r.puuid,
+    championId: r.champion_id,
+    win: !!r.win,
+    keystone: r.keystone,
+    primaryStyle: r.primary_style,
+    subStyle: r.sub_style,
+    runes: JSON.parse(r.runes),
+    shards: JSON.parse(r.shards ?? "[]"),
+  }));
+}

@@ -1,6 +1,6 @@
 import { itemKind } from "@los/shared";
 import { describe, expect, test } from "bun:test";
-import { itemGames, matchDetail, runeGames } from "../api/queries.ts";
+import { itemGames, matchDetail, runeGames } from "../api/queries/index.ts";
 import { parseFilters } from "../api/filters.ts";
 import { openDb } from "../db/client.ts";
 import type { TimelineEventDto } from "../riot/types.ts";

@@ -5,7 +5,7 @@ import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
-import { championFeats, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries.ts";
+import { championFeats, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries/index.ts";
 
 /** Players 1 and 2 are tracked; game 1 they play together, game 2 only player 1. Player 3 is a friend in both. */
 function setup() {

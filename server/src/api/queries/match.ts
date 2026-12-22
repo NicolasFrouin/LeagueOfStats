@@ -1,0 +1,99 @@
+import { PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantStatKey, type QuestRole } from "@los/shared";
+import type { Db } from "../../db/client.ts";
+import { timelineDetail } from "../../ingest/extract.ts";
+import { unpack } from "../../ingest/store.ts";
+import { lpDeltas } from "../../ranked.ts";
+import type { MatchDto, ParticipantDto, TimelineDto } from "../../riot/types.ts";
+import type { Row } from "./rows.ts";
+
+export function matchDetail(db: Db, matchId: string, colors: Map<string, string>): MatchDetailDto | null {
+  const m = db.$client.query("SELECT * FROM matches WHERE match_id = ?").get(matchId) as Row | null;
+  if (!m) return null;
+  const ps = db.$client.query("SELECT * FROM participants WHERE match_id = ? ORDER BY participant_id").all(matchId) as Row[];
+  const ts = db.$client.query("SELECT * FROM teams WHERE match_id = ? ORDER BY team_id").all(matchId) as Row[];
+  const raw = new Map(unpack<MatchDto>(m.raw).info.participants.map((p) => [p.participantId, p]));
+
+  const participants: ParticipantDetail[] = ps.map((p) => ({
+    participantId: p.participant_id,
+    puuid: p.puuid,
+    gameName: p.game_name,
+    tagLine: p.tag_line,
+    teamId: p.team_id,
+    win: !!p.win,
+    championId: p.champion_id,
+    champLevel: p.champ_level,
+    position: p.position,
+    kills: p.kills,
+    deaths: p.deaths,
+    assists: p.assists,
+    cs: p.cs,
+    gold: p.gold,
+    damage: p.damage,
+    damageTaken: p.damage_taken,
+    vision: p.vision,
+    wardsPlaced: p.wards_placed,
+    wardsKilled: p.wards_killed,
+    controlWards: p.control_wards,
+    kp: p.kp,
+    items: JSON.parse(p.items),
+    spells: [p.spell1, p.spell2],
+    keystone: p.keystone,
+    primaryStyle: p.primary_style,
+    subStyle: p.sub_style,
+    runes: JSON.parse(p.runes),
+    shards: JSON.parse(p.shards ?? "[]"),
+    roleBoundItem: p.role_bound_item ?? 0,
+    questRole: (p.quest_role as QuestRole | null) ?? null,
+    questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
+    questAt: p.quest_at ?? null,
+    color: colors.get(p.puuid) ?? null,
+    stats: statsOf(raw.get(p.participant_id)),
+  }));
+
+  const teamOf = new Map(participants.map((p) => [p.participantId, p.teamId]));
+  const tracked = participants.filter((p) => p.color !== null).map((p) => p.puuid);
+  const deltas = lpDeltas(db, tracked);
+
+  return {
+    matchId,
+    queueId: m.queue_id,
+    gameMode: m.game_mode,
+    start: m.game_start,
+    duration: m.game_duration,
+    patch: m.patch,
+    gameVersion: m.game_version,
+    remake: !!m.is_remake,
+    teams: ts.map((t) => ({
+      teamId: t.team_id,
+      win: !!t.win,
+      bans: JSON.parse(t.bans),
+      objectives: {
+        baron: t.baron,
+        dragon: t.dragon,
+        riftHerald: t.rift_herald,
+        horde: t.horde,
+        atakhan: t.atakhan,
+        tower: t.tower,
+        inhibitor: t.inhibitor,
+        champion: t.champion,
+      },
+    })),
+    participants,
+    timeline: m.timeline_raw ? timelineDetail(unpack<TimelineDto>(m.timeline_raw), teamOf) : null,
+    lpDeltas: Object.fromEntries(tracked.flatMap((puuid) => {
+      const delta = deltas.get(`${puuid}:${matchId}`);
+      return delta === undefined ? [] : [[puuid, delta]];
+    })),
+  };
+}
+
+/** The listed end-of-game stats of one player; older games may lack some. */
+function statsOf(p: ParticipantDto | undefined): Partial<Record<ParticipantStatKey, number>> {
+  const stats: Partial<Record<ParticipantStatKey, number>> = {};
+  if (!p) return stats;
+  for (const key of PARTICIPANT_STAT_KEYS) {
+    const value = p[key];
+    if (typeof value === "number" && Number.isFinite(value)) stats[key] = value;
+  }
+  return stats;
+}
