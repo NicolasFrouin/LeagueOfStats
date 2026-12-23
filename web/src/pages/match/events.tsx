@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { GameIcon, objectiveIcon } from "../../components/gameIcons.tsx";
 import { ChampionIcon } from "../../components/icons.tsx";
 import { useT } from "../../i18n/index.tsx";
-import { buildingIcon, minionIcon, type BuildingSpot } from "../../lib/gameMaps.ts";
+import { buildingIcon, MAP_INK, minionIcon, type BuildingSpot } from "../../lib/gameMaps.ts";
 
 /** Under the minute whose gold reading comes next, and done by the shown player's team or not. */
 type Told<T> = T & { key: string; minute: number; ally: boolean };
@@ -13,8 +13,6 @@ export type GameObjective = Told<TimelineObjective>;
 
 export const isBuilding = (o: TimelineObjective) => o.type.endsWith("_BUILDING");
 export const teamColor = (ally: boolean) => (ally ? "var(--div-pos)" : "var(--div-neg)");
-/** What is drawn on the client's map, or with its icons: they are made for its dark background, in both themes. */
-export const MAP_INK = "#010a13";
 
 /** Dragons by their element ("Infernal Drake"), buildings by lane and tier ("Bot outer tower"), the rest by type. */
 export function objectiveLabel(t: ReturnType<typeof useT>, o: Pick<TimelineObjective, "type" | "subType" | "lane" | "tower">) {

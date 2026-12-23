@@ -10,9 +10,9 @@ import { ChampionIcon } from "../../components/icons.tsx";
 import { Segmented } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { clock } from "../../lib/format.ts";
-import { buildingAt, buildingIcon, onMap, type BuildingSpot, type GameMap } from "../../lib/gameMaps.ts";
+import { buildingAt, buildingIcon, MAP_INK, onMap, type BuildingSpot, type GameMap } from "../../lib/gameMaps.ts";
 import { markScale, reveal } from "../../lib/mapView.ts";
-import { Fight, isBuilding, Killer, MAP_INK, objectiveLabel, teamColor, type GameKill, type GameObjective } from "./events.tsx";
+import { Fight, isBuilding, Killer, objectiveLabel, teamColor, type GameKill, type GameObjective } from "./events.tsx";
 
 /**
  * The game's kills or fallen buildings on the client's map: all of them, or what had happened by the minute shown, with

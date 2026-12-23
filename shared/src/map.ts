@@ -1,8 +1,8 @@
 /** Riot's number for the map; ARAM and Arena have their own. */
 export const SUMMONERS_RIFT = 11;
 
-/** Summoner's Rift in game units, as the minimap image covers it. */
-export const MAP_BOUNDS = { minX: -120, minY: -120, maxX: 14870, maxY: 14980 };
+/** Summoner's Rift in game units, as the client's map image covers it (the limits are those of the client's own code). */
+export const MAP_BOUNDS = { minX: 0, minY: 0, maxX: 14820, maxY: 14881 };
 /** The map is drawn on a square this many units wide; its zones are measured in the same units. */
 export const MAP_SIZE = 512;
 /** Zone hexagons, center to corner, in map units. */
@@ -38,7 +38,8 @@ function roundAxial(fq: number, fr: number): [number, number] {
   const ds = Math.abs(s - fs);
   if (dq > dr && dq > ds) q = -r - s;
   else if (dr > ds) r = -q - s;
-  return [q, r];
+  // Math.round gives -0 just under zero, which the database does not have.
+  return [q + 0, r + 0];
 }
 
 /** Fractional axial coordinates of a point, before rounding to its hexagon. */

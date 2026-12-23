@@ -1,7 +1,10 @@
-import { COMMUNITY_DRAGON, SUMMONERS_RIFT } from "@los/shared";
+import { COMMUNITY_DRAGON, MAP_BOUNDS, SUMMONERS_RIFT } from "@los/shared";
 
 /** The client's match history art: its dark maps, and the buildings in each side's color. */
 const CLIENT = `${COMMUNITY_DRAGON}/16.24/plugins/rcp-fe-lol-match-history/global/default`;
+
+/** What is drawn on these maps, or with the client's icons: they are made for a dark background, in both themes. */
+export const MAP_INK = "#010a13";
 
 /** A tower or an inhibitor where it stands. Riot's positions move by a few units from one patch to another. */
 export interface BuildingSpot {
@@ -28,8 +31,8 @@ const side = (team: number, spots: Spots): BuildingSpot[] => spots.map(([lane, t
 export const GAME_MAPS: Partial<Record<number, GameMap>> = {
   [SUMMONERS_RIFT]: {
     image: `${CLIENT}/map11.png`,
-    min: { x: 0, y: 0 },
-    max: { x: 14820, y: 14881 },
+    min: { x: MAP_BOUNDS.minX, y: MAP_BOUNDS.minY },
+    max: { x: MAP_BOUNDS.maxX, y: MAP_BOUNDS.maxY },
     buildings: [
       ...side(100, [
         ["TOP_LANE", "OUTER_TURRET", 981, 10441],

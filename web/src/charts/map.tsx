@@ -1,9 +1,9 @@
-import { MAP_BOUNDS, MAP_HEX_RADIUS, MAP_SIZE, toMapPixels, type HexBin } from "@los/shared";
+import { MAP_BOUNDS, MAP_HEX_RADIUS, MAP_SIZE, SUMMONERS_RIFT, toMapPixels, type HexBin } from "@los/shared";
 import { useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
-import { MAP_IMAGE } from "../lib/ddragon.ts";
 import { clock, int, pct } from "../lib/format.ts";
+import { GAME_MAPS, MAP_INK } from "../lib/gameMaps.ts";
 import { hexbin, hexPath } from "../lib/hexbin.ts";
 import { markScale } from "../lib/mapView.ts";
 import { ChartCard, LegendItem, TooltipBox, useHoverTip } from "./kit.tsx";
@@ -33,6 +33,9 @@ function storedView(): "zones" | "points" | null {
 /** A zone's color counts this many extra kills and deaths each, so a lone kill is no pattern: it stays near gray. */
 const PRIOR = 3;
 
+/** As many kills as deaths: a gray that steps back on the client's map, dark in both themes. */
+const EVEN = "#606060";
+
 /**
  * Share of kills in a zone, from the deaths orange through gray to the kills blue (the colors of the points), full at
  * 25 % and 75 %.
@@ -40,13 +43,13 @@ const PRIOR = 3;
 function zoneColor(kills: number, deaths: number) {
   const share = (kills + PRIOR) / (kills + deaths + 2 * PRIOR);
   const t = Math.max(-1, Math.min(1, (share - 0.5) / 0.25));
-  return `color-mix(in oklab, var(${t >= 0 ? "--s1" : "--s2"}) ${Math.round(Math.abs(t) * 100)}%, var(--div-mid))`;
+  return `color-mix(in oklab, var(${t >= 0 ? "--s1" : "--s2"}) ${Math.round(Math.abs(t) * 100)}%, ${EVEN})`;
 }
 
 /**
- * Kills and deaths on the Summoner's Rift minimap: grouped in hexagonal zones (size for how many, color for the share of
- * kills), or one mark per event (blue dots, orange crosses). The zones and totals come from the server when it counted
- * more events than `points` holds (the newest ones); otherwise they are grouped here from the points.
+ * Kills and deaths on the client's map of Summoner's Rift: grouped in hexagonal zones (size for how many, color for the
+ * share of kills), or one mark per event (blue dots, orange crosses). The zones and totals come from the server when it
+ * counted more events than `points` holds (the newest ones); otherwise they are grouped here from the points.
  */
 export function MapPlot({
   points,
@@ -159,7 +162,7 @@ export function MapPlot({
             {show === "both" ? (
               <span className="inline-flex items-center gap-1.5">
                 {t.charts.moreDeaths}
-                <span className="h-2 w-16 rounded-full" style={{ background: "linear-gradient(90deg, var(--s2), var(--div-mid), var(--s1))" }} aria-hidden />
+                <span className="h-2 w-16 rounded-full" style={{ background: `linear-gradient(90deg, var(--s2), ${EVEN}, var(--s1))` }} aria-hidden />
                 {t.charts.moreKills}
               </span>
             ) : (
@@ -198,8 +201,9 @@ export function MapPlot({
     >
       <div className="mx-auto w-full max-w-[520px] px-2">
         <MapFrame zoom={zoom} label={title ?? t.charts.mapTitle}>
-          <svg viewBox={`${zoom.view.x * size} ${zoom.view.y * size} ${size / zoom.view.z} ${size / zoom.view.z}`} className="block w-full" role="img" aria-label={title ?? t.charts.mapTitle}>
-            <image href={MAP_IMAGE} width={size} height={size} opacity={0.55} />
+          <svg viewBox={`${zoom.view.x * size} ${zoom.view.y * size} ${size / zoom.view.z} ${size / zoom.view.z}`} className="block w-full" style={{ background: MAP_INK }} role="img" aria-label={title ?? t.charts.mapTitle}>
+            {/* Dimmed, so that its gold lines stay behind the marks. */}
+            <image href={GAME_MAPS[SUMMONERS_RIFT]!.image} width={size} height={size} preserveAspectRatio="none" opacity={0.65} />
             {view === "zones"
               ? zones.map((z) => {
                   const total = z.kills + z.deaths;
@@ -210,9 +214,9 @@ export function MapPlot({
                       <path
                         d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
                         fill={fill}
-                        stroke="var(--surface)"
+                        stroke={MAP_INK}
                         strokeWidth={1.5}
-                        opacity={0.6 + 0.35 * Math.sqrt(total / maxZone)}
+                        opacity={0.85 + 0.15 * Math.sqrt(total / maxZone)}
                       />
                     </g>
                   );
@@ -228,12 +232,12 @@ export function MapPlot({
                   return p.kind === "kill" ? (
                     <g key={p.key} {...handlers} transform={place}>
                       <circle r={12} fill="transparent" />
-                      <circle r={dense ? 3.5 : 5} fill="var(--s1)" stroke="var(--surface)" strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
+                      <circle r={dense ? 3.5 : 5} fill="var(--s1)" stroke={MAP_INK} strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
                     </g>
                   ) : (
                     <g key={p.key} {...handlers} transform={place} opacity={dense ? 0.75 : 1}>
                       <circle r={12} fill="transparent" />
-                      <path d={cross} stroke="var(--surface)" strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
+                      <path d={cross} stroke={MAP_INK} strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
                       <path d={cross} stroke="var(--s2)" strokeWidth={dense ? 2 : 2.5} strokeLinecap="round" />
                     </g>
                   );

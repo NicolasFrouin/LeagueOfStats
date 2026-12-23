@@ -3,10 +3,6 @@ import type { Messages } from "../i18n/en.tsx";
 
 const CDN = `${DATA_DRAGON}/cdn`;
 
-export const MAP_IMAGE = `${CDN}/6.8.1/img/map/map11.png`;
-/** Summoner's Rift game coordinates, for placing positions on the minimap image. */
-export const MAP_BOUNDS = { minX: -120, minY: -120, maxX: 14870, maxY: 14980 };
-
 export function championName(data: StaticDataDto | undefined, id: number | null | undefined) {
   if (!id) return "?";
   return data?.champions[id]?.name ?? `#${id}`;

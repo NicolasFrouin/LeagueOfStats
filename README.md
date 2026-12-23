@@ -72,7 +72,7 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
 | Data Dragon | Champion, ability, item, rune and spell names and icons |
-| CommunityDragon | Game art: ping, objective and scuttle crab icons, loaded by the browser from a pinned patch |
+| CommunityDragon | Game art: the maps, and the ping, objective and scuttle crab icons, loaded by the browser from a pinned patch |
 
 Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
 LP per game is only shown when two snapshots bracket exactly that game; it is never guessed.
