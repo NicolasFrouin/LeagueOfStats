@@ -472,6 +472,8 @@ export const fr: Messages = {
   },
 
   champion: {
+    sections: "Sections du champion",
+    tabs: { overview: "Aperçu", matchups: "Face-à-face", fights: "Combats", feats: "Exploits" },
     back: "Champions",
     mastery: (points, level) => `Maîtrise ${points} points · niveau ${level}`,
     noMastery: "Pas de données de maîtrise",

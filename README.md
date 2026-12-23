@@ -98,7 +98,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   A game is split in tabs: **Overview** (gold, lane and scoreboards), **Map** (kills, deaths and
   objectives, on Summoner's Rift), **Player** (feats, kills, deaths, build and runes) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
-  game opens on the same tab.
+  game opens on the same tab. A champion's page works the same way.
 - **Champions**: sortable stats per champion; each champion has its own page with your average lead
   over the lane opponent (CS, gold and XP at 10 minutes, gold at 15), lane matchups, and its
   **feats**: 35 things counted in the spirit of the Eternals (which Riot's API does not give), with the

@@ -483,6 +483,8 @@ export const en = {
   },
 
   champion: {
+    sections: "Champion sections",
+    tabs: { overview: "Overview", matchups: "Matchups", fights: "Fights", feats: "Feats" },
     back: "Champions",
     mastery: (points: string, level: number) => `Mastery ${points} points · level ${level}`,
     noMastery: "No mastery data",

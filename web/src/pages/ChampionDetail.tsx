@@ -1,6 +1,7 @@
-import { ArrowLeft, Filter, FilterX } from "lucide-react";
+import type { AccountDto, GameRow } from "@los/shared";
+import { ArrowLeft, Crosshair, Filter, FilterX, LayoutDashboard, Medal, Swords, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 import { ChartCard } from "../charts/kit.tsx";
 import { MapPlot, mapTime } from "../charts/map.tsx";
 import { TooltipBox } from "../charts/kit.tsx";
@@ -8,6 +9,7 @@ import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/Feats.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
+import { Tabs, type TabDef } from "../components/Tabs.tsx";
 import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useFeats, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
@@ -15,18 +17,28 @@ import { championName } from "../lib/ddragon.ts";
 import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
 import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets, type Summary } from "../lib/stats.ts";
+import { lastTab, openingTab, rememberTab } from "../lib/tabs.ts";
 
+type ChampionTab = "overview" | "matchups" | "fights" | "feats";
+
+const TABS: { key: ChampionTab; icon: LucideIcon }[] = [
+  { key: "overview", icon: LayoutDashboard },
+  { key: "matchups", icon: Swords },
+  { key: "fights", icon: Crosshair },
+  { key: "feats", icon: Medal },
+];
+
+/** One champion, in tabs with an address each; a link to the champion alone opens the tab last picked on another one. */
 export function ChampionDetail() {
   const t = useT();
-  const id = Number(useParams().championId);
+  const { championId, tab: asked } = useParams();
+  const id = Number(championId);
+  const location = useLocation();
   const { filters, search, set } = useFilters();
   const query = toApiQuery(filters, { champions: [id] });
   const inFilter = filters.champions.includes(id);
   const games = useGames(query);
   const mastery = useMastery(query);
-  const map = useMap(query);
-  const feats = useFeats(query);
-  const recent = useMatchList(query);
   const accounts = useAccounts();
   const { data: statics } = useStatic();
   const rows = games.data ?? [];
@@ -38,11 +50,16 @@ export function ChampionDetail() {
       s: summarize(rows),
       trend: rollingWinRate(historyRows, 10, periodOf(filters).from),
       buckets: timeBuckets(rows, periodOf(filters)),
-      matchups: groupSummaries(rows, (r) => r.opponentChampionId),
     }),
     [rows, historyRows, filters],
   );
 
+  const tabs = TABS.map(({ key, icon }): TabDef<ChampionTab> => ({ key, icon, label: t.champion.tabs[key], pathname: `/champions/${id}/${key}` }));
+  const tab = tabs.find((x) => x.key === asked);
+  if (!tab) {
+    const key = openingTab(TABS.map((x) => x.key), lastTab("champion"));
+    return <Navigate to={{ pathname: `/champions/${id}/${key}`, search: location.search }} replace />;
+  }
   if (games.isLoading) return <Spinner />;
   const s = view.s;
   const points = (mastery.data ?? []).filter((m) => m.championId === id);
@@ -84,95 +101,134 @@ export function ChampionDetail() {
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-            <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
-            <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
-            <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
-            <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
-            <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
-            <LaneTile s={s} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <GamesOverTimeChart buckets={view.buckets.buckets} unit={view.buckets.unit} stale={games.isPlaceholderData} />
-            <WinRateTrendChart points={view.trend} window={10} stale={games.isPlaceholderData} />
-          </div>
-
-          {feats.data && (
-            <>
-              <FeatsCard data={feats.data} forms={feats.data.forms} search={search} subtitle={t.feats.subtitle} />
-              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-                <KillDamageCard championId={id} data={feats.data} stale={feats.isPlaceholderData} />
-                <DeathDamageCard deaths={feats.data.deaths} stale={feats.isPlaceholderData} />
-              </div>
-            </>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <ChartCard
-              title={t.champion.matchups}
-              subtitle={t.champion.matchupsSubtitle}
-              table={{ columns: [t.common.opponent, t.common.gamesTitle, t.common.winRate, t.champion.gd10], rows: view.matchups.map((m) => [championName(statics, m.key), m.summary.games, pct(m.summary.winRate), m.summary.goldDiff10 === null ? "–" : int(m.summary.goldDiff10)]) }}
-            >
-              {view.matchups.length ? (
-                <div className="max-h-96 overflow-y-auto px-2">
-                  <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-surface text-xs text-ink-2">
-                      <tr>
-                        <th className="py-1.5 pl-2 text-left font-medium">{t.common.opponent}</th>
-                        <th className="text-right font-medium">{t.common.gamesTitle}</th>
-                        <th className="text-right font-medium">{t.common.winRate}</th>
-                        <th className="pr-2 text-right font-medium">{t.champion.gd10}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="tnum">
-                      {view.matchups.map((m) => (
-                        <tr key={m.key} className="border-t border-line">
-                          <td className="py-1 pl-2">
-                            <ChampionLabel id={m.key} size={22} />
-                          </td>
-                          <td className="text-right text-ink">{m.summary.games}</td>
-                          <td>
-                            <div className="flex justify-end">
-                              <WinRate wins={m.summary.wins} games={m.summary.games} />
-                            </div>
-                          </td>
-                          <td className="pr-2 text-right">
-                            <Delta value={m.summary.goldDiff10} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          {/* The filter bar already holds the top of the page. */}
+          <Tabs label={t.champion.sections} tabs={tabs} active={tab.key} sticky={false} replace onPick={(key) => rememberTab("champion", key)} />
+          <div className="space-y-4">
+            {tab.key === "overview" && (
+              <>
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                  <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
+                  <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
+                  <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
+                  <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
+                  <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
+                  <LaneTile s={s} />
                 </div>
-              ) : (
-                <EmptyState title={t.champion.noMatchups}>{t.champion.noMatchupsBody}</EmptyState>
-              )}
-            </ChartCard>
-            <MapPlot
-              stale={map.isPlaceholderData}
-              zones={map.data?.zones}
-              totals={map.data}
-              points={(map.data?.points ?? []).map((e, i) => ({
-                key: `${e.matchId}-${i}`,
-                x: e.x,
-                y: e.y,
-                kind: e.kind,
-                tooltip: <TooltipBox title={mapTime(e.t)} rows={[{ key: "k", label: e.win ? t.common.gameWon : t.common.gameLost, value: e.kind === "kill" ? t.common.kill : t.common.death }]} />,
-              }))}
-            />
-          </div>
 
-          <Card>
-            <CardHeader title={t.champion.recentGames(championName(statics, id))} />
-            <div className="space-y-1.5 px-3 pb-3">
-              {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={m.matchId} match={m} accounts={byPuuid} search={search} />)}
-            </div>
-          </Card>
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  <GamesOverTimeChart buckets={view.buckets.buckets} unit={view.buckets.unit} stale={games.isPlaceholderData} />
+                  <WinRateTrendChart points={view.trend} window={10} stale={games.isPlaceholderData} />
+                </div>
+                <RecentGames id={id} query={query} search={search} accounts={byPuuid} />
+              </>
+            )}
+            {tab.key === "matchups" && <Matchups rows={rows} />}
+            {tab.key === "fights" && <Fights id={id} query={query} />}
+            {tab.key === "feats" && <ChampionFeats query={query} search={search} />}
+          </div>
         </>
       )}
     </div>
   );
+}
+
+function RecentGames({ id, query, search, accounts }: { id: number; query: string; search: string; accounts: Map<string, AccountDto> }) {
+  const t = useT();
+  const { data: statics } = useStatic();
+  const recent = useMatchList(query);
+  return (
+    <Card>
+      <CardHeader title={t.champion.recentGames(championName(statics, id))} />
+      {!recent.data && <Spinner />}
+      <div className="space-y-1.5 px-3 pb-3">
+        {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={m.matchId} match={m} accounts={accounts} search={search} />)}
+      </div>
+    </Card>
+  );
+}
+
+/** The champions met in lane, the most played against first. */
+function Matchups({ rows }: { rows: GameRow[] }) {
+  const t = useT();
+  const { data: statics } = useStatic();
+  const matchups = useMemo(() => groupSummaries(rows, (r) => r.opponentChampionId), [rows]);
+  return (
+    <ChartCard
+      title={t.champion.matchups}
+      subtitle={t.champion.matchupsSubtitle}
+      table={{ columns: [t.common.opponent, t.common.gamesTitle, t.common.winRate, t.champion.gd10], rows: matchups.map((m) => [championName(statics, m.key), m.summary.games, pct(m.summary.winRate), m.summary.goldDiff10 === null ? "–" : int(m.summary.goldDiff10)]) }}
+    >
+      {matchups.length ? (
+        <div className="max-h-[70dvh] overflow-y-auto px-2">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-surface text-xs text-ink-2">
+              <tr>
+                <th className="py-1.5 pl-2 text-left font-medium">{t.common.opponent}</th>
+                <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                <th className="text-right font-medium">{t.common.winRate}</th>
+                <th className="pr-2 text-right font-medium">{t.champion.gd10}</th>
+              </tr>
+            </thead>
+            <tbody className="tnum">
+              {matchups.map((m) => (
+                <tr key={m.key} className="border-t border-line">
+                  <td className="py-1 pl-2">
+                    <ChampionLabel id={m.key} size={22} />
+                  </td>
+                  <td className="text-right text-ink">{m.summary.games}</td>
+                  <td>
+                    <div className="flex justify-end">
+                      <WinRate wins={m.summary.wins} games={m.summary.games} />
+                    </div>
+                  </td>
+                  <td className="pr-2 text-right">
+                    <Delta value={m.summary.goldDiff10} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState title={t.champion.noMatchups}>{t.champion.noMatchupsBody}</EmptyState>
+      )}
+    </ChartCard>
+  );
+}
+
+/** Where this champion kills and dies, how it kills, and what kills it. */
+function Fights({ id, query }: { id: number; query: string }) {
+  const map = useMap(query);
+  const feats = useFeats(query);
+  const t = useT();
+  if (!map.data || !feats.data) return <Spinner />;
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <MapPlot
+        stale={map.isPlaceholderData}
+        zones={map.data.zones}
+        totals={map.data}
+        points={map.data.points.map((e, i) => ({
+          key: `${e.matchId}-${i}`,
+          x: e.x,
+          y: e.y,
+          kind: e.kind,
+          tooltip: <TooltipBox title={mapTime(e.t)} rows={[{ key: "k", label: e.win ? t.common.gameWon : t.common.gameLost, value: e.kind === "kill" ? t.common.kill : t.common.death }]} />,
+        }))}
+      />
+      <div className="min-w-0 space-y-4">
+        <KillDamageCard championId={id} data={feats.data} stale={feats.isPlaceholderData} />
+        <DeathDamageCard deaths={feats.data.deaths} stale={feats.isPlaceholderData} />
+      </div>
+    </div>
+  );
+}
+
+function ChampionFeats({ query, search }: { query: string; search: string }) {
+  const t = useT();
+  const feats = useFeats(query);
+  if (!feats.data) return <Spinner />;
+  return <FeatsCard data={feats.data} forms={feats.data.forms} search={search} subtitle={t.feats.subtitle} />;
 }
 
 /** The average leads over the lane opponent, from the timelines: one wide tile, two by two when it is narrow. */
