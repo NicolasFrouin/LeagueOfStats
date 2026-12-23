@@ -9,11 +9,12 @@ import type { Row } from "./rows.ts";
  */
 export function itemGames(db: Db, f: Filters, keep: (itemId: number, t: number) => boolean): ItemGameDto[] {
   const where = whereSql(f);
+  // typeof() reads a column's type alone; selecting IS NOT NULL would load each game's whole timeline to answer yes or no.
   const scope = `FROM participants p JOIN matches m ON m.match_id = p.match_id WHERE ${where.sql} AND m.game_mode != 'CHERRY'`;
   const rows = db.$client
     .query(
       `SELECT p.match_id, p.participant_id, p.puuid, p.champion_id, p.win, p.items, m.game_start, m.game_duration,
-              m.timeline_raw IS NOT NULL AS has_timeline
+              typeof(m.timeline_raw) != 'null' AS has_timeline
        ${scope} ORDER BY m.game_start DESC`,
     )
     .all(...where.params) as Row[];

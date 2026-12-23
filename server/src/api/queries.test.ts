@@ -40,6 +40,8 @@ describe("matchList", () => {
     const second = matchList(db, parseFilters({}, tracked), 1, 1);
     expect(first.items.map((i) => i.matchId)).toEqual(["EUW1_2"]);
     expect(second.items.map((i) => i.matchId)).toEqual(["EUW1_1"]);
+    // The total counts the game two tracked accounts share once, on every page, even past the last one.
+    expect([first.total, second.total, matchList(db, parseFilters({}, tracked), 1, 9).total]).toEqual([2, 2, 2]);
   });
 
   test("keeps only the players the filters select", () => {
@@ -57,6 +59,14 @@ describe("teammates", () => {
     expect(friend).toMatchObject({ games: 2, wins: 2 });
     const enemy = result.enemyChampions.find((c) => c.championId === 8);
     expect(enemy).toMatchObject({ games: 2 });
+  });
+
+  test("calls a player by the name they had last", () => {
+    const { db, tracked } = setup();
+    const rename = (matchId: string, name: string) => db.$client.query("UPDATE participants SET game_name = ? WHERE match_id = ? AND puuid = 'puuid-3'").run(name, matchId);
+    rename("EUW1_1", "Zed main");
+    rename("EUW1_2", "Ahri main");
+    expect(teammates(db, parseFilters({}, tracked), new Set(tracked)).duos.find((d) => d.puuid === "puuid-3")).toMatchObject({ gameName: "Ahri main", games: 2 });
   });
 
   test("counts the people met once each, leaving the tracked accounts out", () => {

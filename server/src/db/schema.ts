@@ -132,7 +132,8 @@ export const killEvents = sqliteTable(
     x: integer("x").notNull(),
     y: integer("y").notNull(),
   },
-  (t) => [index("kill_events_match_idx").on(t.matchId)],
+  // Holds all that the map and the nemeses read, so they never open the table itself.
+  (t) => [index("kill_events_players_idx").on(t.matchId, t.killer, t.victim, t.t, t.x, t.y)],
 );
 
 /** Match ids waiting to be fetched. Priority 0 = new games found by polling, 1 = history backfill. */

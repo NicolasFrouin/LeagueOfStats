@@ -73,12 +73,11 @@ export function games(db: Db, f: Filters): GameRow[] {
 /** One item per game: tracked accounts that played it together share the item instead of showing it twice. */
 export function matchList(db: Db, f: Filters, limit: number, offset: number): MatchListDto {
   const where = whereSql(f);
-  const total = (db.$client.query(`SELECT COUNT(DISTINCT p.match_id) AS n ${GAME_FROM} WHERE ${where.sql}`).get(...where.params) as Row).n as number;
-  const ids = (
-    db.$client
-      .query(`SELECT p.match_id, MAX(m.game_start) AS start ${GAME_FROM} WHERE ${where.sql} GROUP BY p.match_id ORDER BY start DESC LIMIT ? OFFSET ?`)
-      .all(...where.params, limit, offset) as Row[]
-  ).map((r) => r.match_id as string);
+  // Every game's id, in order: their number is the total, and the page is a slice of them.
+  const found = db.$client
+    .query(`SELECT DISTINCT p.match_id, m.game_start FROM participants p JOIN matches m ON m.match_id = p.match_id WHERE ${where.sql} ORDER BY m.game_start DESC`)
+    .all(...where.params) as Row[];
+  const ids = found.slice(offset, offset + limit).map((r) => r.match_id as string);
   const inIds = ids.map(() => "?").join(",");
   const rows = ids.length
     ? (db.$client
@@ -131,5 +130,5 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
       })),
     };
   });
-  return { items, total };
+  return { items, total: found.length };
 }
