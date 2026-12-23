@@ -171,6 +171,28 @@ export function MatchDetail() {
       ))}
 
       {timeline && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {onRift ? (
+            <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
+          ) : (
+            <Card>
+              <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
+            </Card>
+          )}
+          <Objectives
+            objectives={timeline.objectives}
+            focusTeam={focus.teamId}
+            participants={m.participants}
+            mappable={onRift}
+            active={hoveredObjective ?? pinnedObjective}
+            pinned={pinnedObjective}
+            onHover={setHoveredObjective}
+            onPin={setPinnedObjective}
+          />
+        </div>
+      )}
+
+      {timeline && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="min-w-0 space-y-4">
             <GameFeats players={players} focus={focus} onFocus={setFocusId} />
@@ -200,27 +222,10 @@ export function MatchDetail() {
                 </div>
               </Card>
             )}
-            <Objectives
-              objectives={timeline.objectives}
-              focusTeam={focus.teamId}
-              participants={m.participants}
-              mappable={onRift}
-              active={hoveredObjective ?? pinnedObjective}
-              pinned={pinnedObjective}
-              onHover={setHoveredObjective}
-              onPin={setPinnedObjective}
-            />
           </div>
           <div className="min-w-0 space-y-4">
             <GameKills focus={focus} />
             <GameDeaths focus={focus} />
-            {onRift ? (
-              <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
-            ) : (
-              <Card>
-                <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
-              </Card>
-            )}
             {hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
           </div>
         </div>
