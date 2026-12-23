@@ -121,3 +121,41 @@ export function timeline(minutes = 20): TimelineDto {
     },
   };
 }
+
+/**
+ * An Arena game of six teams of three, as Riot sends it: players 1 to 3 are team 1 and finish last, 16 to 18 are team 6
+ * and win. `teamId` only tells the first three teams from the others, and the two `teams` miss the losing players' number.
+ */
+export function arenaMatch(): MatchDto {
+  const players = Array.from({ length: 18 }, (_, i) => {
+    const team = Math.floor(i / 3) + 1;
+    const place = 7 - team;
+    return participant(i + 1, {
+      teamId: place <= 3 ? 100 : 200,
+      win: place <= 3,
+      playerSubteamId: team,
+      subteamPlacement: place,
+      teamPosition: "",
+      individualPosition: "Invalid",
+      kills: (i % 3) + 1,
+      assists: 2,
+      perks: { styles: [] },
+      challenges: { killParticipation: 0.1, teamDamagePercentage: 0.05 },
+      playerAugment1: 13,
+      playerAugment2: 82,
+      playerAugment3: 0,
+    });
+  });
+  return match(
+    {
+      gameMode: "CHERRY",
+      queueId: 1750,
+      mapId: 30,
+      teams: [
+        { teamId: 100, win: true, bans: [{ championId: 51, pickTurn: 1 }, { championId: -1, pickTurn: 2 }, { championId: 52, pickTurn: 3 }], objectives: { champion: { first: true, kills: 36 } } },
+        { teamId: 0, win: false, bans: [], objectives: {} },
+      ],
+    },
+    players,
+  );
+}

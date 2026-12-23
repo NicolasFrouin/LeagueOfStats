@@ -111,8 +111,8 @@ export function Badge({ children, className, strong }: { children: ReactNode; cl
   return <span className={clsx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs", strong ? "bg-accent font-semibold text-white" : "bg-surface-2 text-ink-2", className)}>{children}</span>;
 }
 
-/** Status is never color alone: an icon and a word ride with it. */
-export function Result({ win, remake, short }: { win: boolean; remake?: boolean; short?: boolean }) {
+/** Status is never color alone: an icon and a word ride with it. In Arena the word is the team's place. */
+export function Result({ win, remake, short, place }: { win: boolean; remake?: boolean; short?: boolean; place?: number | null }) {
   const t = useT();
   if (remake)
     return (
@@ -124,7 +124,7 @@ export function Result({ win, remake, short }: { win: boolean; remake?: boolean;
   return (
     <span className={clsx("inline-flex items-center gap-1 text-xs font-semibold", win ? "text-good-text" : "text-bad-text")}>
       {win ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
-      {short ? (win ? t.common.winLetter : t.common.lossLetter) : win ? t.common.victory : t.common.defeat}
+      {place ? (short ? t.arena.placeShort : t.arena.place)(place) : short ? (win ? t.common.winLetter : t.common.lossLetter) : win ? t.common.victory : t.common.defeat}
     </span>
   );
 }

@@ -88,4 +88,13 @@ describe("Scout", () => {
     await scout.scout(live, "euw1", ["puuid-1"]);
     expect(calls.filter((c) => c.startsWith("rank"))).toEqual(["rank:puuid-1", "rank:puuid-2", "rank:puuid-6", "rank:puuid-6"]);
   });
+
+  test("does not guess who plays with whom in Arena, where Riot puts everyone in one team", async () => {
+    const lookup: ScoutLookup = { leagueEntries: async () => [], championMastery: async () => null };
+    const arena: LiveGameDto = { ...live, gameMode: "CHERRY", queueId: 1750, participants: live.participants.map((p) => ({ ...p, teamId: 100 })) };
+    const { players } = await new Scout(seed(), lookup).scout(arena, "euw1", ["puuid-1"]);
+    expect(players.map((p) => p.champion)).toEqual([{ games: 2, wins: 1 }, null, null, null]);
+    // What past games say of the player still holds.
+    expect(players[1].together.games).toBe(2);
+  });
 });

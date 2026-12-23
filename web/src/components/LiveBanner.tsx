@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useCan, useLive, useStatic } from "../lib/api.ts";
+import { isArena } from "../lib/arena.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
 import { clock } from "../lib/format.ts";
@@ -57,10 +58,11 @@ export function LiveBanner({ accounts: picked }: { accounts: string[] }) {
               </Link>
             )}
             <div className="ml-auto flex gap-4">
-              {[100, 200].map((team) => (
-                <div key={team} className="flex gap-0.5" title={team === me?.teamId ? t.common.yourTeam : t.common.enemyTeam}>
+              {/* Riot does not tell Arena's teams before the end. */}
+              {(isArena(g) ? [null] : [100, 200]).map((team) => (
+                <div key={team} className="flex flex-wrap gap-0.5" title={team === null ? t.arena.players : team === me?.teamId ? t.common.yourTeam : t.common.enemyTeam}>
                   {g.participants
-                    .filter((p) => p.teamId === team)
+                    .filter((p) => team === null || p.teamId === team)
                     .map((p, i) => (
                       <ChampionIcon key={`${p.championId}-${i}`} id={p.championId} size={24} className={p.puuid === g.puuid ? "ring-2 ring-accent" : ""} />
                     ))}

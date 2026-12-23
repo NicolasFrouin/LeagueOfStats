@@ -13,12 +13,14 @@ import { Tabs, type TabDef } from "../../components/Tabs.tsx";
 import { Card, CardHeader, Delta, EmptyState, Result } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useMatch, useMatchPerformance, useStatic } from "../../lib/api.ts";
+import { averageOfOthers, isArena, teamsByPlace } from "../../lib/arena.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
 import { GAME_MAPS } from "../../lib/gameMaps.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct, signed } from "../../lib/format.ts";
 import { lastTab, openingTab, rememberTab } from "../../lib/tabs.ts";
 import { AllStats } from "./AllStats.tsx";
+import { ArenaStandings, GameAugments } from "./ArenaStandings.tsx";
 import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
 import { GameOverview } from "./GameOverview.tsx";
 import { MatchPings } from "./MatchPings.tsx";
@@ -54,8 +56,9 @@ export function MatchDetail() {
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
   // Swiftplay and URF are on the Rift too, but give gold and levels at another pace.
   const graded = m.mapId === SUMMONERS_RIFT && m.gameMode === "CLASSIC" && !m.remake && m.participants.some((p) => p.position);
-  // Focus team first, everywhere players are listed.
-  const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
+  const arena = isArena(m);
+  // Focus team first, everywhere players are listed; then the other one, or Arena's others by place.
+  const players = teamsByPlace(m.participants, focus.teamId).flatMap((team) => team.players);
 
   const define = (key: MatchTab, icon: TabDef["icon"]): TabDef<MatchTab> => ({ key, icon, label: t.match.tabs[key], pathname: `/matches/${matchId}/${key}` });
   const tabs = [define("overview", LayoutDashboard), ...(graded ? [define("performance", Gauge)] : []), define("player", CircleUser), define("compare", Scale)];
@@ -76,6 +79,10 @@ export function MatchDetail() {
     ),
     focus: p.participantId === focus.participantId,
     newTeam: i > 0 && p.teamId !== players[i - 1].teamId,
+    heading:
+      p.placement && p.teamId !== players[i - 1]?.teamId
+        ? [p.teamId === focus.teamId && t.common.yourTeam, t.arena.place(p.placement)].filter(Boolean).join(" · ")
+        : undefined,
     dealt: [p.stats.physicalDamageDealtToChampions ?? 0, p.stats.magicDamageDealtToChampions ?? 0, p.stats.trueDamageDealtToChampions ?? 0],
     taken: [p.stats.physicalDamageTaken ?? 0, p.stats.magicDamageTaken ?? 0, p.stats.trueDamageTaken ?? 0],
   }));
@@ -95,7 +102,7 @@ export function MatchDetail() {
               <div className="flex flex-wrap items-center gap-x-3">
                 <span className="text-lg font-semibold">{championName(statics, focus.championId)}</span>
                 {focus.gameName && <span className="text-ink-2">{focus.gameName}</span>}
-                <Result win={focus.win} remake={m.remake} />
+                <Result win={focus.win} remake={m.remake} place={focus.placement} />
                 <MultikillBadge counts={focus.multikills} />
               </div>
               <div className="text-sm text-ink-2">
@@ -106,9 +113,19 @@ export function MatchDetail() {
           <div className="ml-auto flex flex-wrap gap-x-6 gap-y-2 text-sm max-sm:ml-0">
             {graded && <GradeFact matchId={matchId} participantId={focus.participantId} to={{ pathname: `/matches/${matchId}/performance`, search: location.search }} />}
             <Fact label={t.common.kda} value={`${focus.kills} / ${focus.deaths} / ${focus.assists}`} sub={t.match.ratio(kdaRatio(focus.kills, focus.deaths, focus.assists))} />
-            <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
-            <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
-            <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+            {arena ? (
+              <>
+                <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
+                <Fact label={t.stats.labels.totalDamageTaken} value={compact(focus.damageTaken)} />
+                <Fact label={t.common.gold} value={compact(focus.gold)} />
+              </>
+            ) : (
+              <>
+                <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
+                <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
+                <Fact label={t.common.vision} value={int(focus.vision)} sub={t.match.controlWards(focus.controlWards)} />
+              </>
+            )}
             {opponent && focus.xp10 !== null && opponent.xp10 !== null && (
               <Fact
                 label={t.lane.vsOpponent(t.lane.gold15)}
@@ -134,10 +151,26 @@ export function MatchDetail() {
       <Tabs label={t.match.sections} tabs={tabs} active={tab.key} replace onPick={(key) => rememberTab("match", key)} />
 
       <div className="space-y-4">
-        {tab.key === "overview" && (
+        {tab.key === "overview" && arena && (
+          <>
+            <ArenaStandings match={m} focus={focus} onFocus={setFocusId} />
+            {timeline && (
+              <LaneChart
+                title={t.arena.comparedTitle}
+                metrics={["gold", "xp"]}
+                me={timeline.frames[focus.participantId] ?? []}
+                opponent={averageOfOthers(timeline.frames, focus.participantId)}
+                meLabel={championName(statics, focus.championId)}
+                opponentLabel={t.arena.othersAverage}
+              />
+            )}
+          </>
+        )}
+
+        {tab.key === "overview" && !arena && (
           <>
             {timeline ? (
-              <GameOverview key={matchId} timeline={timeline} duration={m.duration} players={players} focusTeam={focus.teamId} map={GAME_MAPS[m.mapId] ?? null} teams={m.gameMode !== "CHERRY"}>
+              <GameOverview key={matchId} timeline={timeline} duration={m.duration} players={players} focusTeam={focus.teamId} map={GAME_MAPS[m.mapId] ?? null}>
                 <LaneChart
                   me={timeline.frames[focus.participantId] ?? []}
                   opponent={opponent ? (timeline.frames[opponent.participantId] ?? null) : null}
@@ -203,6 +236,7 @@ export function MatchDetail() {
                   <GameDeaths focus={focus} />
                 </>
               )}
+              <GameAugments name={name(focus)} augments={focus.augments} />
               {focus.keystone > 0 && (
                 <Card>
                   <CardHeader title={t.runes.of(name(focus))} subtitle={t.runes.ofSubtitle} />
@@ -218,7 +252,7 @@ export function MatchDetail() {
         {tab.key === "compare" && (
           <>
             {hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
-            <MatchPings players={players} focus={focus} onFocus={setFocusId} />
+            <MatchPings players={players} focus={focus} onFocus={setFocusId} othersLabel={arena ? t.arena.otherTeams : t.common.enemyTeam} />
             <AllStats players={players} focus={focus} onFocus={setFocusId} />
           </>
         )}

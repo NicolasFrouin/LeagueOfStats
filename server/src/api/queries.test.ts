@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { openDb } from "../db/client.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
-import { match, participant } from "../test/fixtures.ts";
+import { arenaMatch, match, participant } from "../test/fixtures.ts";
 import { parseFilters } from "./filters.ts";
 import { featTotals, games, mapEvents, mapSummary, matchDetail, matchList, recapGames, teammates } from "./queries/index.ts";
 
@@ -139,6 +139,41 @@ describe("matchDetail", () => {
     // The list says the same for the tracked players' rows.
     const rows = matchList(db, parseFilters({}, ["puuid-1", "puuid-2"]), 20, 0).items[0].players;
     expect(rows.map((r) => r.multikills)).toEqual([[2, 1, 0, 0], null]);
+  });
+});
+
+describe("Arena", () => {
+  function withArena() {
+    const db = openDb(":memory:");
+    storeMatch(db, arenaMatch());
+    return db;
+  }
+
+  test("a game's teams are the small ones, the winner first, and its bans everyone's", () => {
+    const detail = matchDetail(withArena(), "EUW1_1", new Map([["puuid-1", "s1"]]))!;
+    expect(detail.teams.map((t) => [t.teamId, t.placement, t.win])).toEqual([[6, 1, true], [5, 2, true], [4, 3, true], [3, 4, false], [2, 5, false], [1, 6, false]]);
+    expect(detail.sharedBans).toEqual([51, 52]);
+    expect(detail.participants[0]).toMatchObject({ teamId: 1, placement: 6, augments: [13, 82] });
+  });
+
+  test("the match list has each player's team and place", () => {
+    const [game] = matchList(withArena(), parseFilters({}, ["puuid-18"]), 20, 0).items;
+    expect(game.players[0]).toMatchObject({ placement: 1, augments: [13, 82], win: true });
+    expect(game.participants[0]).toMatchObject({ teamId: 1, placement: 6 });
+  });
+
+  test("only the two players of your own team are teammates", () => {
+    const { people, allyChampions } = teammates(withArena(), parseFilters({}, ["puuid-1"]), new Set(["puuid-1"]));
+    expect(people).toMatchObject({ allies: 2, enemies: 15 });
+    expect(allyChampions.map((c) => c.championId).sort()).toEqual([2, 3]);
+  });
+
+  test("other modes keep their two teams, each with its bans", () => {
+    const db = openDb(":memory:");
+    storeMatch(db, match());
+    const detail = matchDetail(db, "EUW1_1", new Map())!;
+    expect(detail.teams.map((t) => [t.teamId, t.placement, t.bans])).toEqual([[100, null, [51]], [200, null, [52]]]);
+    expect(detail.sharedBans).toEqual([]);
   });
 });
 

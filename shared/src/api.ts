@@ -233,6 +233,21 @@ export interface StaticDataDto {
   runes: Record<number, { name: string; icon: string; desc?: string; tree?: number; row?: number; stats?: RuneStat[] }>;
   spells: Record<number, { key: string; name: string }>;
   queues: Record<number, string>;
+  /** Arena's augments; missing from data cached before they were read. */
+  augments?: Record<number, Augment>;
+}
+
+export const AUGMENT_RARITIES = ["silver", "gold", "prismatic"] as const;
+export type AugmentRarity = (typeof AUGMENT_RARITIES)[number];
+
+export interface Augment {
+  name: string;
+  /** Under CommunityDragon's game/assets: a white drawing, for a dark background. */
+  icon: string;
+  /** Null for the ones that come from an event of the game. */
+  rarity: AugmentRarity | null;
+  /** What it does, in the items' markup, when Riot's text comes with all its numbers. */
+  desc?: string;
 }
 
 /** One game of one tracked account. Everything the dashboards aggregate in the browser. */
@@ -246,7 +261,10 @@ export interface GameRow {
   patch: string;
   win: boolean;
   remake: boolean;
+  /** 100 is the blue side and 200 the red one; in Arena, the number of the player's own small team. */
   teamId: number;
+  /** The team's final place in Arena, whose first half wins; null in every other mode. */
+  placement: number | null;
   championId: number;
   position: string;
   kills: number;
@@ -294,6 +312,8 @@ export interface MatchParticipantSummary {
   tagLine: string;
   championId: number;
   teamId: number;
+  /** The team's final place in Arena. */
+  placement: number | null;
 }
 
 export interface MatchPlayerRow extends GameRow {
@@ -302,6 +322,8 @@ export interface MatchPlayerRow extends GameRow {
   spells: [number, number];
   keystone: number;
   subStyle: number;
+  /** Arena's augments, in the order they were picked. */
+  augments: number[];
   /** Null when Riot did not send the counts. */
   multikills: Multikills | null;
 }
@@ -331,7 +353,10 @@ export interface ParticipantDetail {
   puuid: string;
   gameName: string;
   tagLine: string;
+  /** 100 or 200; in Arena, the number of the player's own small team. */
   teamId: number;
+  /** The team's final place in Arena; null in every other mode. */
+  placement: number | null;
   win: boolean;
   championId: number;
   champLevel: number;
@@ -358,6 +383,8 @@ export interface ParticipantDetail {
   runeVars: number[][];
   /** Offense, flex and defense stat shards; empty when unknown. */
   shards: number[];
+  /** Arena's augments, in the order they were picked; empty in the other modes. */
+  augments: number[];
   roleBoundItem: number;
   questRole: QuestRole | null;
   questDone: boolean | null;
@@ -380,6 +407,8 @@ export interface ParticipantDetail {
 export interface TeamDetail {
   teamId: number;
   win: boolean;
+  /** Final place in Arena; null in every other mode. */
+  placement: number | null;
   bans: number[];
   objectives: Record<"baron" | "dragon" | "riftHerald" | "horde" | "atakhan" | "tower" | "inhibitor" | "champion", number>;
 }
@@ -403,7 +432,7 @@ export interface TimelineObjective {
 }
 
 export interface TimelineDetail {
-  /** Team 100 gold minus team 200 gold, per minute. */
+  /** Team 100 gold minus team 200 gold, per minute; empty in Arena, which has more than two teams. */
   goldDiff: { minute: number; diff: number }[];
   frames: Record<number, { minute: number; gold: number; cs: number; xp: number; level: number }[]>;
   kills: { t: number; killer: number; victim: number; assists: number[]; x: number; y: number }[];
@@ -425,7 +454,10 @@ export interface MatchDetailDto {
   patch: string;
   gameVersion: string;
   remake: boolean;
+  /** Two teams, blue side first; in Arena every small team, the winner first. */
   teams: TeamDetail[];
+  /** Arena's bans, which are not any team's; empty in the other modes, where each team has its own. */
+  sharedBans: number[];
   participants: ParticipantDetail[];
   timeline: TimelineDetail | null;
   lpDeltas: Record<string, number>;
@@ -564,8 +596,11 @@ export interface LiveScoutPlayerDto extends LiveParticipantDto {
   mastery: { level: number; points: number; lastPlayTime: number } | null;
   together: ScoutHistory;
   against: ScoutHistory;
-  /** The scouted account's record on this champion: its own games for itself, with it for allies, against it for enemies. */
-  champion: { games: number; wins: number };
+  /**
+   * The scouted account's record on this champion: its own games for itself, with it for allies, against it for enemies.
+   * Null in Arena for the others: Riot does not tell who plays with whom before the end.
+   */
+  champion: { games: number; wins: number } | null;
 }
 
 export interface LiveScoutDto {

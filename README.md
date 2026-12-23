@@ -72,7 +72,7 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
 | Data Dragon | Champion, ability, item, rune and spell names and icons |
-| CommunityDragon | Game art: the maps, and the ping, objective and scuttle crab icons, loaded by the browser from a pinned patch |
+| CommunityDragon | Game art: the maps, and the ping, objective, scuttle crab and augment icons, loaded by the browser; what Arena's augments do and what each rune counts, read once a day by the server |
 
 Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
 LP per game is only shown when two snapshots bracket exactly that game; it is never guessed.
@@ -100,6 +100,10 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   (below), **Player** (feats, kills, deaths, build, and what each rune did) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
+  An **Arena** game has its own overview: every small team (six of three today, any size works) in the
+  order they finished, with augments instead of runes, and the player's gold next to the others'. Its
+  place replaces victory or defeat everywhere, kill participation and teammates count the real team,
+  and its games stay out of the CS and vision averages. Live, Riot does not tell who plays with whom.
   The overview draws a game as the client does, on Summoner's Rift and in ARAM: the team gold lead,
   a strip per team with its kills and objectives, and the map with every champion kill or every
   building destroyed. The map follows the pointer on the chart: it shows what had happened by that

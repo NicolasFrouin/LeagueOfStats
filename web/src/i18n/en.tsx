@@ -1,9 +1,10 @@
-import { type ErrorCode, type ParticipantStatGroup, type ParticipantStatKey, type Ping, type Position, type QueueGroup, type Tier } from "@los/shared";
+import { type AugmentRarity, type ErrorCode, type ParticipantStatGroup, type ParticipantStatKey, type Ping, type Position, type QueueGroup, type Tier } from "@los/shared";
 import type { Clock, DateFormat } from "../lib/format.ts";
 import type { ReactNode } from "react";
 import { int } from "../lib/format.ts";
 
 const count = (n: number, one: string, other: string) => `${int(n)} ${n === 1 ? one : other}`;
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 export const en = {
   language: { label: "Language", auto: (name: string) => `Automatic (${name})` },
@@ -141,6 +142,7 @@ export const en = {
       720: "ARAM Clash",
       1700: "Arena",
       1710: "Arena",
+      1740: "Arena",
       1750: "Arena",
     } as Record<number, string>,
     /** For queues Riot has not named yet, by game mode. */
@@ -416,8 +418,8 @@ export const en = {
     towerOrMonster: "a tower or monster",
     kills: (n: number) => count(n, "kill", "kills"),
     pings: (name: string) => `${name}'s pings`,
-    pingsSubtitle: (total: number, rank: number) =>
-      `${count(total, "ping", "pings")} in this game, ${rank === 1 ? "the most of all ten players" : `${rank === 2 ? "2nd" : rank === 3 ? "3rd" : `${rank}th`} of ten players`}`,
+    pingsSubtitle: (total: number, rank: number, players: number) =>
+      `${count(total, "ping", "pings")} in this game, ${rank === 1 ? `the most of all ${players} players` : `${ordinal(rank)} of ${players} players`}`,
     pingsByPlayer: "Every player",
     noPings: (name: string) => `${name} did not ping in this game`,
     feats: (name: string) => `${name}'s feats`,
@@ -448,6 +450,35 @@ export const en = {
     bans: "Bans",
     damageToChampions: "Damage to champions",
     perMinShort: "/m",
+  },
+
+  arena: {
+    place: (n: number) => `${ordinal(n)} place`,
+    placeShort: (n: number) => ordinal(n),
+    placeColumn: "Place",
+    standings: "Standings",
+    standingsSubtitle: (teams: number, size: number, winners: number) => `${teams} teams of ${size}, in the order they finished; the first ${winners} win`,
+    otherTeams: "Other teams",
+    othersAverage: "Average of the other players",
+    comparedTitle: "Next to the other players",
+    damageLine: (damage: string) => (
+      <>
+        <span className="tnum text-ink">{damage}</span> damage
+      </>
+    ),
+    goldLine: (gold: string) => (
+      <>
+        <span className="tnum text-ink">{gold}</span> gold
+      </>
+    ),
+    augments: "Augments",
+    augmentsOf: (name: string) => `${name}'s augments`,
+    augmentsSubtitle: "In the order they were picked",
+    augment: (id: number) => `Augment ${id}`,
+    rarities: { silver: "Silver augment", gold: "Gold augment", prismatic: "Prismatic augment" } satisfies Record<AugmentRarity, string>,
+    otherRarity: "Event augment",
+    players: "Players",
+    teamsUnknown: "Riot only tells who plays with whom once the game is over",
   },
 
   lane: {

@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { firstVsLast, progress } from "./progress.ts";
 
 const row = (puuid: string, start: number, cs: number, gd10: number | null = null) =>
-  ({ puuid, matchId: `${puuid}-${start}`, start, duration: 600, cs, goldDiff10: gd10, deaths: 0, damage: 0, vision: 0, kp: 0 }) as unknown as GameRow;
+  ({ puuid, matchId: `${puuid}-${start}`, start, duration: 600, cs, goldDiff10: gd10, deaths: 0, damage: 0, vision: 0, kp: 0, placement: null }) as unknown as GameRow;
 
 describe("progress", () => {
   test("rolling mean per account, oldest first, once the window is full", () => {
@@ -17,6 +17,12 @@ describe("progress", () => {
     ]);
     // A single game is its own window.
     expect(b.points.map((p) => p.rolling)).toEqual([10]);
+  });
+
+  test("Arena games have no CS per minute to follow", () => {
+    const rows = [row("a", 1, 30), { ...row("a", 2, 0), placement: 1 }];
+    expect(progress(rows, "csPerMin")[0].points.map((p) => p.t)).toEqual([1]);
+    expect(progress(rows, "deaths")[0].points.map((p) => p.t)).toEqual([1, 2]);
   });
 
   test("a period's first games already have a full window, fed by the games before it", () => {

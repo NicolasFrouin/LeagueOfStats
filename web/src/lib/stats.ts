@@ -12,10 +12,11 @@ export interface Summary {
   deaths: number;
   assists: number;
   kda: number;
-  csPerMin: number;
+  /** Arena has no minions nor wards: its games are left out of these two, null when there are no others. */
+  csPerMin: number | null;
   goldPerMin: number;
   damagePerMin: number;
-  visionPerMin: number;
+  visionPerMin: number | null;
   kp: number;
   damageShare: number;
   seconds: number;
@@ -49,6 +50,8 @@ export function summarize(rows: GameRow[]): Summary {
   const wins = distinct.filter((r) => r.win).length;
   const minutes = rows.reduce((s, r) => s + r.duration, 0) / 60 || 1;
   const sum = (pick: (r: GameRow) => number) => rows.reduce((s, r) => s + pick(r), 0);
+  const farmed = rows.filter((r) => r.placement === null);
+  const perFarmedMinute = (pick: (r: GameRow) => number) => (farmed.length ? farmed.reduce((s, r) => s + pick(r), 0) / (farmed.reduce((s, r) => s + r.duration, 0) / 60 || 1) : null);
   const kills = sum((r) => r.kills);
   const deaths = sum((r) => r.deaths);
   const assists = sum((r) => r.assists);
@@ -67,10 +70,10 @@ export function summarize(rows: GameRow[]): Summary {
     deaths: results ? deaths / results : 0,
     assists: results ? assists / results : 0,
     kda: deaths ? (kills + assists) / deaths : kills + assists,
-    csPerMin: sum((r) => r.cs) / minutes,
+    csPerMin: perFarmedMinute((r) => r.cs),
     goldPerMin: sum((r) => r.gold) / minutes,
     damagePerMin: sum((r) => r.damage) / minutes,
-    visionPerMin: sum((r) => r.vision) / minutes,
+    visionPerMin: perFarmedMinute((r) => r.vision),
     kp: avg(rows.map((r) => r.kp)),
     damageShare: avg(rows.map((r) => r.damageShare)),
     seconds: distinct.reduce((s, r) => s + r.duration, 0),

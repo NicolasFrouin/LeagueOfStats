@@ -15,7 +15,7 @@ import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useMe, useRanked, useRecapGames, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { historyQuery, inPeriod, periodName, periodOf, useFilters } from "../lib/filters.ts";
-import { clock, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
+import { clock, hours, int, kdaRatio, one, oneOrDash, pct } from "../lib/format.ts";
 import { recapExtras } from "../lib/recap.ts";
 import { hourWeekday, groupSummaries, rollingWinRate, streaks, summarize, timeBuckets } from "../lib/stats.ts";
 import { ProgressChart } from "../charts/progress.tsx";
@@ -115,7 +115,7 @@ export function Dashboard() {
             <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={filters.zoom ? periodName(filters.zoom) : t.filters.ranges[filters.range]} />
             <StatTile label={t.dashboard.timePlayed} value={hours(s.seconds)} sub={t.dashboard.minPerGame(s.seconds / 60 / Math.max(1, s.games))} />
             <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
-            <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.dashboard.goldPerMin(s.goldPerMin)} />
+            <StatTile label={t.dashboard.csPerMinute} value={oneOrDash(s.csPerMin)} sub={t.dashboard.goldPerMin(s.goldPerMin)} />
             <StatTile
               label={t.dashboard.streak}
               value={t.dashboard.streakValue(view.streaks.current)}
@@ -189,7 +189,7 @@ export function Dashboard() {
               stale={stale}
               table={{
                 columns: [t.common.champion, t.common.gamesTitle, t.common.winRate, t.common.kda, t.dashboard.csPerMinShort],
-                rows: view.champions.map((c) => [championName(statics, c.key), c.summary.games, pct(c.summary.winRate), one(c.summary.kda), one(c.summary.csPerMin)]),
+                rows: view.champions.map((c) => [championName(statics, c.key), c.summary.games, pct(c.summary.winRate), one(c.summary.kda), oneOrDash(c.summary.csPerMin)]),
               }}
             >
               <BarList

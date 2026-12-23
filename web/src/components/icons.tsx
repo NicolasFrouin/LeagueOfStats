@@ -1,10 +1,12 @@
+import type { AugmentRarity } from "@los/shared";
 import clsx from "clsx";
 import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useT } from "../i18n/index.tsx";
 import { useItemDetails, useStatic } from "../lib/api.ts";
-import { championIcon, championName, itemIcon, latestItemIcon, profileIcon, runeIcon, spellIcon } from "../lib/ddragon.ts";
+import { augmentIcon, championIcon, championName, itemIcon, latestItemIcon, profileIcon, runeIcon, spellIcon } from "../lib/ddragon.ts";
 import { clock, int } from "../lib/format.ts";
+import { MAP_INK } from "../lib/gameMaps.ts";
 import { parseItemText, type ItemTextNode } from "../lib/itemText.ts";
 import { HoverCard } from "./HoverCard.tsx";
 
@@ -27,9 +29,9 @@ function Img({ src, fallbackSrc, alt, title, size, className, rounded = "rounded
   );
 }
 
-export function ChampionIcon({ id, size = 32, className }: { id: number; size?: number; className?: string }) {
+export function ChampionIcon({ id, size = 32, className, title }: { id: number; size?: number; className?: string; title?: string }) {
   const { data } = useStatic();
-  return <Img src={championIcon(data, id)} alt={championName(data, id)} size={size} className={className} />;
+  return <Img src={championIcon(data, id)} alt={championName(data, id)} title={title} size={size} className={className} />;
 }
 
 /** An item's icon; pointing at it (or tapping it) shows what the item did on that game's patch. */
@@ -153,6 +155,62 @@ function RuneCard({ id }: { id: number }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** The game's own colors for an augment's rarity, around the icon; the card says it in words. */
+const RARITY_COLORS: Record<AugmentRarity, string> = { silver: "#a3b4bd", gold: "#d2a94f", prismatic: "#b583f0" };
+
+function AugmentImage({ id, size }: { id: number; size: number }) {
+  const { data } = useStatic();
+  const t = useT();
+  const augment = data?.augments?.[id];
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-md"
+      style={{ width: size, height: size, background: MAP_INK, boxShadow: `inset 0 0 0 1.5px ${augment?.rarity ? RARITY_COLORS[augment.rarity] : "var(--axis)"}` }}
+    >
+      <Img src={augmentIcon(data, id)} alt={augment?.name ?? t.arena.augment(id)} title="" size={size - 4} rounded="rounded" className="bg-transparent" />
+    </span>
+  );
+}
+
+/** An Arena augment, a white drawing on a dark tile in both themes; pointing at it (or tapping it) shows what it does. */
+export function AugmentIcon({ id, size = 22 }: { id: number; size?: number }) {
+  return (
+    <HoverCard
+      className="inline-flex shrink-0"
+      content={() => (
+        <div className="rounded-lg border border-line bg-surface p-3 text-xs shadow-lg">
+          <AugmentText id={id} />
+        </div>
+      )}
+    >
+      <AugmentImage id={id} size={size} />
+    </HoverCard>
+  );
+}
+
+/** An augment's icon, name, rarity and effect, when Riot's text has its numbers. */
+export function AugmentText({ id }: { id: number }) {
+  const { data } = useStatic();
+  const t = useT();
+  const augment = data?.augments?.[id];
+  return (
+    <>
+      <div className="flex items-center gap-2.5">
+        <AugmentImage id={id} size={34} />
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-ink">{augment?.name ?? t.arena.augment(id)}</div>
+          {augment && <div className="text-xs text-ink-2">{augment.rarity ? t.arena.rarities[augment.rarity] : t.arena.otherRarity}</div>}
+        </div>
+      </div>
+      {augment?.desc && (
+        <div className="mt-2 text-xs leading-relaxed text-ink-2">
+          <ItemText source={augment.desc} />
+        </div>
+      )}
+    </>
   );
 }
 

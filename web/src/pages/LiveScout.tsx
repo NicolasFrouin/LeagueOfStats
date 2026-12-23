@@ -7,6 +7,7 @@ import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
 import { AccountDot, Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
 import { ladderName, rankName, useT } from "../i18n/index.tsx";
 import { ApiError, useAccounts, useLiveScout, useStatic } from "../lib/api.ts";
+import { isArena } from "../lib/arena.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
 import { clock, compact, pct, timeAgo } from "../lib/format.ts";
@@ -57,7 +58,8 @@ export function LiveScout() {
   const { game, players } = scout.data;
   const account = accounts.data?.find((a) => a.puuid === game.puuid);
   const myTeam = players.find((p) => p.puuid === game.puuid)?.teamId ?? 100;
-  const teams = [myTeam, myTeam === 100 ? 200 : 100];
+  // In Arena, one list: who plays with whom is not known yet.
+  const teams = isArena(game) ? [null] : [myTeam, myTeam === 100 ? 200 : 100];
   const unknownRanks = players.some((p) => p.puuid && p.ranks === null);
 
   return (
@@ -75,19 +77,26 @@ export function LiveScout() {
       {unknownRanks && <p className="text-sm text-ink-2">{t.scout.ranksUnknown}</p>}
 
       {teams.map((teamId) => {
-        const members = players.filter((p) => p.teamId === teamId);
+        const members = players.filter((p) => teamId === null || p.teamId === teamId);
         const ranked = members.map((p) => solo(p.ranks)).filter((r): r is LiveRankDto => !!r);
         const average = ranked.length ? ranked.reduce((s, r) => s + ladderValue(r.tier, r.division, r.lp), 0) / ranked.length : null;
-        const bans = game.bans.filter((b) => b.teamId === teamId);
+        const bans = game.bans.filter((b) => teamId === null || b.teamId === teamId);
         return (
           <Card key={teamId}>
             <CardHeader
               title={
-                <span className="flex items-center gap-2">
-                  <span className={teamId === 100 ? "size-2.5 rounded-full bg-s1" : "size-2.5 rounded-full bg-s2"} aria-hidden />
-                  {teamId === myTeam ? t.common.yourTeam : t.common.enemyTeam}
-                  <span className="text-xs font-normal text-ink-3">{teamId === 100 ? t.scout.blue : t.scout.red}</span>
-                </span>
+                teamId === null ? (
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    {t.arena.players}
+                    <span className="text-xs font-normal text-ink-3">{t.arena.teamsUnknown}</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    <span className={teamId === 100 ? "size-2.5 rounded-full bg-s1" : "size-2.5 rounded-full bg-s2"} aria-hidden />
+                    {teamId === myTeam ? t.common.yourTeam : t.common.enemyTeam}
+                    <span className="text-xs font-normal text-ink-3">{teamId === 100 ? t.scout.blue : t.scout.red}</span>
+                  </span>
+                )
               }
               subtitle={
                 average !== null ? (
@@ -233,7 +242,11 @@ function PlayerRow({ player: p, self, ally, color }: { player: LiveScoutPlayerDt
         )}
       </td>
       <td className="pr-4 pl-3">
-        {p.champion.games ? (
+        {!p.champion ? (
+          <span className="text-ink-3" title={t.arena.teamsUnknown}>
+            –
+          </span>
+        ) : p.champion.games ? (
           <>
             <div className="flex items-center gap-1">
               <span className="tnum min-w-8 text-ink">{p.champion.games}</span>

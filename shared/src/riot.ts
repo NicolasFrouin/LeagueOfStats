@@ -43,6 +43,9 @@ export function accountRegion(platform: Platform): Exclude<Region, "sea"> {
   return region === "sea" ? "asia" : region;
 }
 
+/** Riot's name for Arena's game mode: several small teams (six of three since 2025, eight of two before) ranked by the round they fell in. */
+export const ARENA_MODE = "CHERRY";
+
 /**
  * Queue filters. Their names are translated in the UI. A group may also match by game mode: Riot opens new Arena
  * queues (1750…) before listing them, but every Arena game is mode CHERRY.
@@ -56,7 +59,7 @@ export const QUEUE_GROUPS = {
   aram: { queues: [450, 100, 720, 2400] },
   // Riot gives each URF event its own queue, some never listed: the game mode catches those.
   urf: { queues: [318, 900, 1010, 1900], modes: ["URF"] },
-  arena: { queues: [1700, 1710, 1750], modes: ["CHERRY"] },
+  arena: { queues: [1700, 1710, 1740, 1750], modes: [ARENA_MODE] },
   other: { queues: null },
 } as const satisfies Record<string, { queues: readonly number[] | null; modes?: readonly string[] }>;
 

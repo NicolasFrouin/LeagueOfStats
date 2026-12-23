@@ -73,11 +73,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
 
 /** Champion, item, rune and spell names in the viewer's language. */
+/** Raise it when StaticDataDto gains a field: browsers keep an answer for an hour, and would go without the new field. */
+const STATIC_SHAPE = 2;
+
 export function useStatic() {
   const { ddragonLocale } = useI18n();
   return useQuery({
     queryKey: ["static", ddragonLocale],
-    queryFn: () => api<StaticDataDto>(`/static?locale=${ddragonLocale}`),
+    queryFn: () => api<StaticDataDto>(`/static?locale=${ddragonLocale}&shape=${STATIC_SHAPE}`),
     staleTime: Infinity,
     retry: 2,
   });

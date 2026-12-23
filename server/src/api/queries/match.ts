@@ -1,4 +1,4 @@
-import { PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantExtras, type ParticipantFeats, type ParticipantStatKey, type QuestRole } from "@los/shared";
+import { ARENA_MODE, PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantExtras, type ParticipantFeats, type ParticipantStatKey, type QuestRole } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { timelineDetail } from "../../ingest/extract.ts";
 import { unpack } from "../../ingest/store.ts";
@@ -15,7 +15,9 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
   if (!m) return null;
   const ps = db.$client.query("SELECT * FROM participants WHERE match_id = ? ORDER BY participant_id").all(matchId) as Row[];
   const ts = db.$client.query("SELECT * FROM teams WHERE match_id = ? ORDER BY team_id").all(matchId) as Row[];
-  const raw = new Map(unpack<MatchDto>(m.raw).info.participants.map((p) => [p.participantId, p]));
+  const { info } = unpack<MatchDto>(m.raw);
+  const raw = new Map(info.participants.map((p) => [p.participantId, p]));
+  const placeOf = new Map(ps.map((p) => [p.team_id as number, (p.placement as number | null) ?? null]));
 
   const participants: ParticipantDetail[] = ps.map((p) => ({
     participantId: p.participant_id,
@@ -23,6 +25,7 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     gameName: p.game_name,
     tagLine: p.tag_line,
     teamId: p.team_id,
+    placement: p.placement ?? null,
     win: !!p.win,
     championId: p.champion_id,
     champLevel: p.champ_level,
@@ -47,6 +50,7 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     runes: JSON.parse(p.runes),
     runeVars: JSON.parse(p.rune_vars),
     shards: JSON.parse(p.shards ?? "[]"),
+    augments: JSON.parse(p.augments),
     roleBoundItem: p.role_bound_item ?? 0,
     questRole: (p.quest_role as QuestRole | null) ?? null,
     questDone: p.quest_done === null || p.quest_done === undefined ? null : !!p.quest_done,
@@ -75,9 +79,11 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     patch: m.patch,
     gameVersion: m.game_version,
     remake: !!m.is_remake,
-    teams: ts.map((t) => ({
+    sharedBans: m.game_mode === ARENA_MODE ? info.teams.flatMap((t) => t.bans.map((b) => b.championId)).filter((id) => id > 0) : [],
+    teams: ts.sort((a, b) => (placeOf.get(a.team_id) ?? 0) - (placeOf.get(b.team_id) ?? 0)).map((t) => ({
       teamId: t.team_id,
       win: !!t.win,
+      placement: placeOf.get(t.team_id) ?? null,
       bans: JSON.parse(t.bans),
       objectives: {
         baron: t.baron,

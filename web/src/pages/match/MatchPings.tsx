@@ -11,8 +11,8 @@ import { int } from "../../lib/format.ts";
 
 const pingCount = (p: ParticipantDetail, ping: Ping) => p.stats[`${ping}Pings`];
 
-/** The focused player's pings in this game by type, and how much each of the ten players pinged; a player's row focuses them. */
-export function MatchPings({ players, focus, onFocus }: { players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void }) {
+/** The focused player's pings in this game by type, and how much each player pinged; a player's row focuses them. */
+export function MatchPings({ players, focus, onFocus, othersLabel }: { players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void; othersLabel: string }) {
   const t = useT();
   const { data: statics } = useStatic();
   // Riot sends ping counts since 2023.
@@ -30,11 +30,11 @@ export function MatchPings({ players, focus, onFocus }: { players: ParticipantDe
   return (
     <ChartCard
       title={t.match.pings(label(focus))}
-      subtitle={total ? t.match.pingsSubtitle(total, rank) : undefined}
+      subtitle={total ? t.match.pingsSubtitle(total, rank, players.length) : undefined}
       legend={
         <>
           <LegendItem color="var(--div-pos)" label={t.common.yourTeam} />
-          <LegendItem color="var(--div-neg)" label={t.common.enemyTeam} />
+          <LegendItem color="var(--div-neg)" label={othersLabel} />
         </>
       }
       table={{

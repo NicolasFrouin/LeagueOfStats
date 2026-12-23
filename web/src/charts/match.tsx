@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
@@ -23,8 +23,24 @@ export function useMinuteZoom<T extends { minute: number }>(all: T[]) {
 type Frame = { minute: number; gold: number; cs: number; xp: number; level: number };
 type LaneMetric = "gold" | "cs" | "xp";
 
-/** One player against their lane opponent, minute by minute. */
-export function LaneChart({ me, opponent, meLabel, opponentLabel }: { me: Frame[]; opponent: Frame[] | null; meLabel: string; opponentLabel: string }) {
+const LANE_METRICS: LaneMetric[] = ["gold", "cs", "xp"];
+
+/** One player against their lane opponent, or against what `title` says, minute by minute. */
+export function LaneChart({
+  me,
+  opponent,
+  meLabel,
+  opponentLabel,
+  title,
+  metrics = LANE_METRICS,
+}: {
+  me: Frame[];
+  opponent: Frame[] | null;
+  meLabel: string;
+  opponentLabel: string;
+  title?: string;
+  metrics?: LaneMetric[];
+}) {
   const t = useT();
   const METRICS = t.charts.laneMetrics;
   const [metric, setMetric] = useState<LaneMetric>("gold");
@@ -32,9 +48,9 @@ export function LaneChart({ me, opponent, meLabel, opponentLabel }: { me: Frame[
   const { data, domain, zoom, handlers, area } = useMinuteZoom(all);
   return (
     <ChartCard
-      title={opponent ? t.charts.laneTitle : t.charts.overTheGame}
+      title={title ?? (opponent ? t.charts.laneTitle : t.charts.overTheGame)}
       subtitle={t.charts.perMinuteOf(METRICS[metric])}
-      actions={<Segmented label={t.common.metric} value={metric} onChange={setMetric} options={(["gold", "cs", "xp"] as const).map((value) => ({ value, label: METRICS[value] }))} />}
+      actions={<Segmented label={t.common.metric} value={metric} onChange={setMetric} options={metrics.map((value) => ({ value, label: METRICS[value] }))} />}
       legend={
         <>
           <LegendItem color="var(--s1)" label={meLabel} shape="line" />
@@ -74,8 +90,10 @@ export interface DamageRow {
   label: ReactNode;
   name: string;
   focus: boolean;
-  /** First row of the second team. */
+  /** First row of another team than the row before. */
   newTeam: boolean;
+  /** Over the team's first row, when the game has more than two teams. */
+  heading?: ReactNode;
   /** Physical, magic, true. */
   dealt: [number, number, number];
   taken: [number, number, number];
@@ -122,33 +140,35 @@ export function DamageByTypeChart({ rows }: { rows: DamageRow[] }) {
           const sum = total(values);
           const last = values.findLastIndex((v) => v > 0);
           return (
-            <div
-              key={r.key}
-              className={clsx("grid grid-cols-[minmax(0,10rem)_1fr_3rem] items-center gap-3 rounded-md px-2 py-1", r.focus && "bg-accent-soft", r.newTeam && "mt-2 border-t border-line pt-2")}
-              onPointerMove={(e) =>
-                tip.show(
-                  e,
-                  <TooltipBox
-                    title={r.name}
-                    rows={[
-                      ...types.map((type, i) => ({ key: type.label, color: type.color, shape: "square" as const, label: type.label, value: int(values[i]) })),
-                      { key: "total", label: t.damage.total, value: int(sum) },
-                    ]}
-                  />,
-                )
-              }
-              onPointerLeave={tip.hide}
-            >
-              <div className="min-w-0 text-xs">{r.label}</div>
-              <div className="flex h-2.5 gap-[2px]" style={{ width: `${(sum / max) * 100}%` }}>
-                {values.map((v, i) =>
-                  v > 0 ? (
-                    <div key={i} className={clsx("h-full", i === last && "rounded-r-[4px]")} style={{ flexGrow: v, flexBasis: 0, minWidth: 2, background: types[i].color }} />
-                  ) : null,
-                )}
+            <Fragment key={r.key}>
+              {r.heading && <div className={clsx("px-2 pb-0.5 text-[11px] text-ink-2", r.newTeam && "mt-2 border-t border-line pt-2")}>{r.heading}</div>}
+              <div
+                className={clsx("grid grid-cols-[minmax(0,10rem)_1fr_3rem] items-center gap-3 rounded-md px-2 py-1", r.focus && "bg-accent-soft", r.newTeam && !r.heading && "mt-2 border-t border-line pt-2")}
+                onPointerMove={(e) =>
+                  tip.show(
+                    e,
+                    <TooltipBox
+                      title={r.name}
+                      rows={[
+                        ...types.map((type, i) => ({ key: type.label, color: type.color, shape: "square" as const, label: type.label, value: int(values[i]) })),
+                        { key: "total", label: t.damage.total, value: int(sum) },
+                      ]}
+                    />,
+                  )
+                }
+                onPointerLeave={tip.hide}
+              >
+                <div className="min-w-0 text-xs">{r.label}</div>
+                <div className="flex h-2.5 gap-[2px]" style={{ width: `${(sum / max) * 100}%` }}>
+                  {values.map((v, i) =>
+                    v > 0 ? (
+                      <div key={i} className={clsx("h-full", i === last && "rounded-r-[4px]")} style={{ flexGrow: v, flexBasis: 0, minWidth: 2, background: types[i].color }} />
+                    ) : null,
+                  )}
+                </div>
+                <div className="tnum text-right text-xs text-ink">{compact(sum)}</div>
               </div>
-              <div className="tnum text-right text-xs text-ink">{compact(sum)}</div>
-            </div>
+            </Fragment>
           );
         })}
       </div>

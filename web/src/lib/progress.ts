@@ -8,17 +8,18 @@ export const LOWER_IS_BETTER: readonly ProgressMetric[] = ["deaths"];
 /** Metrics that are neither better nor worse higher up: the chart only says which way they went. */
 export const NEUTRAL: readonly ProgressMetric[] = ["pings"];
 
+/** Null when the game has no such number: no lane opponent, or Arena, without minions nor wards. */
 export function metricOf(r: GameRow, metric: ProgressMetric): number | null {
   const minutes = r.duration / 60;
   switch (metric) {
     case "csPerMin":
-      return minutes ? r.cs / minutes : null;
+      return minutes && r.placement === null ? r.cs / minutes : null;
     case "gd10":
       return r.goldDiff10;
     case "damagePerMin":
       return minutes ? r.damage / minutes : null;
     case "visionPerMin":
-      return minutes ? r.vision / minutes : null;
+      return minutes && r.placement === null ? r.vision / minutes : null;
     case "deaths":
       return r.deaths;
     case "kp":

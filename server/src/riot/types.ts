@@ -72,7 +72,11 @@ export interface ParticipantDto {
   riotIdGameName?: string;
   riotIdTagline?: string;
   summonerName?: string;
+  /** In Arena, only tells the first half of the teams (100) from the others (200): `playerSubteamId` is the real team. */
   teamId: number;
+  /** Arena only (0 or missing elsewhere): the player's team, from 1, and the place it finished in. */
+  playerSubteamId?: number;
+  subteamPlacement?: number;
   win: boolean;
   championId: number;
   championName: string;

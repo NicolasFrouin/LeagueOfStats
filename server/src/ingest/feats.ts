@@ -31,8 +31,8 @@ export function sourceOf(d: VictimDamageDto, championName: string): DamageSource
   return "other";
 }
 
-/** Players on the same side: the pair in Arena (whose two "teams" mix opponents), the team elsewhere. */
-const sideOf = (p: ParticipantDto) => (typeof p.playerSubteamId === "number" && p.playerSubteamId ? `s${p.playerSubteamId}` : `t${p.teamId}`);
+/** The player's team: 100 or 200, and in Arena, whose two "teams" mix opponents, the small team from 1. */
+export const teamOf = (p: ParticipantDto) => p.playerSubteamId || p.teamId;
 
 const NO_CHAMPION: Partial<Record<string, DamageSource>> = { TOWER: "tower", MINION: "minion", MONSTER: "monster" };
 
@@ -54,7 +54,7 @@ export function damageAroundKills(players: ParticipantDto[], events: TimelineEve
       const amount = (d.physicalDamage ?? 0) + (d.magicDamage ?? 0) + (d.trueDamage ?? 0);
       const dealer = byId.get(d.participantId);
       // Riot sometimes credits the victim's own side: that damage cannot be.
-      if (!(amount > 0) || (dealer && sideOf(dealer) === sideOf(victim))) continue;
+      if (!(amount > 0) || (dealer && teamOf(dealer) === teamOf(victim))) continue;
       const source = dealer ? sourceOf(d, dealer.championName) : NO_CHAMPION[d.type];
       if (!source) continue;
       const index = DAMAGE_SOURCES.indexOf(source);

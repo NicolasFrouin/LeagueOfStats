@@ -17,7 +17,7 @@ import { useT } from "../i18n/index.tsx";
 import { useAccounts, useFeats, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { historyQuery, periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
-import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
+import { compact, hours, int, kdaRatio, one, oneOrDash, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets, type Summary } from "../lib/stats.ts";
 import { lastTab, openingTab, rememberTab } from "../lib/tabs.ts";
 
@@ -117,7 +117,7 @@ export function ChampionDetail() {
                   <StatTile label={t.common.winRate} value={pct(s.winRate)} sub={t.common.record(s.wins, s.losses)} tone={s.winRate >= 0.5 ? "good" : "bad"} />
                   <StatTile label={t.common.gamesTitle} value={int(s.games)} sub={hours(s.seconds)} />
                   <StatTile label={t.common.kda} value={kdaRatio(s.kills, s.deaths, s.assists)} sub={`${one(s.kills)} / ${one(s.deaths)} / ${one(s.assists)}`} />
-                  <StatTile label={t.dashboard.csPerMinute} value={one(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
+                  <StatTile label={t.dashboard.csPerMinute} value={oneOrDash(s.csPerMin)} sub={t.champion.damagePerMin(s.damagePerMin)} />
                   <StatTile label={t.champion.killParticipation} value={pct(s.kp)} sub={t.champion.teamDamage(pct(s.damageShare))} />
                   <LaneTile s={s} />
                 </div>

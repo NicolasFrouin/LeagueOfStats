@@ -5,7 +5,7 @@ import { whereSql, type Filters } from "../filters.ts";
 import type { Row } from "./rows.ts";
 
 const GAME_COLUMNS = `
-  p.match_id, p.puuid, m.game_start, m.game_duration, m.queue_id, m.game_mode, m.patch, p.win, m.is_remake, p.team_id,
+  p.match_id, p.puuid, m.game_start, m.game_duration, m.queue_id, m.game_mode, m.patch, p.win, m.is_remake, p.team_id, p.placement,
   p.champion_id, p.position, p.kills, p.deaths, p.assists, p.cs, p.gold, p.damage, p.damage_taken, p.vision,
   p.wards_placed, p.control_wards, p.kp, p.damage_share, p.largest_multi_kill, p.penta_kills, p.solo_kills,
   p.time_dead, p.first_blood, o.champion_id AS opp_champion,
@@ -29,6 +29,7 @@ function toGameRow(r: Row, deltas: Map<string, number>): GameRow {
     win: !!r.win,
     remake: !!r.is_remake,
     teamId: r.team_id,
+    placement: r.placement ?? null,
     championId: r.champion_id,
     position: r.position,
     kills: r.kills,
@@ -82,7 +83,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
   const rows = ids.length
     ? (db.$client
         .query(
-          `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.champ_level,
+          `SELECT ${GAME_COLUMNS}, p.items, p.spell1, p.spell2, p.keystone, p.sub_style, p.augments, p.champ_level,
              json_extract(p.extras, '$.multikills') AS multikills
            ${GAME_FROM} WHERE ${where.sql} AND p.match_id IN (${inIds}) ORDER BY m.game_start DESC, p.participant_id`,
         )
@@ -92,7 +93,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
   const others = ids.length
     ? (db.$client
         .query(
-          `SELECT match_id, puuid, game_name, tag_line, champion_id, team_id FROM participants
+          `SELECT match_id, puuid, game_name, tag_line, champion_id, team_id, placement FROM participants
            WHERE match_id IN (${ids.map(() => "?").join(",")}) ORDER BY participant_id`,
         )
         .all(...ids) as Row[])
@@ -109,6 +110,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
       spells: [r.spell1, r.spell2],
       keystone: r.keystone,
       subStyle: r.sub_style,
+      augments: JSON.parse(r.augments),
       multikills: r.multikills ? JSON.parse(r.multikills) : null,
     }));
     const first = players[0];
@@ -127,6 +129,7 @@ export function matchList(db: Db, f: Filters, limit: number, offset: number): Ma
         tagLine: o.tag_line,
         championId: o.champion_id,
         teamId: o.team_id,
+        placement: o.placement ?? null,
       })),
     };
   });

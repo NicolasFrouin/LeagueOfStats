@@ -90,7 +90,7 @@ export function featTotals(db: Db, f: Filters): FeatsDto {
   };
 }
 
-/** Who kills you: only games with a timeline, which has the kills. Arena is left out: its two "teams" mix opponents. */
+/** Who kills you: only games with a timeline, which has the kills. Arena is left out: many short rounds, against 15 others. */
 function nemeses(db: Db, f: Filters): FeatsDto["nemeses"] {
   const where = whereSql(f);
   const rows = db.$client

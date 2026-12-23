@@ -52,7 +52,10 @@ export const participants = sqliteTable(
     puuid: text("puuid").notNull(),
     gameName: text("game_name").notNull(),
     tagLine: text("tag_line").notNull(),
+    /** 100 or 200; in Arena, the number of the player's own small team. */
     teamId: integer("team_id").notNull(),
+    /** The team's final place in Arena; null in every other mode. */
+    placement: integer("placement"),
     win: integer("win", { mode: "boolean" }).notNull(),
     championId: integer("champion_id").notNull(),
     champLevel: integer("champ_level").notNull(),
@@ -86,6 +89,8 @@ export const participants = sqliteTable(
     shards: text("shards", { mode: "json" }).$type<number[]>().notNull().default([]),
     /** The up to three numbers Riot keeps for each of `runes`, in the same order. */
     runeVars: text("rune_vars", { mode: "json" }).$type<number[][]>().notNull().default([]),
+    /** Arena's augments, in the order they were picked. */
+    augments: text("augments", { mode: "json" }).$type<number[]>().notNull().default([]),
     opponentParticipantId: integer("opponent_participant_id"),
     gold10: integer("gold10"),
     cs10: integer("cs10"),

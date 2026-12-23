@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { match, participant, timeline } from "../test/fixtures.ts";
+import { arenaMatch, match, participant, timeline } from "../test/fixtures.ts";
 import { extract, timelineDetail } from "./extract.ts";
 
 describe("extract", () => {
@@ -104,6 +104,33 @@ describe("extract", () => {
   });
 });
 
+describe("extract, in Arena", () => {
+  const { participants, teams } = extract(arenaMatch());
+
+  test("puts the players in their own small team, with its place and their augments", () => {
+    expect(participants.map((p) => p.teamId)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6]);
+    expect(participants[0]).toMatchObject({ placement: 6, win: false, augments: [13, 82] });
+    expect(participants[17]).toMatchObject({ placement: 1, win: true });
+    expect(teams.map((t) => [t.teamId, t.win, t.champion])).toEqual([[1, false, 6], [2, false, 6], [3, false, 6], [4, true, 6], [5, true, 6], [6, true, 6]]);
+  });
+
+  test("counts kill participation and damage in that team, not in Riot's half of the players", () => {
+    // 1 kill and 2 assists of the team's 1 + 2 + 3.
+    expect(participants[0].kp).toBeCloseTo(0.5);
+    expect(participants[0].damageShare).toBeCloseTo(1 / 3);
+  });
+
+  test("caps kill participation, as Riot can credit more assists than the team has kills", () => {
+    const game = arenaMatch();
+    game.info.participants[0].assists = 9;
+    expect(extract(game).participants[0].kp).toBe(1);
+  });
+
+  test("other modes have neither place nor augments", () => {
+    expect(extract(match()).participants[0]).toMatchObject({ teamId: 100, placement: null, augments: [] });
+  });
+});
+
 describe("timelineDetail", () => {
   const teamOf = new Map(Array.from({ length: 10 }, (_, i) => [i + 1, i < 5 ? 100 : 200]));
 
@@ -111,6 +138,12 @@ describe("timelineDetail", () => {
     const detail = timelineDetail(timeline(), teamOf);
     // At minute 10: team 100 earns (1+2+3+4+5)*100*10, team 200 (6+...+10)*100*10.
     expect(detail.goldDiff[10]).toEqual({ minute: 10, diff: (15 - 40) * 1000 });
+  });
+
+  test("has no gold lead in Arena, where no two teams face each other", () => {
+    const detail = timelineDetail(timeline(), new Map(Array.from({ length: 10 }, (_, i) => [i + 1, Math.floor(i / 3) + 1])));
+    expect(detail.goldDiff).toEqual([]);
+    expect(detail.frames[1]).toHaveLength(21);
   });
 
   test("drops undone purchases and keeps skill order", () => {

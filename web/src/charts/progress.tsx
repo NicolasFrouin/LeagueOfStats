@@ -53,7 +53,9 @@ export const formatMetric = (metric: ProgressMetric, v: number) => {
 export function ProgressChart({ rows, from = null, accounts, stale }: { rows: GameRow[]; from?: number | null; accounts: Map<string, AccountDto>; stale?: boolean }) {
   const t = useT();
   const { data: statics } = useStatic();
-  const [metric, setMetric] = useState<ProgressMetric>("csPerMin");
+  const [picked, setMetric] = useState<ProgressMetric | null>(null);
+  // Arena has no minions: alone, it opens on another metric.
+  const metric = picked ?? (rows.length > 0 && rows.every((r) => r.placement !== null) ? "damagePerMin" : "csPerMin");
   const series = useMemo(() => progress(rows, metric, WINDOW, from).filter((s) => s.points.length), [rows, metric, from]);
   const single = series.length === 1;
   const dots = single ? series[0].points : [];

@@ -99,6 +99,13 @@
       "when": 1798036810491,
       "tag": "0013_rune_vars",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798056638173,
+      "tag": "0014_arena",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { COMMUNITY_DRAGON, DATA_DRAGON, DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { augmentsOf, type ArenaAugment, type ClientAugment } from "./augments.ts";
 import { runeStats, type ClientPerk } from "./runeStats.ts";
 
 const QUEUES_URL = "https://static.developer.riotgames.com/docs/lol/queues.json";
@@ -56,27 +57,38 @@ interface DDragonSpell {
   name: string;
 }
 
-/** The client's rune data in this language; Data Dragon does not say what a rune's numbers count. */
-const clientPerks = (locale: string) => `${COMMUNITY_DRAGON}/latest/plugins/rcp-be-lol-game-data/global/${locale === DEFAULT_DDRAGON_LOCALE ? "default" : locale.toLowerCase()}/v1/perks.json`;
+/** The client's own data in this language: Data Dragon does not say what a rune's numbers count, and has no augments. */
+const clientData = (locale: string, file: string) => `${COMMUNITY_DRAGON}/latest/plugins/rcp-be-lol-game-data/global/${locale === DEFAULT_DDRAGON_LOCALE ? "default" : locale.toLowerCase()}/v1/${file}.json`;
+const arenaData = (locale: string) => `${COMMUNITY_DRAGON}/latest/cdragon/arena/${locale.toLowerCase()}.json`;
 
 /** `before` is what was known: it fills in for CommunityDragon, a volunteers' site, when it does not answer. */
 async function download(locale: string, before: StaticDataDto | null): Promise<StaticDataDto> {
   const [version] = await getJson<string[]>(`${DATA_DRAGON}/api/versions.json`);
   const base = `${DATA_DRAGON}/cdn/${version}/data/${locale}`;
-  const [champions, items, runes, spells, queues, perks] = await Promise.all([
+  const [champions, items, runes, spells, queues, perks, augments] = await Promise.all([
     getJson<{ data: Record<string, DDragonChampion> }>(`${base}/champion.json`),
     getJson<{ data: Record<string, DDragonItem> }>(`${base}/item.json`),
     getJson<DDragonRuneTree[]>(`${base}/runesReforged.json`),
     getJson<{ data: Record<string, DDragonSpell> }>(`${base}/summoner.json`),
     // Riot publishes queue descriptions in English only; the UI translates the common ones.
     getJson<{ queueId: number; map: string; description: string | null }[]>(QUEUES_URL).catch(() => []),
-    getJson<ClientPerk[]>(clientPerks(locale)).catch((error) => {
+    getJson<ClientPerk[]>(clientData(locale, "perks")).catch((error) => {
       console.warn(`[ddragon] ${locale} rune numbers failed, keeping the last ones: ${error.message}`);
       return null;
     }),
+    Promise.all([
+      getJson<ClientAugment[]>(clientData(locale, "cherry-augments")),
+      // Without the texts, the names and icons still tell the augments.
+      getJson<{ augments: ArenaAugment[] }>(arenaData(locale)).catch(() => ({ augments: [] })),
+    ])
+      .then(([client, arena]) => augmentsOf(client, arena.augments, locale))
+      .catch((error) => {
+        console.warn(`[ddragon] ${locale} augments failed, keeping the last ones: ${error.message}`);
+        return before?.augments;
+      }),
   ]);
 
-  const data: StaticDataDto = { version, champions: {}, items: {}, runes: {}, spells: {}, queues: {} };
+  const data: StaticDataDto = { version, champions: {}, items: {}, runes: {}, spells: {}, queues: {}, augments };
   for (const c of Object.values(champions.data)) data.champions[Number(c.key)] = { key: c.id, name: c.name };
   for (const [id, item] of Object.entries(items.data)) {
     data.items[Number(id)] = { name: item.name, gold: item.gold.total, kind: itemKind(Number(id), item, items.data) };

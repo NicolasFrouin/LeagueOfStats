@@ -103,7 +103,7 @@ export function Activity() {
                     </span>
                     <span className="flex flex-wrap gap-1.5">
                       {s.games.map((g) => (
-                        <Result key={g.matchId} win={g.win} short />
+                        <Result key={g.matchId} win={g.win} place={g.placement} short />
                       ))}
                     </span>
                     <span className="tnum ml-auto text-ink-2">{t.common.record(wins, s.games.length - wins)}</span>

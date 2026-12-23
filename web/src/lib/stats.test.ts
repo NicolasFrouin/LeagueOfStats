@@ -12,6 +12,7 @@ const row = (matchId: string, puuid: string, overrides: Partial<GameRow> = {}): 
   win: true,
   remake: false,
   teamId: 100,
+  placement: null,
   championId: 1,
   position: "MIDDLE",
   kills: 4,
@@ -44,6 +45,21 @@ const row = (matchId: string, puuid: string, overrides: Partial<GameRow> = {}): 
   opponentQuestAt: null,
   pings: null,
   ...overrides,
+});
+
+describe("Arena", () => {
+  const arena = row("C", "acc-1", { placement: 2, cs: 1, vision: 0, gold: 15000 });
+
+  test("its games are left out of the CS and vision averages, not of the others", () => {
+    const s = summarize([row("A", "acc-1"), arena]);
+    expect(s.csPerMin).toBeCloseTo(200 / 30);
+    expect(s.visionPerMin).toBeCloseTo(20 / 30);
+    expect(s.goldPerMin).toBeCloseTo(27000 / 60);
+  });
+
+  test("alone, there is nothing to average", () => {
+    expect(summarize([arena])).toMatchObject({ csPerMin: null, visionPerMin: null, games: 1 });
+  });
 });
 
 describe("a game two tracked accounts played together", () => {

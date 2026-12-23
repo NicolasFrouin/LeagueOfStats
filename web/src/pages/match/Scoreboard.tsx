@@ -21,6 +21,53 @@ export const TEAM_OBJECTIVES = [
 ] as const satisfies readonly (readonly [Exclude<keyof TeamDetail["objectives"], "champion">, GameIconName])[];
 type TeamObjective = (typeof TEAM_OBJECTIVES)[number];
 
+/** Champion, level, spells and runes (none in Arena), then who played it. */
+export function PlayerCell({ player: p }: { player: ParticipantDetail }) {
+  const t = useT();
+  const { data: statics } = useStatic();
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative shrink-0">
+        <ChampionIcon id={p.championId} size={32} />
+        <span className="absolute -right-1 -bottom-1 rounded bg-surface-3 px-0.5 text-[9px] font-semibold">{p.champLevel}</span>
+      </div>
+      <div className="flex shrink-0 flex-col gap-0.5">
+        <SpellIcon id={p.spells[0]} size={15} />
+        <SpellIcon id={p.spells[1]} size={15} />
+      </div>
+      {p.keystone > 0 && (
+        <div className="flex shrink-0 flex-col gap-0.5">
+          <RuneIcon id={p.keystone} size={15} />
+          <RuneIcon id={p.subStyle} size={15} />
+        </div>
+      )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-1.5 font-medium text-ink">
+          <AccountDot color={p.color} />
+          <span className="truncate" title={`${p.gameName}#${p.tagLine}`}>
+            {p.gameName} <span className="font-normal text-ink-3">#{p.tagLine}</span>
+          </span>
+        </div>
+        <div className="text-xs text-ink-2">
+          {championName(statics, p.championId)}
+          {p.position ? ` · ${t.positions[p.position as Position] ?? p.position}` : ""}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DamageBar({ value, max, className = "w-28" }: { value: number; max: number; className?: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className={clsx("h-2 overflow-hidden rounded-full bg-surface-3", className)}>
+        <div className="h-full rounded-full" style={{ width: `${(value / max) * 100}%`, background: "var(--s1)" }} />
+      </div>
+      <span className="text-xs text-ink">{compact(value)}</span>
+    </div>
+  );
+}
+
 export function Scoreboard({
   team,
   players,
@@ -41,7 +88,6 @@ export function Scoreboard({
   remake: boolean;
 }) {
   const t = useT();
-  const { data: statics } = useStatic();
   const maxDamage = Math.max(1, ...players.map((p) => p.damage));
   const o = team.objectives;
   return (
@@ -101,32 +147,7 @@ export function Scoreboard({
             {players.map((p) => (
               <tr key={p.participantId} onClick={() => onFocus(p.participantId)} className={clsx("cursor-pointer border-t border-line", p.participantId === focus.participantId ? "bg-accent-soft" : "hover:bg-surface-2")}>
                 <td className="py-1.5 pl-4">
-                  <div className="flex items-center gap-2">
-                    <div className="relative">
-                      <ChampionIcon id={p.championId} size={32} />
-                      <span className="absolute -right-1 -bottom-1 rounded bg-surface-3 px-0.5 text-[9px] font-semibold">{p.champLevel}</span>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <SpellIcon id={p.spells[0]} size={15} />
-                      <SpellIcon id={p.spells[1]} size={15} />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <RuneIcon id={p.keystone} size={15} />
-                      <RuneIcon id={p.subStyle} size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 font-medium text-ink">
-                        <AccountDot color={p.color} />
-                        <span className="truncate" title={`${p.gameName}#${p.tagLine}`}>
-                          {p.gameName} <span className="font-normal text-ink-3">#{p.tagLine}</span>
-                        </span>
-                      </div>
-                      <div className="text-xs text-ink-2">
-                        {championName(statics, p.championId)}
-                        {p.position ? ` · ${t.positions[p.position as Position] ?? p.position}` : ""}
-                      </div>
-                    </div>
-                  </div>
+                  <PlayerCell player={p} />
                 </td>
                 <td className="text-right">
                   <div className="text-ink">
@@ -145,12 +166,7 @@ export function Scoreboard({
                   </div>
                 </td>
                 <td className="pl-6">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-28 overflow-hidden rounded-full bg-surface-3">
-                      <div className="h-full rounded-full" style={{ width: `${(p.damage / maxDamage) * 100}%`, background: "var(--s1)" }} />
-                    </div>
-                    <span className="text-xs text-ink">{compact(p.damage)}</span>
-                  </div>
+                  <DamageBar value={p.damage} max={maxDamage} />
                 </td>
                 <td className="text-right text-ink">{compact(p.gold)}</td>
                 <td className="text-right text-ink">{p.vision}</td>

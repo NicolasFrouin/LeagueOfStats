@@ -104,3 +104,24 @@ describe("StaticData runes", () => {
     expect(later?.runes[8000].stats).toBeUndefined();
   });
 });
+
+describe("StaticData augments", () => {
+  test("are read from CommunityDragon, and kept when it stops answering", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "los-ddragon-"));
+    const serve = (answers: boolean) => {
+      fakeDDragon([]);
+      const dragon = globalThis.fetch;
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const url = String(input);
+        if (answers && url.endsWith("/global/default/v1/cherry-augments.json")) return new Response(JSON.stringify([{ id: 13, nameTRA: "Celestial Body", augmentSmallIconPath: "/lol-game-data/assets/ASSETS/UX/a_small.png", rarity: "kGold" }]));
+        return dragon(input);
+      }) as typeof fetch;
+    };
+    // Without the texts (a 404 here), the names are still there.
+    const augments = { 13: { name: "Celestial Body", icon: "ux/a_small.png", rarity: "gold" as const } };
+    serve(true);
+    expect((await new StaticData(dir).get("en_US"))?.augments).toEqual(augments);
+    serve(false);
+    expect((await new StaticData(dir).get("en_US"))?.augments).toEqual(augments);
+  });
+});

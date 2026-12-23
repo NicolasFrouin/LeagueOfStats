@@ -1,4 +1,4 @@
-import { RANKED_QUEUE_TYPES, type LiveGameDto, type LiveRankDto, type LiveScoutDto, type LiveScoutPlayerDto, type Platform, type ScoutHistory } from "@los/shared";
+import { ARENA_MODE, RANKED_QUEUE_TYPES, type LiveGameDto, type LiveRankDto, type LiveScoutDto, type LiveScoutPlayerDto, type Platform, type ScoutHistory } from "@los/shared";
 import type { Db } from "../db/client.ts";
 import type { ChampionMasteryDto, LeagueEntryDto } from "../riot/types.ts";
 
@@ -111,14 +111,15 @@ export class Scout {
             ? this.cached(`mastery:${platform}:${p.puuid}:${p.championId}`, () => this.lookup.championMastery(platform, p.puuid, p.championId)).then(toMastery, () => null)
             : null,
         ]);
-        const side = p.puuid === game.puuid ? "self" : p.teamId === myTeam ? "ally" : "enemy";
+        // Riot puts every Arena player in the same team until the game ends.
+        const side = p.puuid === game.puuid ? "self" : game.gameMode === ARENA_MODE ? null : p.teamId === myTeam ? "ally" : "enemy";
         return {
           ...p,
           tracked: !!p.puuid && seen.has(p.puuid),
           ranks,
           mastery,
           ...this.history(p.puuid, visible),
-          champion: this.championRecord(game.puuid, p.championId, side),
+          champion: side && this.championRecord(game.puuid, p.championId, side),
         };
       }),
     );

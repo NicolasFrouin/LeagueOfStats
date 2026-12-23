@@ -21,7 +21,6 @@ export function GameOverview({
   players,
   focusTeam,
   map,
-  teams,
   children,
 }: {
   timeline: TimelineDetail;
@@ -29,8 +28,6 @@ export function GameOverview({
   players: ParticipantDetail[];
   focusTeam: number;
   map: GameMap | null;
-  /** Two teams face each other: not in Arena. */
-  teams: boolean;
   /** The chart shown under the gold lead, beside the objectives. */
   children: ReactNode;
 }) {
@@ -57,7 +54,7 @@ export function GameOverview({
       points={timeline.goldDiff}
       team={focusTeam}
       duration={duration}
-      events={teams ? [...kills, ...objectives] : undefined}
+      events={[...kills, ...objectives]}
       story={(m) => <MinuteEvents kills={kills.filter((k) => k.minute === m)} objectives={objectives.filter((o) => o.minute === m)} players={byId} />}
       minute={minute}
       hint={hint}

@@ -8,6 +8,7 @@ import { ChampionIcon } from "../../components/icons.tsx";
 import { AccountDot, Button, Card, CardHeader } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useStatic } from "../../lib/api.ts";
+import { teamsByPlace } from "../../lib/arena.ts";
 import { championName } from "../../lib/ddragon.ts";
 import { clock, int } from "../../lib/format.ts";
 
@@ -34,14 +35,14 @@ function rowIcon(key: ParticipantStatKey): ReactNode {
   return src ? <GameIcon src={src} size={16} /> : undefined;
 }
 
-/** Every listed end-of-game stat, and the feats, for the ten players, folded away until asked for. */
+/** Every listed end-of-game stat, and the feats, for every player, folded away until asked for. */
 export function AllStats({ players, focus, onFocus }: { players: ParticipantDetail[]; focus: ParticipantDetail; onFocus: (id: number) => void }) {
   const t = useT();
   const { data: statics } = useStatic();
   const [open, setOpen] = useState(false);
+  const arena = players.some((p) => p.placement !== null);
   if (!players.some((p) => Object.keys(p.stats).length)) return null;
-  const firstEnemy = players.findIndex((p) => p.teamId !== players[0].teamId);
-  const cell = (i: number) => clsx(i === firstEnemy && "border-l border-line", players[i].participantId === focus.participantId && "bg-accent-soft");
+  const cell = (i: number) => clsx(i > 0 && players[i].teamId !== players[i - 1].teamId && "border-l border-line", players[i].participantId === focus.participantId && "bg-accent-soft");
   const groups: StatGroup[] = (Object.entries(PARTICIPANT_STAT_GROUPS) as [ParticipantStatGroup, readonly ParticipantStatKey[]][]).map(([group, keys]) => ({
     title: t.stats.groups[group],
     rows: keys.map((key) => ({ key, label: t.stats.labels[key], value: (p) => p.stats[key], time: TIME_STATS.includes(key), icon: rowIcon(key) })),
@@ -77,8 +78,18 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
       />
       {open && (
         <div className="overflow-x-auto pb-3">
-          <table className="tnum w-full min-w-[820px] text-xs">
+          <table className="tnum w-full text-xs" style={{ minWidth: 220 + players.length * 60 }}>
             <thead>
+              {arena && (
+                <tr>
+                  <td className="sticky left-0 z-10 bg-surface" />
+                  {teamsByPlace(players, focus.teamId).map((team, i) => (
+                    <th key={team.teamId} scope="colgroup" colSpan={team.players.length} className={clsx("pt-1 text-center font-medium text-ink-2", i > 0 && "border-l border-line")}>
+                      {team.placement && t.arena.place(team.placement)}
+                    </th>
+                  ))}
+                </tr>
+              )}
               <tr>
                 <th scope="col" className="sticky left-0 z-10 bg-surface pl-4">
                   <span className="sr-only">{t.common.player}</span>
@@ -97,7 +108,8 @@ export function AllStats({ players, focus, onFocus }: { players: ParticipantDeta
               </tr>
             </thead>
             {groups.map((group) => {
-              const rows = group.rows.filter((row) => players.some((p) => (row.value(p) ?? undefined) !== undefined));
+              // Arena has no minions, towers nor wards: a row of zeros there is not a number anyone got.
+              const rows = group.rows.filter((row) => players.some((p) => (arena ? row.value(p) : (row.value(p) ?? undefined) !== undefined)));
               if (!rows.length) return null;
               // A group with icons gives every row the room for one, so the labels line up.
               const iconed = rows.some((row) => row.icon);

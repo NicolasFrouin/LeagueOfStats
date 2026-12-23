@@ -1,4 +1,4 @@
-import { DATA_DRAGON, type StaticDataDto } from "@los/shared";
+import { COMMUNITY_DRAGON, DATA_DRAGON, type StaticDataDto } from "@los/shared";
 import type { Messages } from "../i18n/en.tsx";
 
 const CDN = `${DATA_DRAGON}/cdn`;
@@ -32,6 +32,12 @@ export function spellIcon(data: StaticDataDto | undefined, id: number) {
 export function runeIcon(data: StaticDataDto | undefined, id: number) {
   const icon = data?.runes[id]?.icon;
   return icon ? `${CDN}/img/${icon}` : null;
+}
+
+/** From the client's own files: the game's miss some. */
+export function augmentIcon(data: StaticDataDto | undefined, id: number) {
+  const icon = data?.augments?.[id]?.icon;
+  return icon ? `${COMMUNITY_DRAGON}/latest/plugins/rcp-be-lol-game-data/global/default/assets/${icon}` : null;
 }
 
 /** An ability's icon, from the champion's Data Dragon file name ("AhriQ.png"). */

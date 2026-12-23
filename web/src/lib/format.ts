@@ -78,6 +78,8 @@ export function sampleDate(tag: string, prefs: DatePrefs) {
 
 export const int = (n: number) => formats.int.format(n);
 export const one = (n: number) => formats.one.format(n);
+/** A dash when there is nothing to average. */
+export const oneOrDash = (n: number | null) => (n === null ? "–" : one(n));
 export const two = (n: number) => formats.two.format(n);
 export const compact = (n: number) => (Math.abs(n) < 10_000 ? formats.int.format(n) : formats.compact.format(n));
 export const pct = (ratio: number) => formats.percent.format(ratio);

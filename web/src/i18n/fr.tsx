@@ -140,6 +140,7 @@ export const fr: Messages = {
       720: "Clash ARAM",
       1700: "Arène",
       1710: "Arène",
+      1740: "Arène",
       1750: "Arène",
     },
     modes: { CHERRY: "Arène", ARAM: "ARAM", URF: "URF", ONEFORALL: "Un pour tous", NEXUSBLITZ: "Raid du Nexus", STRAWBERRY: "Essaim", ULTBOOK: "Grimoire ultime", CLASSIC: "Faille de l'invocateur" },
@@ -407,7 +408,7 @@ export const fr: Messages = {
     towerOrMonster: "une tourelle ou un monstre",
     kills: (n) => count(n, "kill", "kills"),
     pings: (name) => `Signaux de ${name}`,
-    pingsSubtitle: (total, rank) => `${count(total, "signal", "signaux")} dans cette partie, ${rank === 1 ? "le plus des dix joueurs" : `${rank}e des dix joueurs`}`,
+    pingsSubtitle: (total, rank, players) => `${count(total, "signal", "signaux")} dans cette partie, ${rank === 1 ? `le plus des ${players} joueurs` : `${rank}e des ${players} joueurs`}`,
     pingsByPlayer: "Par joueur",
     noPings: (name) => `${name} n'a fait aucun signal dans cette partie`,
     feats: (name) => `Exploits de ${name}`,
@@ -437,6 +438,35 @@ export const fr: Messages = {
     bans: "Bans",
     damageToChampions: "Dégâts aux champions",
     perMinShort: "/min",
+  },
+
+  arena: {
+    place: (n) => `${n === 1 ? "1re" : `${n}e`} place`,
+    placeShort: (n) => (n === 1 ? "1re" : `${n}e`),
+    placeColumn: "Place",
+    standings: "Classement",
+    standingsSubtitle: (teams, size, winners) => `${teams} équipes de ${size}, dans l'ordre d'arrivée ; les ${winners} premières gagnent`,
+    otherTeams: "Autres équipes",
+    othersAverage: "Moyenne des autres joueurs",
+    comparedTitle: "Face aux autres joueurs",
+    damageLine: (damage) => (
+      <>
+        <span className="tnum text-ink">{damage}</span> dégâts
+      </>
+    ),
+    goldLine: (gold) => (
+      <>
+        <span className="tnum text-ink">{gold}</span> or
+      </>
+    ),
+    augments: "Optimisations",
+    augmentsOf: (name) => `Optimisations de ${name}`,
+    augmentsSubtitle: "Dans l'ordre où elles ont été choisies",
+    augment: (id) => `Optimisation ${id}`,
+    rarities: { silver: "Optimisation argent", gold: "Optimisation or", prismatic: "Optimisation prismatique" },
+    otherRarity: "Optimisation d'événement",
+    players: "Joueurs",
+    teamsUnknown: "Riot n'indique qui joue avec qui qu'une fois la partie terminée",
   },
 
   lane: {

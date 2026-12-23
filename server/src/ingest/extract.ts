@@ -1,7 +1,7 @@
 import { PINGS, type ParticipantExtras, type Ping, type TimelineDetail } from "@los/shared";
 import type { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
-import { damageAroundKills, featsOf } from "./feats.ts";
+import { damageAroundKills, featsOf, teamOf } from "./feats.ts";
 import { questOf } from "./quests.ts";
 
 type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
@@ -133,6 +133,29 @@ export function extrasOf(p: ParticipantDto, opponent?: ParticipantDto): Particip
   return Object.fromEntries(Object.entries(extras).filter(([, v]) => v !== undefined)) as ParticipantExtras;
 }
 
+const AUGMENT_SLOTS = [1, 2, 3, 4, 5, 6].map((n) => `playerAugment${n}`);
+
+/**
+ * Arena's teams, one row each. Riot's own two only tell the winners from the others, under numbers (100 and 0) that miss
+ * the losing players' (200), and hold everyone's bans, which are left to the raw game.
+ */
+function arenaTeams(matchId: string, participants: ParticipantDto[]): TeamRow[] {
+  return [...Map.groupBy(participants, teamOf)].map(([teamId, players]) => ({
+    matchId,
+    teamId,
+    win: players[0].win,
+    bans: [],
+    baron: 0,
+    dragon: 0,
+    riftHerald: 0,
+    horde: 0,
+    atakhan: 0,
+    tower: 0,
+    inhibitor: 0,
+    champion: players.reduce((s, p) => s + p.kills, 0),
+  }));
+}
+
 export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
   const { info } = match;
   const matchId = match.metadata.matchId;
@@ -142,8 +165,9 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
   const teamKills = new Map<number, number>();
   const teamDamage = new Map<number, number>();
   for (const p of info.participants) {
-    teamKills.set(p.teamId, (teamKills.get(p.teamId) ?? 0) + p.kills);
-    teamDamage.set(p.teamId, (teamDamage.get(p.teamId) ?? 0) + p.totalDamageDealtToChampions);
+    const team = teamOf(p);
+    teamKills.set(team, (teamKills.get(team) ?? 0) + p.kills);
+    teamDamage.set(team, (teamDamage.get(team) ?? 0) + p.totalDamageDealtToChampions);
   }
 
   const at10 = frameAt(timeline, 10);
@@ -153,16 +177,19 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
 
   const rows: ParticipantRow[] = info.participants.map((p) => {
     const position = positionOf(p);
+    const teamId = teamOf(p);
+    // Riot counts Arena's shares over the half of the players that won or lost, not over the player's own team.
+    const shares = p.playerSubteamId ? undefined : p.challenges;
     const opponents = position
-      ? info.participants.filter((o) => o.teamId !== p.teamId && positionOf(o) === position)
+      ? info.participants.filter((o) => teamOf(o) !== teamId && positionOf(o) === position)
       : [];
     const f10 = at10?.participantFrames[String(p.participantId)];
     const f15 = at15?.participantFrames[String(p.participantId)];
     const primary = p.perks?.styles?.find((s) => s.description === "primaryStyle") ?? p.perks?.styles?.[0];
     const sub = p.perks?.styles?.find((s) => s.description === "subStyle") ?? p.perks?.styles?.[1];
     const selections = [...(primary?.selections ?? []), ...(sub?.selections ?? [])];
-    const kills = teamKills.get(p.teamId) ?? 0;
-    const teamTotal = teamDamage.get(p.teamId) ?? 0;
+    const kills = teamKills.get(teamId) ?? 0;
+    const teamTotal = teamDamage.get(teamId) ?? 0;
 
     return {
       matchId,
@@ -170,7 +197,8 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       puuid: p.puuid,
       gameName: p.riotIdGameName || p.summonerName || "",
       tagLine: p.riotIdTagline ?? "",
-      teamId: p.teamId,
+      teamId,
+      placement: (p.playerSubteamId && p.subteamPlacement) || null,
       win: p.win,
       championId: p.championId,
       champLevel: p.champLevel,
@@ -186,8 +214,9 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       wardsPlaced: p.wardsPlaced,
       wardsKilled: p.wardsKilled,
       controlWards: p.challenges?.controlWardsPlaced ?? p.detectorWardsPlaced ?? 0,
-      kp: p.challenges?.killParticipation ?? (kills ? (p.kills + p.assists) / kills : 0),
-      damageShare: p.challenges?.teamDamagePercentage ?? (teamTotal ? p.totalDamageDealtToChampions / teamTotal : 0),
+      // Riot can credit more assists than the team has kills, in Arena.
+      kp: shares?.killParticipation ?? (kills ? Math.min(1, (p.kills + p.assists) / kills) : 0),
+      damageShare: shares?.teamDamagePercentage ?? (teamTotal ? p.totalDamageDealtToChampions / teamTotal : 0),
       largestMultiKill: p.largestMultiKill,
       pentaKills: p.pentaKills,
       soloKills: p.challenges?.soloKills ?? 0,
@@ -202,6 +231,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       runes: selections.map((s) => s.perk),
       runeVars: selections.map(varsOf),
       shards: p.perks?.statPerks ? [p.perks.statPerks.offense, p.perks.statPerks.flex, p.perks.statPerks.defense] : [],
+      augments: AUGMENT_SLOTS.map((slot) => num(p[slot]) ?? 0).filter((id) => id > 0),
       opponentParticipantId: opponents.length === 1 ? opponents[0].participantId : null,
       gold10: f10?.totalGold ?? null,
       cs10: f10 ? f10.minionsKilled + f10.jungleMinionsKilled : null,
@@ -216,7 +246,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
     };
   });
 
-  const teamRows: TeamRow[] = info.teams.map((t) => ({
+  const teamRows: TeamRow[] = info.participants.some((p) => p.playerSubteamId) ? arenaTeams(matchId, info.participants) : info.teams.map((t) => ({
     matchId,
     teamId: t.teamId,
     win: t.win,
@@ -273,15 +303,16 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
 }
 
 /** The parts of a timeline the match page draws. Computed on request from the stored raw timeline. */
-export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number>): TimelineDetail {
+export function timelineDetail(timeline: TimelineDto, teams: Map<number, number>): TimelineDetail {
   const interval = timeline.info.frameInterval || 60_000;
   const detail: TimelineDetail = { goldDiff: [], frames: {}, kills: [], objectives: [], builds: {}, skills: {} };
+  const twoSides = [...teams.values()].every((team) => team === 100 || team === 200);
 
   timeline.info.frames.forEach((frame, index) => {
     const minute = Math.round((index * interval) / 60_000);
     let diff = 0;
     for (const pf of Object.values(frame.participantFrames)) {
-      const team = teamOf.get(pf.participantId);
+      const team = teams.get(pf.participantId);
       diff += team === 100 ? pf.totalGold : -pf.totalGold;
       (detail.frames[pf.participantId] ??= []).push({
         minute,
@@ -291,7 +322,7 @@ export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number
         level: pf.level,
       });
     }
-    detail.goldDiff.push({ minute, diff });
+    if (twoSides) detail.goldDiff.push({ minute, diff });
 
     for (const e of frame.events) {
       const pid = e.participantId ?? 0;
@@ -313,7 +344,7 @@ export function timelineDetail(timeline: TimelineDto, teamOf: Map<number, number
             t: e.timestamp,
             type: e.monsterType ?? "MONSTER",
             subType: e.monsterSubType ?? null,
-            teamId: e.killerTeamId ?? teamOf.get(e.killerId ?? 0) ?? 0,
+            teamId: e.killerTeamId ?? teams.get(e.killerId ?? 0) ?? 0,
             lane: null,
             tower: null,
             killer: e.killerId ?? 0,

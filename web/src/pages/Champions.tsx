@@ -9,7 +9,7 @@ import { useT, type Messages } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMastery, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
-import { compact, int, kdaRatio, one, pct, timeAgo } from "../lib/format.ts";
+import { compact, int, kdaRatio, one, oneOrDash, pct, timeAgo } from "../lib/format.ts";
 import { groupSummaries, type Summary } from "../lib/stats.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
@@ -103,11 +103,11 @@ export function Champions() {
                         {one(s.kills)}/{one(s.deaths)}/{one(s.assists)}
                       </div>
                     </td>
-                    <td className="px-2 text-right text-ink-2">{one(s.csPerMin)}</td>
+                    <td className="px-2 text-right text-ink-2">{oneOrDash(s.csPerMin)}</td>
                     <td className="px-2 text-right text-ink-2">{int(s.damagePerMin)}</td>
                     <td className="px-2 text-right text-ink-2">{int(s.goldPerMin)}</td>
                     <td className="px-2 text-right text-ink-2">{pct(s.kp)}</td>
-                    <td className="px-2 text-right text-ink-2">{one(s.visionPerMin)}</td>
+                    <td className="px-2 text-right text-ink-2">{oneOrDash(s.visionPerMin)}</td>
                     <td className="px-2 text-right">
                       <Delta value={s.goldDiff10} />
                     </td>
