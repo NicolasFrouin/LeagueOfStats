@@ -1,15 +1,17 @@
 import type { ParticipantDetail } from "@los/shared";
 import clsx from "clsx";
 import { X } from "lucide-react";
-import { useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type PointerEvent, type ReactNode } from "react";
 import type { GameMinute } from "../../charts/gold.tsx";
 import { ChartCard, LegendItem, TooltipBox, useHoverTip } from "../../charts/kit.tsx";
+import { MapFrame, MapLayer, useMapZoom } from "../../charts/mapZoom.tsx";
 import { GameIcon, objectiveIcon } from "../../components/gameIcons.tsx";
 import { ChampionIcon } from "../../components/icons.tsx";
 import { Segmented } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { clock } from "../../lib/format.ts";
 import { buildingAt, buildingIcon, onMap, type BuildingSpot, type GameMap } from "../../lib/gameMaps.ts";
+import { markScale, reveal } from "../../lib/mapView.ts";
 import { Fight, isBuilding, Killer, MAP_INK, objectiveLabel, teamColor, type GameKill, type GameObjective } from "./events.tsx";
 
 /**
@@ -45,6 +47,14 @@ export function EventMap({
   const [mode, setMode] = useState<"kills" | "buildings">("kills");
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const tip = useHoverTip();
+  const zoom = useMapZoom();
+  const { change } = zoom;
+  // An objective pointed at in the list may be out of the part in sight.
+  const target = active && active.x !== null && active.y !== null ? onMap(map, active.x, active.y) : null;
+  const [left, top] = [target?.left, target?.top];
+  useEffect(() => {
+    if (left !== undefined && top !== undefined) change((v) => reveal(v, left, top), true);
+  }, [left, top, change]);
   const { at } = minute;
   const byId = new Map(players.map((p) => [p.participantId, p]));
   const past = (e: { minute: number }) => at === null || e.minute <= at;
@@ -78,6 +88,9 @@ export function EventMap({
     const p = onMap(map, x, y);
     return { left: `${p.left * 100}%`, top: `${p.top * 100}%` };
   };
+  // Marks are sized against the window, whatever the zoom, and grow a little with it.
+  const grow = markScale(zoom.view.z);
+  const sized = (percent: number) => ({ width: `${(percent * grow) / zoom.view.z}%`, height: `${(percent * grow) / zoom.view.z}%` });
   const mark = "absolute flex -translate-1/2 items-center justify-center rounded-full transition-opacity duration-150";
 
   return (
@@ -127,90 +140,92 @@ export function EventMap({
       }
     >
       <div className="mx-auto w-full max-w-md px-2">
-        <div role="img" aria-label={`${t.overview.mapTitle[mode]}${time ? ` · ${time}` : ""}`} className="relative aspect-square w-full overflow-hidden rounded-lg" style={{ background: MAP_INK }}>
-          <img src={map.image} alt="" draggable={false} className="absolute inset-0 size-full select-none" />
+        <MapFrame zoom={zoom} label={`${t.overview.mapTitle[mode]}${time ? ` · ${time}` : ""}`} className="aspect-square w-full" style={{ background: MAP_INK }}>
+          <MapLayer zoom={zoom}>
+            <img src={map.image} alt="" draggable={false} className="absolute inset-0 size-full select-none" />
 
-          {mode === "buildings" &&
-            spots.map(({ spot, ally, destroyed }) => {
-              const gone = destroyed.filter(past);
-              const fresh = destroyed.some(now);
-              const name = objectiveLabel(t, { ...spot, subType: null });
-              return (
-                <span
-                  key={`${spot.x},${spot.y}`}
-                  className={clsx(mark, "size-[9%]", fresh && "z-10 ring-2 ring-white", !gone.length && "opacity-30 grayscale")}
-                  style={place(spot.x, spot.y)}
-                  {...pointable(
-                    { minute: gone.at(-1)?.minute ?? -1 },
-                    <TooltipBox
-                      title={`${name} · ${ally ? t.common.yourTeam : t.common.enemyTeam}`}
-                      rows={gone.map((b) => ({ key: b.key, label: <Killer player={byId.get(b.killer)} ally={b.ally} building size={20} />, value: clock(b.t / 1000) }))}
-                      footer={gone.length ? undefined : t.overview.standing}
-                    />,
-                  )}
-                >
-                  <img src={buildingIcon(spot.type, ally)} alt="" draggable={false} className="size-full" />
-                </span>
-              );
-            })}
+            {mode === "buildings" &&
+              spots.map(({ spot, ally, destroyed }) => {
+                const gone = destroyed.filter(past);
+                const fresh = destroyed.some(now);
+                const name = objectiveLabel(t, { ...spot, subType: null });
+                return (
+                  <span
+                    key={`${spot.x},${spot.y}`}
+                    className={clsx(mark, fresh && "z-10 ring-2 ring-white", !gone.length && "opacity-30 grayscale")}
+                    style={{ ...place(spot.x, spot.y), ...sized(9) }}
+                    {...pointable(
+                      { minute: gone.at(-1)?.minute ?? -1 },
+                      <TooltipBox
+                        title={`${name} · ${ally ? t.common.yourTeam : t.common.enemyTeam}`}
+                        rows={gone.map((b) => ({ key: b.key, label: <Killer player={byId.get(b.killer)} ally={b.ally} building size={20} />, value: clock(b.t / 1000) }))}
+                        footer={gone.length ? undefined : t.overview.standing}
+                      />,
+                    )}
+                  >
+                    <img src={buildingIcon(spot.type, ally)} alt="" draggable={false} className="size-full" />
+                  </span>
+                );
+              })}
 
-          {(mode === "kills" ? shownKills : kills.filter(now)).map((k) => (
-            <span
-              key={k.key}
-              className={clsx(mark, "size-6", now(k) ? "z-10" : at !== null && "opacity-55")}
-              style={place(k.x, k.y)}
-              {...pointable(
-                k,
-                <TooltipBox
-                  title={clock(k.t / 1000)}
-                  rows={[]}
-                  footer={
-                    <span className="flex items-center gap-3">
-                      <Fight killer={<Killer player={byId.get(k.killer)} ally={k.ally} building={false} />}>
-                        <Killer player={byId.get(k.victim)} ally={!k.ally} building={false} />
-                      </Fight>
-                      {k.assists.length > 0 && (
-                        <span className="flex items-center gap-1.5 border-l border-line pl-3">
-                          {t.overview.assists}
-                          {k.assists.map((id) => (
-                            <Killer key={id} player={byId.get(id)} ally={k.ally} building={false} size={18} />
-                          ))}
-                        </span>
-                      )}
-                    </span>
-                  }
-                />,
-              )}
-            >
+            {(mode === "kills" ? shownKills : kills.filter(now)).map((k) => (
               <span
-                className="rounded-full"
-                style={{
-                  width: now(k) ? 13 : 10,
-                  height: now(k) ? 13 : 10,
-                  background: teamColor(k.ally),
-                  boxShadow: `0 0 0 2px ${now(k) ? "#fff" : MAP_INK}`,
-                }}
-              />
-            </span>
-          ))}
+                key={k.key}
+                className={clsx(mark, now(k) ? "z-10" : at !== null && "opacity-55")}
+                style={{ ...place(k.x, k.y), width: 24 * grow, height: 24 * grow }}
+                {...pointable(
+                  k,
+                  <TooltipBox
+                    title={clock(k.t / 1000)}
+                    rows={[]}
+                    footer={
+                      <span className="flex items-center gap-3">
+                        <Fight killer={<Killer player={byId.get(k.killer)} ally={k.ally} building={false} />}>
+                          <Killer player={byId.get(k.victim)} ally={!k.ally} building={false} />
+                        </Fight>
+                        {k.assists.length > 0 && (
+                          <span className="flex items-center gap-1.5 border-l border-line pl-3">
+                            {t.overview.assists}
+                            {k.assists.map((id) => (
+                              <Killer key={id} player={byId.get(id)} ally={k.ally} building={false} size={18} />
+                            ))}
+                          </span>
+                        )}
+                      </span>
+                    }
+                  />,
+                )}
+              >
+                <span
+                  className="rounded-full"
+                  style={{
+                    width: (now(k) ? 13 : 10) * grow,
+                    height: (now(k) ? 13 : 10) * grow,
+                    background: teamColor(k.ally),
+                    boxShadow: `0 0 0 2px ${now(k) ? "#fff" : MAP_INK}`,
+                  }}
+                />
+              </span>
+            ))}
 
-          {/* Monsters all die in the same few places, so only the minute shown has them. */}
-          {monsters.map((o) => (
-            <span
-              key={o.key}
-              className={clsx(mark, "z-10 size-[9%] ring-2")}
-              style={{ ...place(o.x!, o.y!), background: MAP_INK, ["--tw-ring-color" as string]: teamColor(o.ally) }}
-              {...pointable(o, <TooltipBox title={clock(o.t / 1000)} rows={[{ key: "o", color: teamColor(o.ally), shape: "square", label: o.ally ? t.common.yourTeam : t.common.enemyTeam, value: objectiveLabel(t, o) }]} />)}
-            >
-              <GameIcon src={objectiveIcon(o.type, o.subType)} size={24} className="size-[85%]!" />
-            </span>
-          ))}
+            {/* Monsters all die in the same few places, so only the minute shown has them. */}
+            {monsters.map((o) => (
+              <span
+                key={o.key}
+                className={clsx(mark, "z-10 ring-2")}
+                style={{ ...place(o.x!, o.y!), ...sized(9), background: MAP_INK, ["--tw-ring-color" as string]: teamColor(o.ally) }}
+                {...pointable(o, <TooltipBox title={clock(o.t / 1000)} rows={[{ key: "o", color: teamColor(o.ally), shape: "square", label: o.ally ? t.common.yourTeam : t.common.enemyTeam, value: objectiveLabel(t, o) }]} />)}
+              >
+                <GameIcon src={objectiveIcon(o.type, o.subType)} size={24} className="size-[85%]!" />
+              </span>
+            ))}
 
-          {active && active.x !== null && active.y !== null && (
-            <span className={clsx(mark, "pointer-events-none z-20 size-[11%] ring-3 ring-white")} style={{ ...place(active.x, active.y), background: MAP_INK }}>
-              {isBuilding(active) ? <img src={buildingIcon(active.type as BuildingSpot["type"], !active.ally)} alt="" className="size-full" /> : <GameIcon src={objectiveIcon(active.type, active.subType)} size={28} className="size-[85%]!" />}
-            </span>
-          )}
+            {active && active.x !== null && active.y !== null && (
+              <span className={clsx(mark, "pointer-events-none z-20 ring-3 ring-white")} style={{ ...place(active.x, active.y), ...sized(11), background: MAP_INK }}>
+                {isBuilding(active) ? <img src={buildingIcon(active.type as BuildingSpot["type"], !active.ally)} alt="" className="size-full" /> : <GameIcon src={objectiveIcon(active.type, active.subType)} size={28} className="size-[85%]!" />}
+              </span>
+            )}
+          </MapLayer>
 
           {time !== null && (
             <span className="tnum absolute top-2 left-2 z-20 flex items-center gap-1 rounded-md bg-black/75 px-2 py-1 text-sm font-semibold text-white">
@@ -222,7 +237,7 @@ export function EventMap({
               )}
             </span>
           )}
-        </div>
+        </MapFrame>
 
         <div className="mt-3 space-y-2">
           {[true, false].map((ally) =>
@@ -241,7 +256,7 @@ export function EventMap({
           )}
         </div>
         {/* Two lines kept, so that the cards do not change height under the pointer. */}
-        <p className="mt-2 min-h-8 text-xs text-ink-3">{mode === "kills" && !picked.size && at === null ? t.overview.pickHint : t.overview.followHint}</p>
+        <p className="mt-2 min-h-8 text-xs text-ink-3">{minute.kept !== null && time ? t.overview.keptHint(time) : mode === "kills" && !picked.size && at === null ? t.overview.pickHint : t.overview.followHint}</p>
       </div>
       {tip.node}
     </ChartCard>

@@ -105,8 +105,9 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   building destroyed. The map follows the pointer on the chart: it shows what had happened by that
   minute, with that minute's own events standing out, and the chart tells who took what in portraits
   and icons. The list of objectives follows too, and pointing at one shows its moment on the map.
-  A click, a tap or the arrow keys keep a minute;
-  picking champions keeps only their kills and deaths. Your team is always blue, as in the game.
+  A click, a tap or the arrow keys keep a minute until the next click, with a pin on the chart to say
+  which one. Picking champions keeps only their kills and deaths. Your team is always blue, as in the
+  game. Every map zooms in (buttons, double click, pinch, Ctrl or ⌘ and the wheel) and is dragged around.
 - **Champions**: sortable stats per champion; each champion has its own page with your average lead
   over the lane opponent (CS, gold and XP at 10 minutes, gold at 15), lane matchups, and its
   **feats**: 35 things counted in the spirit of the Eternals (which Riot's API does not give), with the

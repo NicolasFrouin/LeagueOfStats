@@ -170,6 +170,10 @@ export const fr: Messages = {
     reset: "Dézoomer",
     active: (period) => `Zoom : ${period}`,
     back: (range) => `Dézoomer, retour à ${range}`,
+    mapIn: "Zoomer",
+    mapOut: "Dézoomer",
+    mapReset: "Revenir à la carte entière",
+    mapHint: "Zoomer. Aussi : double-clic, pincement, ou Ctrl/⌘ et molette. Glissez pour déplacer la carte",
   },
 
   vision: {
@@ -518,6 +522,7 @@ export const fr: Messages = {
     wholeGame: "Revenir à la partie entière",
     pickHint: "Choisissez des champions pour ne voir que leurs kills et leurs morts.",
     followHint: "La carte suit le pointeur sur la courbe d'or. Cliquez sur la courbe pour garder une minute.",
+    keptHint: (time) => `Arrêtée à ${time}. Cliquez ailleurs pour la déplacer, au même endroit pour la libérer.`,
   },
 
   performance: {

@@ -5,7 +5,9 @@ import { useT } from "../i18n/index.tsx";
 import { MAP_IMAGE } from "../lib/ddragon.ts";
 import { clock, int, pct } from "../lib/format.ts";
 import { hexbin, hexPath } from "../lib/hexbin.ts";
+import { markScale } from "../lib/mapView.ts";
 import { ChartCard, LegendItem, TooltipBox, useHoverTip } from "./kit.tsx";
+import { MapFrame, useMapZoom } from "./mapZoom.tsx";
 
 export interface MapPoint {
   key: string;
@@ -77,6 +79,9 @@ export function MapPlot({
     }
   };
   const tip = useHoverTip();
+  const zoom = useMapZoom();
+  // Zones are areas of the map and grow with it; the points barely do, so that they come apart.
+  const scale = markScale(zoom.view.z) / zoom.view.z;
   const size = MAP_SIZE;
   const toSvg = (x: number, y: number) => {
     const p = toMapPixels(x, y);
@@ -192,45 +197,49 @@ export function MapPlot({
       }
     >
       <div className="mx-auto w-full max-w-[520px] px-2">
-        <svg viewBox={`0 0 ${size} ${size}`} className="block w-full rounded-lg" role="img" aria-label={title ?? t.charts.mapTitle}>
-          <image href={MAP_IMAGE} width={size} height={size} opacity={0.55} />
-          {view === "zones"
-            ? zones.map((z) => {
-                const total = z.kills + z.deaths;
-                const fill = show === "both" ? zoneColor(z.kills, z.deaths) : show === "kill" ? "var(--s1)" : "var(--s2)";
-                return (
-                  <g key={z.key} onPointerMove={(e: PointerEvent) => tip.show(e, zoneTip(z))} onPointerLeave={tip.hide}>
-                    <path d={hexPath(z.x, z.y, MAP_HEX_RADIUS)} fill="transparent" />
-                    <path
-                      d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
-                      fill={fill}
-                      stroke="var(--surface)"
-                      strokeWidth={1.5}
-                      opacity={0.6 + 0.35 * Math.sqrt(total / maxZone)}
-                    />
-                  </g>
-                );
-              })
-            : visible.map((p) => {
-                const { cx, cy } = toSvg(p.x, p.y);
-                const handlers = {
-                  onPointerMove: (e: PointerEvent) => tip.show(e, p.tooltip),
-                  onPointerLeave: tip.hide,
-                };
-                return p.kind === "kill" ? (
-                  <g key={p.key} {...handlers}>
-                    <circle cx={cx} cy={cy} r={12} fill="transparent" />
-                    <circle cx={cx} cy={cy} r={dense ? 3.5 : 5} fill="var(--s1)" stroke="var(--surface)" strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
-                  </g>
-                ) : (
-                  <g key={p.key} {...handlers} opacity={dense ? 0.75 : 1}>
-                    <circle cx={cx} cy={cy} r={12} fill="transparent" />
-                    <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--surface)" strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
-                    <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--s2)" strokeWidth={dense ? 2 : 2.5} strokeLinecap="round" />
-                  </g>
-                );
-              })}
-        </svg>
+        <MapFrame zoom={zoom} label={title ?? t.charts.mapTitle}>
+          <svg viewBox={`${zoom.view.x * size} ${zoom.view.y * size} ${size / zoom.view.z} ${size / zoom.view.z}`} className="block w-full" role="img" aria-label={title ?? t.charts.mapTitle}>
+            <image href={MAP_IMAGE} width={size} height={size} opacity={0.55} />
+            {view === "zones"
+              ? zones.map((z) => {
+                  const total = z.kills + z.deaths;
+                  const fill = show === "both" ? zoneColor(z.kills, z.deaths) : show === "kill" ? "var(--s1)" : "var(--s2)";
+                  return (
+                    <g key={z.key} onPointerMove={(e: PointerEvent) => tip.show(e, zoneTip(z))} onPointerLeave={tip.hide}>
+                      <path d={hexPath(z.x, z.y, MAP_HEX_RADIUS)} fill="transparent" />
+                      <path
+                        d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
+                        fill={fill}
+                        stroke="var(--surface)"
+                        strokeWidth={1.5}
+                        opacity={0.6 + 0.35 * Math.sqrt(total / maxZone)}
+                      />
+                    </g>
+                  );
+                })
+              : visible.map((p) => {
+                  const { cx, cy } = toSvg(p.x, p.y);
+                  const handlers = {
+                    onPointerMove: (e: PointerEvent) => tip.show(e, p.tooltip),
+                    onPointerLeave: tip.hide,
+                  };
+                  const place = `translate(${cx} ${cy}) scale(${scale})`;
+                  const cross = "M-4,-4 L4,4 M4,-4 L-4,4";
+                  return p.kind === "kill" ? (
+                    <g key={p.key} {...handlers} transform={place}>
+                      <circle r={12} fill="transparent" />
+                      <circle r={dense ? 3.5 : 5} fill="var(--s1)" stroke="var(--surface)" strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
+                    </g>
+                  ) : (
+                    <g key={p.key} {...handlers} transform={place} opacity={dense ? 0.75 : 1}>
+                      <circle r={12} fill="transparent" />
+                      <path d={cross} stroke="var(--surface)" strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
+                      <path d={cross} stroke="var(--s2)" strokeWidth={dense ? 2 : 2.5} strokeLinecap="round" />
+                    </g>
+                  );
+                })}
+          </svg>
+        </MapFrame>
       </div>
       {tip.node}
     </ChartCard>

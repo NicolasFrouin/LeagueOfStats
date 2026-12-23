@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Pin, X } from "lucide-react";
+import { useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useT } from "../i18n/index.tsx";
 import { clock, compact, signed } from "../lib/format.ts";
@@ -14,7 +15,10 @@ export interface GameEvent {
   ally: boolean;
 }
 
-/** The minute the charts of a game show: the one under the pointer, else the one kept by a click; null is the whole game. */
+/**
+ * The minute a game's chart, map and objectives show: the one pointed at, else the one kept by a click; null is the whole
+ * game. While one is kept, the chart no longer points: only a click moves it.
+ */
 export interface GameMinute {
   at: number | null;
   kept: number | null;
@@ -74,7 +78,9 @@ export function GoldDiffChart({
   const time = (m: number) => (m === end ? clock(duration) : clock(m * 60));
 
   const box = useRef<HTMLDivElement>(null);
-  const press = useRef<{ x: number; mouse: boolean } | null>(null);
+  const press = useRef<{ minute: number; mouse: boolean; dragged: boolean } | null>(null);
+  /** What was kept before the first click of a double one. */
+  const before = useRef<number | null>(null);
   const [tip, setTip] = useState<{ minute: number; x: number; y: number; right: number } | null>(null);
 
   const minuteUnder = (clientX: number) => {
@@ -84,8 +90,8 @@ export function GoldDiffChart({
   };
   const follow = (e: PointerEvent) => {
     const m = minuteUnder(e.clientX);
-    minute.point(m);
     if (e.pointerType !== "mouse") minute.keep(m);
+    else if (minute.kept === null) minute.point(m);
     if (tip?.minute === m) return;
     const r = box.current!.getBoundingClientRect();
     setTip({ minute: m, x: r.left + LEFT + shareOf(m) * (r.width - LEFT - RIGHT), y: r.top + r.height * 0.6, right: r.right });
@@ -93,6 +99,20 @@ export function GoldDiffChart({
   const leave = () => {
     minute.point(null);
     setTip(null);
+  };
+  const click = (e: MouseEvent) => {
+    // A drag zooms in, and a finger already chose its minute.
+    if (!press.current?.mouse || press.current.dragged) return;
+    // The second click of a double one: it zooms back out when zoomed in, and must not let go of the minute otherwise.
+    if (e.detail > 1) {
+      if (zoom.zoomed) minute.keep(before.current);
+      return;
+    }
+    const m = minuteUnder(e.clientX);
+    const release = minute.kept === m;
+    before.current = minute.kept;
+    minute.keep(release ? null : m);
+    minute.point(release ? m : null);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const now = minute.kept ?? to;
@@ -106,7 +126,11 @@ export function GoldDiffChart({
   const of = (m: number) => (events ?? []).filter((e) => e.minute === m);
   const lead = (m: number) => all.find((d) => d.minute === m)?.diff ?? 0;
   const marked = minute.at ?? hint;
-  const line = marked !== null && marked >= from && marked <= to ? marked : null;
+  const inSight = (m: number | null) => (m !== null && m >= from && m <= to ? m : null);
+  const line = inSight(marked);
+  // While a minute is kept, the one pointed at is only a second, lighter line.
+  const second = minute.kept === null ? null : inSight(tip?.minute ?? hint);
+  const kept = inSight(minute.kept);
   const sign = (diff: number) => (diff >= 0 ? "var(--div-pos)" : "var(--div-neg)");
 
   const tooltip = () => {
@@ -116,9 +140,7 @@ export function GoldDiffChart({
       <PointerTip x={tip.x} y={tip.y} right={tip.right}>
         <TooltipBox
           title={time(tip.minute)}
-          rows={[
-            { key: "gold", color: sign(diff), label: diff >= 0 ? t.charts.goldAhead : t.charts.goldBehind, value: signed(diff) },
-          ]}
+          rows={[{ key: "gold", color: sign(diff), label: diff >= 0 ? t.charts.goldAhead : t.charts.goldBehind, value: signed(diff) }]}
           footer={events && of(tip.minute).length > 0 ? story?.(tip.minute) : undefined}
         />
       </PointerTip>
@@ -142,74 +164,90 @@ export function GoldDiffChart({
       }}
       zoom={zoom}
     >
-      <div
-        ref={box}
-        role="slider"
-        tabIndex={0}
-        aria-label={t.overview.slider}
-        aria-valuemin={from}
-        aria-valuemax={to}
-        aria-valuenow={minute.at ?? to}
-        aria-valuetext={`${time(minute.at ?? to)}, ${signed(lead(minute.at ?? to))}`}
-        onKeyDown={onKeyDown}
-        onPointerDown={(e) => {
-          press.current = { x: e.clientX, mouse: e.pointerType === "mouse" };
-          if (e.pointerType !== "mouse") follow(e);
-        }}
-        onPointerMove={follow}
-        onPointerLeave={leave}
-        onPointerCancel={leave}
-        onClick={(e) => {
-          // A drag zooms in, and a finger already chose its minute.
-          if (!press.current?.mouse || Math.abs(e.clientX - press.current.x) > 4) return;
-          const m = minuteUnder(e.clientX);
-          minute.keep(minute.kept === m ? null : m);
-        }}
-        className="relative flex h-full touch-pan-y flex-col rounded-lg"
-      >
-        <div className="relative min-h-55 flex-1">
-          <div className="absolute inset-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 8, right: RIGHT, left: 0, bottom: 0 }} accessibilityLayer={false} {...handlers}>
-                <defs>
-                  <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset={0} stopColor="var(--div-pos)" stopOpacity={0.2} />
-                    <stop offset={offset} stopColor="var(--div-pos)" stopOpacity={0.2} />
-                    <stop offset={offset} stopColor="var(--div-neg)" stopOpacity={0.2} />
-                    <stop offset={1} stopColor="var(--div-neg)" stopOpacity={0.2} />
-                  </linearGradient>
-                  <linearGradient id={`stroke-${id}`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset={0} stopColor="var(--div-pos)" />
-                    <stop offset={offset} stopColor="var(--div-pos)" />
-                    <stop offset={offset} stopColor="var(--div-neg)" />
-                    <stop offset={1} stopColor="var(--div-neg)" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid {...gridProps} />
-                <XAxis dataKey="minute" type="number" domain={domain} allowDataOverflow {...axisProps} tickFormatter={(m) => `${m}'`} />
-                <YAxis {...yAxisProps} width={LEFT} tickFormatter={(v) => compact(v)} />
-                <ReferenceLine y={0} stroke="var(--axis)" />
-                {area}
-                {/* Only for the dragging handlers, which read its state: the text is in the tooltip below. */}
-                <Tooltip cursor={false} content={() => null} />
-                <Area
-                  type="linear"
-                  dataKey="diff"
-                  stroke={`url(#stroke-${id})`}
-                  strokeWidth={2}
-                  fill={`url(#fill-${id})`}
-                  dot={({ key, cx, cy, payload }) => <circle key={key} cx={cx} cy={cy} r={2.75} fill={sign((payload as { diff: number }).diff)} stroke="var(--surface)" strokeWidth={1} />}
-                  activeDot={false}
-                  isAnimationActive={false}
-                  baseValue={0}
-                />
-                {line !== null && <ReferenceDot x={line} y={lead(line)} r={5} fill={sign(lead(line))} stroke="var(--surface)" strokeWidth={2} />}
-              </AreaChart>
-            </ResponsiveContainer>
+      <div className="relative h-full">
+        <div
+          ref={box}
+          role="slider"
+          tabIndex={0}
+          aria-label={t.overview.slider}
+          aria-valuemin={from}
+          aria-valuemax={to}
+          aria-valuenow={minute.at ?? to}
+          aria-valuetext={`${time(minute.at ?? to)}, ${signed(lead(minute.at ?? to))}`}
+          onKeyDown={onKeyDown}
+          onPointerDown={(e) => {
+            press.current = { minute: minuteUnder(e.clientX), mouse: e.pointerType === "mouse", dragged: false };
+            if (e.pointerType !== "mouse") follow(e);
+          }}
+          // Before the chart zooms on what was dragged across, which changes the minute under the pointer.
+          onPointerUp={(e) => {
+            if (press.current) press.current.dragged = minuteUnder(e.clientX) !== press.current.minute;
+          }}
+          onPointerMove={follow}
+          onPointerLeave={leave}
+          onPointerCancel={leave}
+          onClick={click}
+          className="relative flex h-full touch-pan-y flex-col rounded-lg"
+        >
+          <div className="relative min-h-55 flex-1">
+            <div className="absolute inset-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data} margin={{ top: 8, right: RIGHT, left: 0, bottom: 0 }} accessibilityLayer={false} {...handlers}>
+                  <defs>
+                    <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset={0} stopColor="var(--div-pos)" stopOpacity={0.2} />
+                      <stop offset={offset} stopColor="var(--div-pos)" stopOpacity={0.2} />
+                      <stop offset={offset} stopColor="var(--div-neg)" stopOpacity={0.2} />
+                      <stop offset={1} stopColor="var(--div-neg)" stopOpacity={0.2} />
+                    </linearGradient>
+                    <linearGradient id={`stroke-${id}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset={0} stopColor="var(--div-pos)" />
+                      <stop offset={offset} stopColor="var(--div-pos)" />
+                      <stop offset={offset} stopColor="var(--div-neg)" />
+                      <stop offset={1} stopColor="var(--div-neg)" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid {...gridProps} />
+                  <XAxis dataKey="minute" type="number" domain={domain} allowDataOverflow {...axisProps} tickFormatter={(m) => `${m}'`} />
+                  <YAxis {...yAxisProps} width={LEFT} tickFormatter={(v) => compact(v)} />
+                  <ReferenceLine y={0} stroke="var(--axis)" />
+                  {area}
+                  {/* Only for the dragging handlers, which read its state: the text is in the tooltip below. */}
+                  <Tooltip cursor={false} content={() => null} />
+                  <Area
+                    type="linear"
+                    dataKey="diff"
+                    stroke={`url(#stroke-${id})`}
+                    strokeWidth={2}
+                    fill={`url(#fill-${id})`}
+                    dot={({ key, cx, cy, payload }) => <circle key={key} cx={cx} cy={cy} r={2.75} fill={sign((payload as { diff: number }).diff)} stroke="var(--surface)" strokeWidth={1} />}
+                    activeDot={false}
+                    isAnimationActive={false}
+                    baseValue={0}
+                  />
+                  {line !== null && <ReferenceDot x={line} y={lead(line)} r={5} fill={sign(lead(line))} stroke="var(--surface)" strokeWidth={2} />}
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
+          {events && [true, false].map((ally) => <Strip key={String(ally)} ally={ally} events={events} from={from} to={to} shareOf={shareOf} at={minute.at} />)}
+          {second !== null && second !== line && <span aria-hidden className="pointer-events-none absolute inset-y-0 border-l border-dashed border-ink-3" style={{ left: across(shareOf(second)) }} />}
+          {line !== null && <span aria-hidden className={clsx("pointer-events-none absolute inset-y-0 -translate-x-1/2", line === kept ? "w-0.5 bg-accent" : "w-px bg-ink-3")} style={{ left: across(shareOf(line)) }} />}
         </div>
-        {events && [true, false].map((ally) => <Strip key={String(ally)} ally={ally} events={events} from={from} to={to} shareOf={shareOf} at={minute.at} />)}
-        {line !== null && <span aria-hidden className="pointer-events-none absolute inset-y-0 w-px bg-ink-3" style={{ left: across(shareOf(line)) }} />}
+        {kept !== null && (
+          <button
+            type="button"
+            onClick={() => minute.keep(null)}
+            aria-label={t.overview.wholeGame}
+            title={t.overview.wholeGame}
+            className="tnum absolute top-0 flex -translate-x-1/2 items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-xs font-semibold text-white"
+            style={{ left: `clamp(2.5rem, ${across(shareOf(kept))}, calc(100% - 2.25rem))` }}
+          >
+            <Pin aria-hidden size={11} />
+            {time(kept)}
+            <X aria-hidden size={12} />
+          </button>
+        )}
       </div>
       {tooltip()}
     </ChartCard>

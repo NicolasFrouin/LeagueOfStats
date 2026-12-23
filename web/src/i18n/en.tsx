@@ -173,6 +173,10 @@ export const en = {
     /** The filter bar's chip while zoomed in. */
     active: (period: string) => `Zoomed in: ${period}`,
     back: (range: string) => `Zoom out, back to ${range}`,
+    mapIn: "Zoom in",
+    mapOut: "Zoom out",
+    mapReset: "Back to the whole map",
+    mapHint: "Zoom in. Also: double-click, pinch, or Ctrl/⌘ and scroll. Drag to move the map",
   },
 
   vision: {
@@ -530,6 +534,7 @@ export const en = {
     wholeGame: "Back to the whole game",
     pickHint: "Pick champions to see only their kills and deaths.",
     followHint: "The map follows the pointer on the gold chart. Click the chart to keep a minute.",
+    keptHint: (time: string) => `Kept at ${time}. Click the chart elsewhere to move it, or on the same minute to let it go.`,
   },
 
   performance: {
