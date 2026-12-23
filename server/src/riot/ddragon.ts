@@ -1,6 +1,7 @@
-import { DATA_DRAGON, DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
+import { COMMUNITY_DRAGON, DATA_DRAGON, DEFAULT_DDRAGON_LOCALE, DDRAGON_LOCALES, itemKind, type ChampionSpellsDto, type DDragonItemFields, type ItemDetailsDto, type StaticDataDto } from "@los/shared";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { runeStats, type ClientPerk } from "./runeStats.ts";
 
 const QUEUES_URL = "https://static.developer.riotgames.com/docs/lol/queues.json";
 const ONE_DAY = 24 * 60 * 60 * 1000;
@@ -55,16 +56,24 @@ interface DDragonSpell {
   name: string;
 }
 
-async function download(locale: string): Promise<StaticDataDto> {
+/** The client's rune data in this language; Data Dragon does not say what a rune's numbers count. */
+const clientPerks = (locale: string) => `${COMMUNITY_DRAGON}/latest/plugins/rcp-be-lol-game-data/global/${locale === DEFAULT_DDRAGON_LOCALE ? "default" : locale.toLowerCase()}/v1/perks.json`;
+
+/** `before` is what was known: it fills in for CommunityDragon, a volunteers' site, when it does not answer. */
+async function download(locale: string, before: StaticDataDto | null): Promise<StaticDataDto> {
   const [version] = await getJson<string[]>(`${DATA_DRAGON}/api/versions.json`);
   const base = `${DATA_DRAGON}/cdn/${version}/data/${locale}`;
-  const [champions, items, runes, spells, queues] = await Promise.all([
+  const [champions, items, runes, spells, queues, perks] = await Promise.all([
     getJson<{ data: Record<string, DDragonChampion> }>(`${base}/champion.json`),
     getJson<{ data: Record<string, DDragonItem> }>(`${base}/item.json`),
     getJson<DDragonRuneTree[]>(`${base}/runesReforged.json`),
     getJson<{ data: Record<string, DDragonSpell> }>(`${base}/summoner.json`),
     // Riot publishes queue descriptions in English only; the UI translates the common ones.
     getJson<{ queueId: number; map: string; description: string | null }[]>(QUEUES_URL).catch(() => []),
+    getJson<ClientPerk[]>(clientPerks(locale)).catch((error) => {
+      console.warn(`[ddragon] ${locale} rune numbers failed, keeping the last ones: ${error.message}`);
+      return null;
+    }),
   ]);
 
   const data: StaticDataDto = { version, champions: {}, items: {}, runes: {}, spells: {}, queues: {} };
@@ -77,6 +86,11 @@ async function download(locale: string): Promise<StaticDataDto> {
     tree.slots.forEach((slot, row) => {
       for (const r of slot.runes) data.runes[r.id] = { name: r.name, icon: r.icon, desc: r.shortDesc, tree: tree.id, row };
     });
+  }
+  const counted = new Map(perks?.map((p) => [p.id, runeStats(p)]));
+  for (const id of Object.keys(data.runes).map(Number)) {
+    const stats = perks ? counted.get(id) : before?.runes[id]?.stats;
+    if (stats?.length) data.runes[id].stats = stats;
   }
   for (const [id, shard] of Object.entries(STAT_SHARDS)) data.runes[Number(id)] = { name: locale.startsWith("fr") ? shard.fr : shard.en, icon: shard.icon };
   for (const s of Object.values(spells.data)) data.spells[Number(s.key)] = { key: s.id, name: s.name };
@@ -206,7 +220,7 @@ export class StaticData {
     if (!StaticData.isSupported(locale)) locale = DEFAULT_DDRAGON_LOCALE;
     const entry = this.entry(locale);
     if (entry.data && Date.now() - entry.fetchedAt < ONE_DAY) return entry.data;
-    entry.loading ??= download(locale)
+    entry.loading ??= download(locale, entry.data)
       .then((fresh) => {
         // Rewritten each time: a newer server may add fields (item kinds) to the same patch's data.
         writeFileSync(resolve(this.dir, `${fresh.version}-${locale}.json`), JSON.stringify(fresh));

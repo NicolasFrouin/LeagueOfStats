@@ -257,12 +257,46 @@ const RUNE_PAGES: Record<string, [number, number[], number, number[]][]> = {
   ],
 };
 
+// What each rune did draws from its own sequence too.
+let runeSeed = 13;
+function runeRand() {
+  runeSeed = (runeSeed + 0x6d2b79f5) | 0;
+  let t = runeSeed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rint = (min: number, max: number) => Math.floor(min + runeRand() * (max - min + 1));
+
+/** The numbers of the runes that count something else than damage or healing, in Riot's order. */
+const RUNE_VARS: Record<number, () => number[]> = {
+  8135: () => [450, 5],
+  8140: () => [rint(4, 18)],
+  8210: () => [rint(4, 40)],
+  8226: () => [250, rint(200, 1500)],
+  8242: () => [rint(40, 240)],
+  8304: () => [rint(8, 11), rint(0, 5), 0],
+  8306: () => [rint(0, 5)],
+  8345: () => [3, 0, rint(80, 350)],
+  8347: () => [0],
+  8360: () => [rint(3, 12)],
+  8429: () => [rint(40, 65), rint(9, 16), rint(9, 12)],
+  9104: () => [rint(9, 14), rint(0, 5) * 10],
+  9105: () => [rint(9, 14), rint(0, 5) * 10],
+  9111: () => [rint(200, 2200), rint(2, 28) * 20],
+};
+function withVars(perk: number) {
+  // Lethal Tempo has its damage twice, and the healing and shielding runes both of theirs.
+  const [var1, var2 = 0, var3 = 0] = RUNE_VARS[perk]?.() ?? (perk === 8008 ? Array(2).fill(rint(200, 1800)) : [rint(300, 2400), [8214, 8437, 8439, 8453].includes(perk) ? rint(200, 1500) : 0]);
+  return { perk, var1, var2, var3 };
+}
+
 function runePage(role: string) {
   const [primary, runes, sub, subRunes] = pick(RUNE_PAGES[role] ?? RUNE_PAGES.MIDDLE);
   return {
     styles: [
-      { description: "primaryStyle", style: primary, selections: runes.map((perk) => ({ perk })) },
-      { description: "subStyle", style: sub, selections: subRunes.map((perk) => ({ perk })) },
+      { description: "primaryStyle", style: primary, selections: runes.map(withVars) },
+      { description: "subStyle", style: sub, selections: subRunes.map(withVars) },
     ],
     statPerks: { offense: pick([5008, 5005, 5007]), flex: pick([5008, 5010, 5001]), defense: pick([5011, 5013, 5001]) },
   };

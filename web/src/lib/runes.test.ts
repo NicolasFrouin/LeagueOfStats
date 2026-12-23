@@ -1,6 +1,6 @@
 import type { RuneGameDto } from "@los/shared";
 import { describe, expect, test } from "bun:test";
-import { runeSummary } from "./runes.ts";
+import { runeResults, runeSummary } from "./runes.ts";
 
 const game = (win: boolean, runes: number[], shards = [5008, 5008, 5011]): RuneGameDto => ({
   matchId: "m",
@@ -34,5 +34,27 @@ describe("runeSummary", () => {
       [5008, 2],
       [5005, 1],
     ]);
+  });
+});
+
+describe("runeResults", () => {
+  const stat = (value: string) => [{ label: "x", value }];
+
+  test("fills in the numbers, and writes times as the client does", () => {
+    expect(runeResults(8429, stat("{1}%"), [58, 11, 9])).toEqual([{ label: "x", value: "58%" }]);
+    expect(runeResults(8316, stat("{1} - {2}"), [8, 10, 0])).toEqual([{ label: "x", value: "8 - 10" }]);
+    expect(runeResults(9104, stat("{1}:{2}"), [19, 0, 0])).toEqual([{ label: "x", value: "19:00" }]);
+    expect(runeResults(8304, stat("{1}:{2}{3}"), [11, 1, 5])).toEqual([{ label: "x", value: "11:15" }]);
+  });
+
+  test("a stack never filled has no time, but a rune can be active for none", () => {
+    expect(runeResults(9104, stat("{1}:{2}"), [0, 0, 0])).toEqual([{ label: "x", value: null }]);
+    expect(runeResults(8233, stat("{1}:{2}"), [0, 0, 0])).toEqual([{ label: "x", value: "0:00" }]);
+  });
+
+  test("leaves out Riot's overflowed counters, and games without numbers", () => {
+    expect(runeResults(8234, stat("{1}"), [-2147483648, 0, 0])).toEqual([]);
+    expect(runeResults(8234, stat("{1}"), undefined)).toEqual([]);
+    expect(runeResults(8234, undefined, [1, 0, 0])).toEqual([]);
   });
 });

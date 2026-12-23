@@ -205,9 +205,9 @@ export function MatchDetail() {
               )}
               {focus.keystone > 0 && (
                 <Card>
-                  <CardHeader title={t.runes.of(name(focus))} />
+                  <CardHeader title={t.runes.of(name(focus))} subtitle={t.runes.ofSubtitle} />
                   <div className="px-4 pb-4">
-                    <RunePage primaryStyle={focus.primaryStyle} subStyle={focus.subStyle} runes={focus.runes} shards={focus.shards} />
+                    <RunePage primaryStyle={focus.primaryStyle} subStyle={focus.subStyle} runes={focus.runes} shards={focus.shards} vars={focus.runeVars} />
                   </div>
                 </Card>
               )}

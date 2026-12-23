@@ -81,3 +81,26 @@ describe("StaticData.champion", () => {
     expect(await new StaticData(mkdtempSync(join(tmpdir(), "los-ddragon-"))).champion(99999, "en_US")).toBeNull();
   });
 });
+
+describe("StaticData runes", () => {
+  test("say what their numbers count, and keep saying it when CommunityDragon stops answering", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "los-ddragon-"));
+    const serve = (perks: boolean) => {
+      fakeDDragon([]);
+      const dragon = globalThis.fetch;
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.endsWith("/runesReforged.json")) return new Response(JSON.stringify([{ id: 8000, key: "Precision", name: "Precision", icon: "p.png", slots: [{ runes: [{ id: 9111, name: "Triumph", icon: "t.png" }] }] }]));
+        if (perks && url.endsWith("/global/default/v1/perks.json")) return new Response(JSON.stringify([{ id: 9111, endOfGameStatDescs: ["Total Health Restored: @eogvar1@"] }]));
+        return dragon(input);
+      }) as typeof fetch;
+    };
+    const stats = [{ label: "Total Health Restored", value: "{1}" }];
+    serve(true);
+    expect((await new StaticData(dir).get("en_US"))?.runes[9111].stats).toEqual(stats);
+    serve(false);
+    const later = await new StaticData(dir).get("en_US");
+    expect(later?.runes[9111].stats).toEqual(stats);
+    expect(later?.runes[8000].stats).toBeUndefined();
+  });
+});

@@ -1,4 +1,7 @@
+import clsx from "clsx";
+import { useT } from "../i18n/index.tsx";
 import { useStatic } from "../lib/api.ts";
+import { runeResults } from "../lib/runes.ts";
 import { RuneIcon } from "./icons.tsx";
 
 /** One game's runes in a line: keystone, the other primary runes, the secondary ones, then the stat shards. */
@@ -21,44 +24,64 @@ export function RuneRow({ runes, shards, size = 22 }: { runes: number[]; shards:
   );
 }
 
-/** A whole rune page with names: the primary tree and its four runes, the secondary tree and its two, the shards. */
-export function RunePage({ primaryStyle, subStyle, runes, shards }: { primaryStyle: number; subStyle: number; runes: number[]; shards: number[] }) {
+/**
+ * A whole rune page as the client's end of game has it: each rune with what it did, tree by tree, then the shards. `vars`
+ * are the numbers Riot keeps for each rune.
+ */
+export function RunePage({ primaryStyle, subStyle, runes, shards, vars }: { primaryStyle: number; subStyle: number; runes: number[]; shards: number[]; vars: Record<number, number[]> }) {
+  const t = useT();
   const { data } = useStatic();
   const name = (id: number) => data?.runes[id]?.name ?? "";
-  const line = (id: number, size: number) => (
-    <li key={id} className="flex items-center gap-2.5 text-sm">
-      <RuneIcon id={id} size={size} />
-      <span className={size > 30 ? "font-medium text-ink" : "text-ink-2"}>{name(id)}</span>
-    </li>
+  const line = (id: number, keystone: boolean) => {
+    const results = runeResults(id, data?.runes[id]?.stats, vars[id]);
+    return (
+      <li key={id} className="flex items-center gap-3 border-t border-line py-2">
+        <span className="flex w-10 shrink-0 justify-center">
+          <RuneIcon id={id} size={keystone ? 40 : 28} />
+        </span>
+        <div className="grid min-w-0 flex-1 items-center gap-x-4 gap-y-0.5 @sm:grid-cols-[2fr_3fr]">
+          <span className={clsx("text-sm", keystone ? "font-semibold text-ink" : "text-ink")}>{name(id)}</span>
+          {results.length ? (
+            <ul className="text-xs text-ink-2">
+              {results.map((r) => (
+                <li key={r.label} className="flex justify-between gap-3 leading-5">
+                  <span>{r.label}</span>
+                  <span className={clsx("tnum shrink-0 whitespace-nowrap", r.value ? "font-semibold text-ink" : "text-ink-3")}>{r.value ?? t.runes.never}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-right text-xs text-ink-3 max-@sm:hidden" title={t.runes.notCounted}>
+              –
+            </span>
+          )}
+        </div>
+      </li>
+    );
+  };
+  const tree = (id: number, of: number[]) => (
+    <div>
+      <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-ink-3 uppercase">
+        <RuneIcon id={id} size={16} />
+        {name(id)}
+      </div>
+      <ul>{of.map((rune) => line(rune, rune === runes[0]))}</ul>
+    </div>
   );
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div>
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-ink-3 uppercase">
-          <RuneIcon id={primaryStyle} size={16} />
-          {name(primaryStyle)}
-        </div>
-        <ul className="space-y-1.5">{runes.slice(0, 4).map((id, i) => line(id, i === 0 ? 36 : 26))}</ul>
-      </div>
-      <div className="space-y-4">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-ink-3 uppercase">
-            <RuneIcon id={subStyle} size={16} />
-            {name(subStyle)}
-          </div>
-          <ul className="space-y-1.5">{runes.slice(4).map((id) => line(id, 26))}</ul>
-        </div>
-        {!!shards.length && (
-          <ul className="space-y-1">
-            {shards.map((id, i) => (
-              <li key={i} className="flex items-center gap-2.5 text-xs text-ink-2">
-                <RuneIcon id={id} size={18} className="rounded-full bg-surface-3 p-0.5" />
-                {name(id)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <div className="@container space-y-4">
+      {tree(primaryStyle, runes.slice(0, 4))}
+      {tree(subStyle, runes.slice(4))}
+      {!!shards.length && (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line pt-3">
+          {shards.map((id, i) => (
+            <li key={i} className="flex items-center gap-2 text-xs text-ink-2">
+              <RuneIcon id={id} size={18} className="rounded-full bg-surface-3 p-0.5" />
+              {name(id)}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

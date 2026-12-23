@@ -1,4 +1,5 @@
-import type { RuneGameDto } from "@los/shared";
+import type { RuneGameDto, RuneStat } from "@los/shared";
+import { int } from "./format.ts";
 
 export interface Tally {
   key: string;
@@ -61,4 +62,30 @@ export function runeSummary(games: RuneGameDto[]): RuneSummary {
     shards: shards.map((s) => s.list()),
     pages: pages.list(),
   };
+}
+
+/** Runes whose time is a moment of the game rather than a length: 0:00 is a stack never filled, or boots never received. */
+const MOMENTS = new Set([8304, 9103, 9104, 9105]);
+
+export interface RuneResult {
+  label: string;
+  /** Null is a moment that never came. */
+  value: string | null;
+}
+
+/** What a rune did in a game, line by line. */
+export function runeResults(id: number, stats: RuneStat[] | undefined, vars: number[] | undefined): RuneResult[] {
+  if (!stats || !vars) return [];
+  return stats.flatMap(({ label, value }): RuneResult[] => {
+    const at = (n: string) => vars[Number(n) - 1] ?? 0;
+    // Riot's counters overflow now and then: a negative one says nothing.
+    if ([...value.matchAll(/\{([123])\}/g)].some(([, n]) => at(n) < 0)) return [];
+    // "{1}:{2}" is minutes and seconds, "{1}:{2}{3}" has the seconds digit by digit.
+    if (/^\{1\}:\{2\}(\{3\})?$/.test(value)) {
+      const seconds = value.endsWith("{3}") ? vars[1] * 10 + vars[2] : vars[1];
+      if (MOMENTS.has(id) && vars[0] === 0 && seconds === 0) return [{ label, value: null }];
+      return [{ label, value: `${vars[0]}:${String(seconds).padStart(2, "0")}` }];
+    }
+    return [{ label, value: value.replace(/\{([123])\}/g, (_, n) => int(at(n))) }];
+  });
 }

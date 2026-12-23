@@ -213,13 +213,22 @@ export interface ItemDetailsDto {
   items: Record<number, { name: string; description: string; gold: number }>;
 }
 
+/** A line of what a rune did in a game: "Percent of game active", and "{1}%" to fill in with the rune's three numbers. */
+export interface RuneStat {
+  label: string;
+  value: string;
+}
+
 export interface StaticDataDto {
   version: string;
   champions: Record<number, { key: string; name: string }>;
   /** `kind` is missing from data cached before it existed. */
   items: Record<number, { name: string; gold: number; kind?: ItemKind }>;
-  /** Trees, runes and stat shards. A rune knows its tree and row (0 is the keystone row), and has a short description. */
-  runes: Record<number, { name: string; icon: string; desc?: string; tree?: number; row?: number }>;
+  /**
+   * Trees, runes and stat shards. A rune knows its tree and row (0 is the keystone row), has a short description, and says
+   * what its numbers in a game are (missing from data cached before it was read).
+   */
+  runes: Record<number, { name: string; icon: string; desc?: string; tree?: number; row?: number; stats?: RuneStat[] }>;
   spells: Record<number, { key: string; name: string }>;
   queues: Record<number, string>;
 }
@@ -343,6 +352,8 @@ export interface ParticipantDetail {
   primaryStyle: number;
   subStyle: number;
   runes: number[];
+  /** The three numbers Riot keeps for each rune, by rune; what they count is in the static data. */
+  runeVars: Record<number, number[]>;
   /** Offense, flex and defense stat shards; empty when unknown. */
   shards: number[];
   roleBoundItem: number;

@@ -97,7 +97,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
   A game is split in tabs: **Overview** (the client's overview, lane and scoreboards), **Performance**
-  (below), **Player** (feats, kills, deaths, build and runes) and **Compare**
+  (below), **Player** (feats, kills, deaths, build, and what each rune did) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
   The overview draws a game as the client does, on Summoner's Rift and in ARAM: the team gold lead,
