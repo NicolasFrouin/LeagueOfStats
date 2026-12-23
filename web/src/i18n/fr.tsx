@@ -57,6 +57,8 @@ export const fr: Messages = {
     gameLost: "partie perdue",
     perMinute: "par min",
     loading: "Chargement…",
+    loadFailed: "Le chargement a échoué.",
+    retry: "Réessayer",
     showTable: "Voir le tableau",
     showChart: "Voir le graphique",
     metric: "Mesure",

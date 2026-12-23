@@ -58,6 +58,8 @@ export const en = {
     gameLost: "game lost",
     perMinute: "per min",
     loading: "Loading…",
+    loadFailed: "This could not be loaded.",
+    retry: "Try again",
     showTable: "Show table",
     showChart: "Show chart",
     metric: "Metric",

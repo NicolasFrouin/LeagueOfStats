@@ -9,7 +9,8 @@ import { GamesOverTimeChart, LpChart, WinRateTrendChart } from "../charts/time.t
 import { ChampionLabel } from "../components/icons.tsx";
 import { LiveBanner } from "../components/LiveBanner.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
-import { Card, CardHeader, EmptyState, Spinner, StatTile } from "../components/ui.tsx";
+import { ChartSkeleton, Loading, MatchRowsSkeleton, TilesSkeleton } from "../components/Skeleton.tsx";
+import { Card, CardHeader, EmptyState, StatTile } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMatchList, useMe, useRanked, useRecapGames, useStatic, useStatus } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -68,7 +69,22 @@ export function Dashboard() {
   const extras = useMemo(() => recapExtras(extraGames.data ?? []), [extraGames.data]);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isLoading) return <Spinner />;
+  if (!games.data) {
+    return (
+      <Loading>
+        <TilesSkeleton count={6} className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <ChartSkeleton height={324} className="xl:col-span-2" />
+          <ChartSkeleton height={324} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <ChartSkeleton height={304} />
+          <ChartSkeleton height={304} />
+        </div>
+        <ChartSkeleton height={354} />
+      </Loading>
+    );
+  }
 
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
   const s = view.summary;
@@ -151,7 +167,11 @@ export function Dashboard() {
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <WinRateTrendChart points={view.trend} window={20} stale={stale} />
-            {lpSeries.length ? (
+            {!ranked.data ? (
+              <Loading>
+                <ChartSkeleton height={304} />
+              </Loading>
+            ) : lpSeries.length ? (
               <LpChart series={lpSeries} height={230} title={t.dashboard.soloLp} stale={ranked.isPlaceholderData} />
             ) : (
               <ChartCard title={t.dashboard.soloLp}>
@@ -186,11 +206,16 @@ export function Dashboard() {
             <HourHeatmap grid={view.grid} stale={stale} />
           </div>
 
-          {extraGames.data && (
+          {extraGames.data ? (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <VisionCard v={extras.vision} mode="average" stale={extraGames.isPlaceholderData} />
               <PingsCard x={extras} stale={extraGames.isPlaceholderData} />
             </div>
+          ) : (
+            <Loading className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <ChartSkeleton height={419} />
+              <ChartSkeleton height={419} />
+            </Loading>
           )}
 
           <Card>
@@ -202,6 +227,11 @@ export function Dashboard() {
                 </Link>
               }
             />
+            {!recent.data && (
+              <Loading className="space-y-1.5 px-3 pb-3">
+                <MatchRowsSkeleton count={5} />
+              </Loading>
+            )}
             <div className="space-y-1.5 px-3 pb-3">
               {recent.data?.pages[0]?.items.slice(0, 5).map((m) => <MatchRow key={m.matchId} match={m} accounts={byPuuid} search={search} />)}
             </div>

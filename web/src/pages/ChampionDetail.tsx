@@ -9,8 +9,9 @@ import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/Feats.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
+import { Bone, ChartSkeleton, LineSkeleton, ListSkeleton, Loading, MapSkeleton, MatchRowsSkeleton, TilesSkeleton } from "../components/Skeleton.tsx";
 import { Tabs, type TabDef } from "../components/Tabs.tsx";
-import { Button, Card, CardHeader, Delta, EmptyState, Spinner, StatTile, WinRate } from "../components/ui.tsx";
+import { Button, Card, CardHeader, Delta, EmptyState, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useFeats, useGames, useMap, useMastery, useMatchList, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -60,7 +61,6 @@ export function ChampionDetail() {
     const key = openingTab(TABS.map((x) => x.key), lastTab("champion"));
     return <Navigate to={{ pathname: `/champions/${id}/${key}`, search: location.search }} replace />;
   }
-  if (games.isLoading) return <Spinner />;
   const s = view.s;
   const points = (mastery.data ?? []).filter((m) => m.championId === id);
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
@@ -74,10 +74,10 @@ export function ChampionDetail() {
       </Link>
       <div className="flex items-center gap-4">
         <ChampionIcon id={id} size={56} className="rounded-xl" />
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold">{championName(statics, id)}</h1>
           <p className="text-sm text-ink-2">
-            {points.length ? t.champion.mastery(compact(points.reduce((n, m) => n + m.points, 0)), Math.max(...points.map((m) => m.level))) : t.champion.noMastery}
+            {!mastery.data ? <LineSkeleton /> : points.length ? t.champion.mastery(compact(points.reduce((n, m) => n + m.points, 0)), Math.max(...points.map((m) => m.level))) : t.champion.noMastery}
           </p>
           {seasons.map((m) => (
             <p key={m.puuid} className="text-xs text-ink-2" title={t.champion.seasonHint}>
@@ -95,7 +95,12 @@ export function ChampionDetail() {
         </Button>
       </div>
 
-      {!rows.length ? (
+      {!games.data ? (
+        <Loading>
+          <Bone className="h-10 w-80 max-w-full" />
+          <TabSkeleton tab={tab.key} />
+        </Loading>
+      ) : !rows.length ? (
         <Card>
           <EmptyState title={t.champion.noGames} />
         </Card>
@@ -132,6 +137,32 @@ export function ChampionDetail() {
   );
 }
 
+/** What a tab looks like before its data. */
+function TabSkeleton({ tab }: { tab: ChampionTab }) {
+  if (tab === "matchups") return <ListSkeleton rows={16} />;
+  if (tab === "feats") return <ListSkeleton rows={20} />;
+  if (tab === "fights") {
+    return (
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <MapSkeleton />
+        <div className="space-y-4">
+          <ListSkeleton rows={8} />
+          <ListSkeleton rows={10} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <TilesSkeleton count={6} className="grid-cols-2 md:grid-cols-4 xl:grid-cols-6" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ChartSkeleton height={324} />
+        <ChartSkeleton height={324} />
+      </div>
+    </>
+  );
+}
+
 function RecentGames({ id, query, search, accounts }: { id: number; query: string; search: string; accounts: Map<string, AccountDto> }) {
   const t = useT();
   const { data: statics } = useStatic();
@@ -139,7 +170,11 @@ function RecentGames({ id, query, search, accounts }: { id: number; query: strin
   return (
     <Card>
       <CardHeader title={t.champion.recentGames(championName(statics, id))} />
-      {!recent.data && <Spinner />}
+      {!recent.data && (
+        <Loading className="space-y-1.5 px-3 pb-3">
+          <MatchRowsSkeleton count={5} />
+        </Loading>
+      )}
       <div className="space-y-1.5 px-3 pb-3">
         {recent.data?.pages[0]?.items.slice(0, 10).map((m) => <MatchRow key={m.matchId} match={m} accounts={accounts} search={search} />)}
       </div>
@@ -201,7 +236,13 @@ function Fights({ id, query }: { id: number; query: string }) {
   const map = useMap(query);
   const feats = useFeats(query);
   const t = useT();
-  if (!map.data || !feats.data) return <Spinner />;
+  if (!map.data || !feats.data) {
+    return (
+      <Loading>
+        <TabSkeleton tab="fights" />
+      </Loading>
+    );
+  }
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
       <MapPlot
@@ -227,7 +268,13 @@ function Fights({ id, query }: { id: number; query: string }) {
 function ChampionFeats({ query, search }: { query: string; search: string }) {
   const t = useT();
   const feats = useFeats(query);
-  if (!feats.data) return <Spinner />;
+  if (!feats.data) {
+    return (
+      <Loading>
+        <TabSkeleton tab="feats" />
+      </Loading>
+    );
+  }
   return <FeatsCard data={feats.data} forms={feats.data.forms} search={search} subtitle={t.feats.subtitle} />;
 }
 

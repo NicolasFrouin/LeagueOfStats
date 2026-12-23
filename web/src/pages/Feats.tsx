@@ -6,7 +6,8 @@ import { ChartCard } from "../charts/kit.tsx";
 import { FeatName, featValue } from "../components/FeatName.tsx";
 import { average, BestGame, DeathDamageCard, featAverage, FeatsCard, KillDamageCard } from "../components/Feats.tsx";
 import { ChampionLabel } from "../components/icons.tsx";
-import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Segmented, Spinner } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useFeats, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -22,7 +23,19 @@ export function Feats() {
   const { data, isPlaceholderData: stale } = useFeats(apiQuery);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (!data || !accounts.data) return <Spinner />;
+  if (!data || !accounts.data) {
+    return (
+      <PageLoading title={t.feats.title} subtitle={t.feats.pageSubtitle}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <ListSkeleton rows={24} />
+          <div className="space-y-4">
+            <ListSkeleton rows={11} />
+            <ListSkeleton rows={11} />
+          </div>
+        </div>
+      </PageLoading>
+    );
+  }
   // In the sidebar's order.
   const columns = accounts.data.flatMap((account) => {
     const sums = data.accounts.find((a) => a.puuid === account.puuid);

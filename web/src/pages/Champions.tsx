@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { ChampionLabel } from "../components/icons.tsx";
-import { Card, Delta, EmptyState, PageTitle, Spinner, WinRate } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { Card, Delta, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
 import { useT, type Messages } from "../i18n/index.tsx";
 import { useAccounts, useGames, useMastery, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -39,7 +40,13 @@ export function Champions() {
   }, [games.data, mastery.data, statics, sort, query]);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isLoading) return <Spinner />;
+  if (!games.data) {
+    return (
+      <PageLoading title={t.champions.title}>
+        <ListSkeleton rows={16} />
+      </PageLoading>
+    );
+  }
 
   return (
     <div>

@@ -1,7 +1,8 @@
 import { CircleUser, Gamepad2, Inbox, Send, Server, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { Navigate, useLocation, useParams } from "react-router";
+import { Bone, ListSkeleton, Loading } from "../../components/Skeleton.tsx";
 import { Tabs, type TabDef } from "../../components/Tabs.tsx";
-import { Card, CardHeader, PageTitle, Spinner } from "../../components/ui.tsx";
+import { Card, CardHeader, PageTitle } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useAccounts, useCan, useMe, useStatus } from "../../lib/api.ts";
 import { AccountsTab } from "./AccountsTab.tsx";
@@ -27,7 +28,17 @@ export function Settings() {
   const me = useMe().data?.user ?? null;
   const can = useCan();
   const s = status.data;
-  if (!s || !me) return <Spinner />;
+  if (!s || !me) {
+    return (
+      <div className="max-w-4xl space-y-4">
+        <PageTitle title={t.settings.title} />
+        <Loading>
+          <Bone className="h-10 w-80 max-w-full" />
+          <ListSkeleton rows={3} />
+        </Loading>
+      </div>
+    );
+  }
 
   const isAdmin = me.role === "admin";
   const writable = !s.demo;

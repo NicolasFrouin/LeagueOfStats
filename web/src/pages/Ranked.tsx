@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { LpChart } from "../charts/time.tsx";
 import { ChampionIcon } from "../components/icons.tsx";
-import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Segmented, Spinner, StatTile } from "../components/ui.tsx";
+import { ChartSkeleton, ListSkeleton, PageLoading, TilesSkeleton } from "../components/Skeleton.tsx";
+import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Segmented, StatTile } from "../components/ui.tsx";
 import { rankName, useT } from "../i18n/index.tsx";
 import { useAccounts, useGames, useRanked, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -36,7 +37,16 @@ export function Ranked() {
   const net = withLp.reduce((n, g) => n + g.lpDelta!, 0);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (ranked.isLoading) return <Spinner />;
+  if (!ranked.data || !games.data) {
+    return (
+      <PageLoading title={t.ranked.title} subtitle={t.ranked.subtitle}>
+        <TilesSkeleton count={accounts.data?.length ?? 3} className="md:grid-cols-2 xl:grid-cols-3" />
+        <ChartSkeleton height={326} />
+        <TilesSkeleton count={4} className="grid-cols-2 xl:grid-cols-4" />
+        <ListSkeleton rows={10} />
+      </PageLoading>
+    );
+  }
 
   const series = (ranked.data?.accounts ?? [])
     .map((r) => ({ account: byPuuid.get(r.puuid), points: (r.history[queue] ?? []).filter((p) => inPeriod(p.t, period)) }))

@@ -2,7 +2,8 @@ import { ladderValue, type LiveRankDto, type LiveScoutPlayerDto, type ScoutHisto
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ChampionIcon, RuneIcon, SpellIcon } from "../components/icons.tsx";
-import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Spinner, WinRate } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { AccountDot, Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
 import { ladderName, rankName, useT } from "../i18n/index.tsx";
 import { ApiError, useAccounts, useLiveScout, useStatic } from "../lib/api.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
@@ -26,7 +27,14 @@ export function LiveScout() {
     return () => clearInterval(timer);
   }, []);
 
-  if (scout.isPending) return <Spinner />;
+  if (scout.isPending) {
+    return (
+      <PageLoading title={t.scout.title}>
+        <ListSkeleton rows={5} />
+        <ListSkeleton rows={5} />
+      </PageLoading>
+    );
+  }
   if (!scout.data) {
     const over = scout.error instanceof ApiError && scout.error.code === "notInGame";
     const refused = scout.error instanceof ApiError && scout.error.code === "notAllowed";

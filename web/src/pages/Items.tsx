@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { BarList } from "../charts/BarList.tsx";
 import { FirstItemTimingChart } from "../charts/items.tsx";
 import { ItemIcon } from "../components/icons.tsx";
-import { Button, Card, CardHeader, EmptyState, PageTitle, Segmented, Spinner, StatTile, WinRate } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading, TilesSkeleton } from "../components/Skeleton.tsx";
+import { Button, Card, CardHeader, EmptyState, PageTitle, Segmented, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useItemGames, useStatic } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
@@ -27,7 +28,17 @@ export function Items() {
   const name = (id: number) => statics?.items[id]?.name ?? t.icons.item(id);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isPending) return <Spinner />;
+  if (!games.data) {
+    return (
+      <PageLoading title={t.items.title}>
+        <TilesSkeleton count={4} className="grid-cols-2 lg:grid-cols-4" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+          <ListSkeleton rows={12} />
+          <ListSkeleton rows={8} className="self-start" />
+        </div>
+      </PageLoading>
+    );
+  }
 
   const label = (id: number) => (
     <span className="flex min-w-0 items-center gap-2">

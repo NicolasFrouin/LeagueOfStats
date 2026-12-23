@@ -7,7 +7,8 @@ import { MonthsChart } from "../charts/recap.tsx";
 import { Fact, Tile } from "../components/facts.tsx";
 import { GAME_ICONS, GameIcon, type GameIconName } from "../components/gameIcons.tsx";
 import { ChampionIcon, ItemIcon } from "../components/icons.tsx";
-import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Select, Spinner, StatTile, WinRate } from "../components/ui.tsx";
+import { ChartSkeleton, ListSkeleton, Loading, PageLoading, RowsSkeleton, TilesSkeleton } from "../components/Skeleton.tsx";
+import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Select, StatTile, WinRate } from "../components/ui.tsx";
 import { ladderName, useT } from "../i18n/index.tsx";
 import { useAccounts, useChampionSpells, useGames, useItemGames, useRanked, useRecapGames, useStatic, useTeammates } from "../lib/api.ts";
 import { abilityIcon, championName } from "../lib/ddragon.ts";
@@ -50,7 +51,22 @@ export function Recap() {
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isPending) return <Spinner />;
+  // The recap's own games come from another request than its totals: shown before it, half of the cards would say zero.
+  if (!games.data || !recapGames.data) {
+    return (
+      <PageLoading title={t.recap.title(year)} subtitle={t.recap.subtitle}>
+        <TilesSkeleton count={4} className="grid-cols-2 lg:grid-cols-4" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+          <ChartSkeleton height={305} />
+          <ListSkeleton rows={6} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <ListSkeleton rows={11} />
+          <ListSkeleton rows={11} />
+        </div>
+      </PageLoading>
+    );
+  }
 
   const yearPicker = years.length > 0 && (
     <Select aria-label={t.recap.year} value={year} onChange={(e) => setPicked(Number(e.target.value))}>
@@ -204,7 +220,11 @@ export function Recap() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="pb-2">
           <CardHeader title={t.recap.rank} subtitle={t.recap.rankSubtitle} />
-          {!journeys.length ? (
+          {!ranked.data ? (
+            <Loading className="">
+              <RowsSkeleton rows={3} />
+            </Loading>
+          ) : !journeys.length ? (
             <p className="border-t border-line px-4 py-3 text-sm text-ink-3">{t.recap.noRank}</p>
           ) : (
             <ul className="divide-y divide-line border-t border-line">
@@ -228,8 +248,12 @@ export function Recap() {
 
         <Card className="pb-2">
           <CardHeader title={t.recap.duos} subtitle={t.recap.duosSubtitle} />
-          {!teammates.data?.duos.length ? (
-            <p className="border-t border-line px-4 py-3 text-sm text-ink-3">{teammates.isPending ? "…" : t.recap.noDuo}</p>
+          {!teammates.data ? (
+            <Loading className="">
+              <RowsSkeleton rows={3} />
+            </Loading>
+          ) : !teammates.data.duos.length ? (
+            <p className="border-t border-line px-4 py-3 text-sm text-ink-3">{t.recap.noDuo}</p>
           ) : (
             <ul className="divide-y divide-line border-t border-line">
               {teammates.data.duos.slice(0, 3).map((d) => (
@@ -248,8 +272,12 @@ export function Recap() {
 
         <Card className="pb-2">
           <CardHeader title={t.recap.items} subtitle={t.recap.itemsSubtitle} />
-          {!items.built.length ? (
-            <p className="border-t border-line px-4 py-3 text-sm text-ink-3">{itemGames.isPending ? "…" : t.recap.noItems}</p>
+          {!itemGames.data ? (
+            <Loading className="">
+              <RowsSkeleton rows={3} />
+            </Loading>
+          ) : !items.built.length ? (
+            <p className="border-t border-line px-4 py-3 text-sm text-ink-3">{t.recap.noItems}</p>
           ) : (
             <ul className="divide-y divide-line border-t border-line">
               {items.built.slice(0, 3).map((i) => (

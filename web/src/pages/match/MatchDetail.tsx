@@ -9,8 +9,9 @@ import { DamageByTypeChart, GoldDiffChart, LaneChart, type DamageRow } from "../
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
 import { MultikillBadge } from "../../components/Multikills.tsx";
 import { RunePage } from "../../components/runes.tsx";
+import { Bone, ChartSkeleton, ListSkeleton, Loading } from "../../components/Skeleton.tsx";
 import { Tabs, type TabDef } from "../../components/Tabs.tsx";
-import { Card, CardHeader, Delta, EmptyState, Result, Spinner } from "../../components/ui.tsx";
+import { Card, CardHeader, Delta, EmptyState, Result } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useMatch, useStatic } from "../../lib/api.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
@@ -44,7 +45,7 @@ export function MatchDetail() {
   // Picking an account in the sidebar takes over from the player clicked on the page.
   useEffect(() => setFocusId(null), [matchId, player, filters.accounts]);
 
-  if (match.isLoading) return <Spinner />;
+  if (match.isLoading) return <MatchLoading />;
   if (!match.data) return <EmptyState title={t.match.notFound}>{t.match.notFoundBody}</EmptyState>;
 
   const m = match.data;
@@ -268,6 +269,41 @@ export function MatchDetail() {
         )}
       </div>
     </div>
+  );
+}
+
+/** The header, the tab bar and the overview's shapes; the other tabs come in the same time. */
+function MatchLoading() {
+  return (
+    <Loading>
+      <Bone className="h-4 w-20" />
+      <Card className="px-5 py-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <Bone className="size-14 rounded-xl" />
+          <span className="space-y-2">
+            <Bone className="h-5 w-44" />
+            <Bone className="h-3 w-56" />
+          </span>
+          <span className="ml-auto flex flex-wrap gap-6 max-sm:ml-0">
+            {Array.from({ length: 6 }, (_, i) => (
+              <Bone key={i} className="h-12 w-28" />
+            ))}
+          </span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-3 border-t border-line pt-4 pb-1">
+          {Array.from({ length: 10 }, (_, i) => (
+            <Bone key={i} className="size-6.5" />
+          ))}
+        </div>
+      </Card>
+      <Bone className="h-8 w-80 max-w-full" />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ChartSkeleton height={314} />
+        <ChartSkeleton height={314} />
+      </div>
+      <ListSkeleton rows={6} />
+      <ListSkeleton rows={6} />
+    </Loading>
   );
 }
 

@@ -1,4 +1,5 @@
-import { Button, Card, EmptyState, PageTitle, Spinner } from "../components/ui.tsx";
+import { LineSkeleton, Loading, MatchRowsSkeleton } from "../components/Skeleton.tsx";
+import { Button, Card, EmptyState, PageTitle } from "../components/ui.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useMatchList } from "../lib/api.ts";
@@ -17,9 +18,11 @@ export function Matches() {
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
   return (
     <div>
-      <PageTitle title={t.matches.title} subtitle={list.data ? t.matches.subtitle(total) : undefined} />
-      {list.isLoading ? (
-        <Spinner />
+      <PageTitle title={t.matches.title} subtitle={list.data ? t.matches.subtitle(total) : <LineSkeleton />} />
+      {!list.data ? (
+        <Loading className="space-y-1.5">
+          <MatchRowsSkeleton count={8} />
+        </Loading>
       ) : !items.length ? (
         <Card>
           <EmptyState title={t.common.noGamesInSlice}>{t.common.tryAnotherRange}</EmptyState>

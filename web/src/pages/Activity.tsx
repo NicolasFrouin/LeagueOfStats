@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { CalendarHeatmap, HourHeatmap } from "../charts/heatmaps.tsx";
 import { GamesOverTimeChart, SessionGameChart } from "../charts/time.tsx";
-import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Result, Spinner, StatTile } from "../components/ui.tsx";
+import { ChartSkeleton, PageLoading, TilesSkeleton } from "../components/Skeleton.tsx";
+import { AccountDot, Card, CardHeader, EmptyState, PageTitle, Result, StatTile } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useGames } from "../lib/api.ts";
 import { periodOf, toApiQuery, useFilters } from "../lib/filters.ts";
@@ -37,7 +38,19 @@ export function Activity() {
   const byPuuid = new Map((accounts.data ?? []).map((a) => [a.puuid, a]));
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isLoading) return <Spinner />;
+  if (!games.data) {
+    return (
+      <PageLoading title={t.activity.title} subtitle={t.activity.subtitle}>
+        <ChartSkeleton height={199} />
+        <TilesSkeleton count={4} className="grid-cols-2 md:grid-cols-4" />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <ChartSkeleton height={304} />
+          <ChartSkeleton height={304} />
+        </div>
+        <ChartSkeleton height={324} />
+      </PageLoading>
+    );
+  }
   const { afterWin, afterLoss } = view.after;
 
   return (

@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { useState } from "react";
 import { ChampionLabel } from "../components/icons.tsx";
-import { Badge, Card, CardHeader, EmptyState, PageTitle, Segmented, Spinner, WinRate } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { Badge, Card, CardHeader, EmptyState, PageTitle, Segmented, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useTeammates } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
@@ -17,7 +18,16 @@ export function Teammates() {
   const [order, setOrder] = useState<"games" | "best" | "worst">("games");
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (data.isLoading || !data.data) return <Spinner />;
+  if (!data.data) {
+    return (
+      <PageLoading title={t.teammates.title} subtitle={t.teammates.subtitle}>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <ListSkeleton rows={18} />
+          <ListSkeleton rows={18} />
+        </div>
+      </PageLoading>
+    );
+  }
 
   const champions = [...(side === "enemy" ? data.data.enemyChampions : data.data.allyChampions)]
     .filter((c) => order === "games" || c.games >= 5)

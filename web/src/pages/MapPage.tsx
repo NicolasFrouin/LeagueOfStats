@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { TooltipBox } from "../charts/kit.tsx";
 import { MapPlot, mapTime } from "../charts/map.tsx";
-import { Card, EmptyState, PageTitle, Spinner } from "../components/ui.tsx";
+import { ListSkeleton, MapSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { Card, EmptyState, PageTitle } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useMap, useStatic } from "../lib/api.ts";
 import { championName } from "../lib/ddragon.ts";
@@ -38,7 +39,16 @@ export function MapPage() {
   );
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (map.isLoading || !data) return <Spinner />;
+  if (!data) {
+    return (
+      <PageLoading title={t.mapPage.title}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,560px)_1fr]">
+          <MapSkeleton />
+          <ListSkeleton rows={4} />
+        </div>
+      </PageLoading>
+    );
+  }
 
   return (
     <div className="space-y-4">

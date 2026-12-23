@@ -10,6 +10,7 @@ import { AccountFilter } from "./AccountFilter.tsx";
 import { ChampionFilter } from "./ChampionFilter.tsx";
 import { ProfileIcon } from "./icons.tsx";
 import { LegalNotice } from "./LegalNotice.tsx";
+import { Bone, Loading, LoadingBar } from "./Skeleton.tsx";
 import { AccountDot, Segmented, Select } from "./ui.tsx";
 
 const NAV = [
@@ -121,6 +122,16 @@ export function Layout() {
               <Users size={16} />
               {t.nav.allAccounts}
             </button>
+            {!accounts.data && (
+              <Loading className="space-y-2 px-2.5 py-2">
+                {["w-24", "w-32", "w-28"].map((width) => (
+                  <span key={width} className="flex h-6 items-center gap-2.5">
+                    <Bone className="size-5.5 rounded-full" />
+                    <Bone className={clsx("h-3", width)} />
+                  </span>
+                ))}
+              </Loading>
+            )}
             {accounts.data?.map((a) => (
               <div key={a.puuid} className={clsx("flex items-center rounded-lg", picked.includes(a.puuid) ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2")}>
                 {/* A click keeps only this account; with Ctrl, Cmd or Shift it joins or leaves the selection. */}
@@ -195,6 +206,7 @@ export function Layout() {
       </aside>
 
       <main className="min-w-0 flex-1">
+        <LoadingBar />
         <MobileNav search={search} themeLabel={t.theme.label(t.theme[theme])} ThemeIcon={ThemeIcon} onTheme={() => setTheme(nextTheme[theme])} requests={requests} />
         {showFilters && <FilterBar />}
         <div className="mx-auto max-w-[1400px] px-4 py-5 md:px-6">

@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { BarList } from "../charts/BarList.tsx";
 import { RuneIcon } from "../components/icons.tsx";
 import { RuneRow } from "../components/runes.tsx";
-import { Card, CardHeader, EmptyState, PageTitle, Spinner, WinRate } from "../components/ui.tsx";
+import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
+import { Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useRuneGames, useStatic } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
@@ -21,7 +22,21 @@ export function Runes() {
   const name = (id: number) => statics?.runes[id]?.name ?? t.icons.rune;
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (games.isPending) return <Spinner />;
+  if (!games.data) {
+    return (
+      <PageLoading title={t.runes.title}>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <ListSkeleton rows={12} />
+          <ListSkeleton rows={12} />
+        </div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+          <ListSkeleton rows={10} />
+          <ListSkeleton rows={10} />
+          <ListSkeleton rows={10} />
+        </div>
+      </PageLoading>
+    );
+  }
 
   const label = (id: number, size = 22) => (
     <span className="flex min-w-0 items-center gap-2">
