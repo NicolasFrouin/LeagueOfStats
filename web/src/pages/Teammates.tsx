@@ -27,40 +27,42 @@ export function Teammates() {
   return (
     <div className="space-y-4">
       <PageTitle title={t.teammates.title} subtitle={t.teammates.subtitle} />
-      <div className="fade-stale grid gap-4 xl:grid-cols-2" data-stale={data.isPlaceholderData}>
+      <div className="fade-stale grid grid-cols-1 gap-4 xl:grid-cols-2" data-stale={data.isPlaceholderData}>
         <Card>
           <CardHeader title={t.teammates.playedWith} subtitle={t.teammates.playedWithSubtitle} />
           {!data.data.duos.length ? (
             <EmptyState title={t.teammates.noRepeat} />
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-xs text-ink-2">
-                <tr>
-                  <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
-                  <th className="text-right font-medium">{t.common.gamesTitle}</th>
-                  <th className="text-right font-medium">{t.teammates.togetherWinRate}</th>
-                  <th className="pr-4 text-right font-medium">{t.teammates.last}</th>
-                </tr>
-              </thead>
-              <tbody className="tnum">
-                {data.data.duos.map((d) => (
-                  <tr key={d.puuid} className="border-t border-line">
-                    <td className="py-1.5 pl-4">
-                      <span className="text-ink">{d.gameName}</span>
-                      <span className="text-ink-3">#{d.tagLine}</span>
-                      {d.tracked && <Badge className="ml-2">{t.teammates.tracked}</Badge>}
-                    </td>
-                    <td className="text-right text-ink">{d.games}</td>
-                    <td>
-                      <div className="flex justify-end">
-                        <WinRate wins={d.wins} games={d.games} />
-                      </div>
-                    </td>
-                    <td className="pr-4 text-right text-ink-3">{timeAgo(d.lastPlayed)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-ink-2">
+                  <tr>
+                    <th className="py-2 pl-4 text-left font-medium">{t.common.player}</th>
+                    <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                    <th className="text-right font-medium">{t.teammates.togetherWinRate}</th>
+                    <th className="pr-4 text-right font-medium">{t.teammates.last}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="tnum">
+                  {data.data.duos.map((d) => (
+                    <tr key={d.puuid} className="border-t border-line">
+                      <td className="py-1.5 pl-4">
+                        <span className="text-ink">{d.gameName}</span>
+                        <span className="text-ink-3">#{d.tagLine}</span>
+                        {d.tracked && <Badge className="ml-2">{t.teammates.tracked}</Badge>}
+                      </td>
+                      <td className="text-right text-ink">{d.games}</td>
+                      <td>
+                        <div className="flex justify-end">
+                          <WinRate wins={d.wins} games={d.games} />
+                        </div>
+                      </td>
+                      <td className="pr-4 text-right text-ink-3">{timeAgo(d.lastPlayed)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
 
@@ -69,7 +71,7 @@ export function Teammates() {
             title={t.teammates.meet}
             subtitle={order === "games" ? t.teammates.meetSubtitleMost : t.teammates.meetSubtitleMin}
             actions={
-              <>
+              <div className="flex items-center gap-1 max-sm:flex-col max-sm:items-end">
                 <Segmented
                   label={t.teammates.side}
                   value={side}
@@ -89,33 +91,35 @@ export function Teammates() {
                     { value: "worst", label: t.teammates.worst },
                   ]}
                 />
-              </>
+              </div>
             }
           />
-          <table className="w-full text-sm">
-            <thead className="text-xs text-ink-2">
-              <tr>
-                <th className="py-2 pl-4 text-left font-medium">{t.common.champion}</th>
-                <th className="text-right font-medium">{t.common.gamesTitle}</th>
-                <th className="pr-4 text-right font-medium">{t.teammates.yourWinRate}</th>
-              </tr>
-            </thead>
-            <tbody className="tnum">
-              {champions.map((c) => (
-                <tr key={c.championId} className={clsx("border-t border-line")}>
-                  <td className="py-1.5 pl-4">
-                    <ChampionLabel id={c.championId} size={22} />
-                  </td>
-                  <td className="text-right text-ink">{c.games}</td>
-                  <td className="pr-4">
-                    <div className="flex justify-end">
-                      <WinRate wins={c.wins} games={c.games} />
-                    </div>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-ink-2">
+                <tr>
+                  <th className="py-2 pl-4 text-left font-medium">{t.common.champion}</th>
+                  <th className="text-right font-medium">{t.common.gamesTitle}</th>
+                  <th className="pr-4 text-right font-medium">{t.teammates.yourWinRate}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="tnum">
+                {champions.map((c) => (
+                  <tr key={c.championId} className={clsx("border-t border-line")}>
+                    <td className="py-1.5 pl-4">
+                      <ChampionLabel id={c.championId} size={22} />
+                    </td>
+                    <td className="text-right text-ink">{c.games}</td>
+                    <td className="pr-4">
+                      <div className="flex justify-end">
+                        <WinRate wins={c.wins} games={c.games} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       </div>
     </div>

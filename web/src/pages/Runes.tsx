@@ -43,28 +43,30 @@ export function Runes() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader title={t.runes.keystones} subtitle={t.runes.keystonesSubtitle} />
-              <table className="tnum w-full text-sm">
-                <thead className="text-xs text-ink-2">
-                  <tr className="border-y border-line">
-                    <th className="py-2 pl-4 text-left font-medium">{t.runes.keystone}</th>
-                    <th className="px-3 text-right font-medium">{t.items.columns.games}</th>
-                    <th className="px-3 text-right font-medium">{t.items.columns.share}</th>
-                    <th className="pr-4 pl-3 text-left font-medium">{t.items.columns.winRate}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.keystones.slice(0, 10).map((k) => (
-                    <tr key={k.id} className="border-b border-line last:border-0">
-                      <td className="py-1.5 pl-4">{label(k.id, 28)}</td>
-                      <td className="px-3 text-right text-ink">{int(k.games)}</td>
-                      <td className="px-3 text-right text-ink-2">{pct(k.games / s.games)}</td>
-                      <td className="pr-4 pl-3">
-                        <WinRate wins={k.wins} games={k.games} />
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="tnum w-full text-sm">
+                  <thead className="text-xs text-ink-2">
+                    <tr className="border-y border-line">
+                      <th className="py-2 pl-4 text-left font-medium">{t.runes.keystone}</th>
+                      <th className="px-3 text-right font-medium">{t.items.columns.games}</th>
+                      <th className="px-3 text-right font-medium">{t.items.columns.share}</th>
+                      <th className="pr-4 pl-3 text-left font-medium">{t.items.columns.winRate}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {s.keystones.slice(0, 10).map((k) => (
+                      <tr key={k.id} className="border-b border-line last:border-0">
+                        <td className="py-1.5 pl-4">{label(k.id, 28)}</td>
+                        <td className="px-3 text-right text-ink">{int(k.games)}</td>
+                        <td className="px-3 text-right text-ink-2">{pct(k.games / s.games)}</td>
+                        <td className="pr-4 pl-3">
+                          <WinRate wins={k.wins} games={k.games} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </Card>
 
             <Card>
