@@ -8,8 +8,9 @@ import { reextractMatch } from "./store.ts";
  * so stats tables catch up without refetching anything from Riot.
  * 1: first release. 2: role quests. 3: item purchases. 4: stat shards. 5: the recap's extras (pings, casts…); 6: vision extras (wards bought, destroyed, guarded…).
  * 7: champion feats, and damage by ability around kills and deaths. 8: nineteen more feats (bounties, leads, comebacks…).
+ * 9: damage to objectives, crowd control, heals and shields.
  */
-export const EXTRACT_VERSION = 8;
+export const EXTRACT_VERSION = 9;
 const KEY = "extract_version";
 
 export function extractedVersion(db: Db): number {

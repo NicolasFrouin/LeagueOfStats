@@ -83,6 +83,8 @@ function frameAt(timeline: TimelineDto | undefined, minute: number) {
 }
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+/** Null when Riot sent neither. */
+const sum = (a: unknown, b: unknown) => (num(a) === undefined && num(b) === undefined ? null : (num(a) ?? 0) + (num(b) ?? 0));
 const diff = (a: unknown, b: unknown) => {
   const x = num(a), y = num(b);
   return x !== undefined && y !== undefined ? x - y : undefined;
@@ -202,6 +204,9 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       xp10: f10?.xp ?? null,
       gold15: f15?.totalGold ?? null,
       ...questOf(p, events),
+      objectiveDamage: num(p.damageDealtToObjectives) ?? null,
+      ccTime: num(p.timeCCingOthers) ?? null,
+      healShield: sum(p.totalHealsOnTeammates, p.totalDamageShieldedOnTeammates),
       extras: extrasOf(p, opponents.length === 1 ? opponents[0] : undefined),
       feats: featsOf(p, damage?.get(p.participantId)),
     };

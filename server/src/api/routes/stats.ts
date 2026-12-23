@@ -1,3 +1,4 @@
+import { POSITIONS } from "@los/shared";
 import type { Hono } from "hono";
 import type { AppContext, Env } from "../context.ts";
 import { parseFilters } from "../filters.ts";
@@ -26,6 +27,21 @@ export function statsRoutes(api: Hono<Env>, { db, staticData, listAccounts, visi
     const detail = q.matchDetail(db, c.req.param("matchId"), colors);
     if (!detail || !detail.participants.some((p) => seen.has(p.puuid))) return c.json({ error: "Match not found" }, 404);
     return c.json(detail);
+  });
+
+  /** Each player of the game next to other players' games in the same role; nothing when it does not compare (ARAM, Arena…). */
+  api.get("/matches/:matchId/performance", (c) => {
+    const seen = new Set(visible(c));
+    const matchId = c.req.param("matchId");
+    if (!q.playedBy(db, matchId, seen)) return c.json({ error: "Match not found" }, 404);
+    return c.json(q.matchPerformance(db, matchId, seen));
+  });
+
+  /** A champion's last games, graded: `champion` is one id here, `position` the role to look at. */
+  api.get("/performance/:championId", (c) => {
+    const championId = whole(c.req.param("championId"), 0, 0, Number.MAX_SAFE_INTEGER);
+    const position = POSITIONS.find((p) => p === c.req.query("position")) ?? null;
+    return c.json(q.championPerformance(db, parseFilters(c.req.query(), visible(c)), championId, position));
   });
 
   api.get("/ranked", (c) => c.json(q.ranked(db, parseFilters(c.req.query(), visible(c)).puuids)));

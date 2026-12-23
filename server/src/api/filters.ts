@@ -66,7 +66,8 @@ export function whereSql(f: Filters): { sql: string; params: (string | number)[]
     params.push(...f.championIds);
   }
   if (f.position) {
-    clauses.push("p.position = ?");
+    // The + keeps SQLite off the index on roles, which holds everyone met: these accounts' own games are far fewer.
+    clauses.push("+p.position = ?");
     params.push(f.position);
   }
   if (!f.includeRemakes) clauses.push("m.is_remake = 0");

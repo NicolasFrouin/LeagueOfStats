@@ -294,6 +294,9 @@ describe("members", () => {
     expect((await app.request("/api/matches/EUW1_2", { headers: { Cookie: member } })).status).toBe(404);
     expect((await app.request("/api/matches/EUW1_1", { headers: { Cookie: member } })).status).toBe(200);
     expect((await app.request("/api/matches/EUW1_2", { headers: { Cookie: admin } })).status).toBe(200);
+    expect((await app.request("/api/matches/EUW1_2/performance", { headers: { Cookie: member } })).status).toBe(404);
+    expect((await app.request("/api/matches/EUW1_1/performance", { headers: { Cookie: member } })).status).toBe(200);
+    expect((await app.request("/api/performance/1")).status).toBe(401);
   });
 
   test("cannot add or remove accounts, nor manage users, nor read the server's errors", async () => {

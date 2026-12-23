@@ -29,6 +29,9 @@ import type {
   MasteryDto,
   MatchDetailDto,
   MatchListDto,
+  MatchPerformanceDto,
+  PerformanceDto,
+  Position,
   RankedDto,
   StaticDataDto,
   StatusDto,
@@ -144,6 +147,17 @@ export const useRecapGames = (query: string) =>
 export const useFeats = (query: string) => useQuery({ queryKey: ["feats", query], queryFn: () => api<FeatsDto>(withQuery("/feats", query)), ...filtered });
 
 export const useMap = (query: string) => useQuery({ queryKey: ["map", query], queryFn: () => api<MapDto>(withQuery("/map", query)), ...filtered });
+
+export const useMatchPerformance = (matchId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["match-performance", matchId], queryFn: () => api<MatchPerformanceDto[]>(`/matches/${matchId}/performance`), staleTime: 10 * 60_000, enabled });
+
+/** A champion's last games in one role (the most played when none is given), next to other players'. */
+export const useChampionPerformance = (championId: number, query: string, position: Position | null) =>
+  useQuery({
+    queryKey: ["performance", championId, query, position],
+    queryFn: () => api<PerformanceDto>(withQuery(`/performance/${championId}`, [query, position && `position=${position}`].filter(Boolean).join("&"))),
+    ...filtered,
+  });
 
 export const useMatch = (matchId: string) =>
   useQuery({ queryKey: ["match", matchId], queryFn: () => api<MatchDetailDto>(`/matches/${matchId}`), staleTime: Infinity });

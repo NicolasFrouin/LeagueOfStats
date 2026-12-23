@@ -1,5 +1,5 @@
 import type { AccountDto, GameRow } from "@los/shared";
-import { ArrowLeft, Crosshair, Filter, FilterX, LayoutDashboard, Medal, Swords, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Crosshair, Filter, FilterX, Gauge, LayoutDashboard, Medal, Swords, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { ChartCard } from "../charts/kit.tsx";
@@ -9,6 +9,7 @@ import { GamesOverTimeChart, WinRateTrendChart } from "../charts/time.tsx";
 import { DeathDamageCard, FeatsCard, KillDamageCard } from "../components/Feats.tsx";
 import { ChampionIcon, ChampionLabel } from "../components/icons.tsx";
 import { MatchRow } from "../components/MatchRow.tsx";
+import { ChampionPerformance, PerformanceSkeleton } from "../components/Performance.tsx";
 import { Bone, ChartSkeleton, LineSkeleton, ListSkeleton, Loading, MapSkeleton, MatchRowsSkeleton, TilesSkeleton } from "../components/Skeleton.tsx";
 import { Tabs, type TabDef } from "../components/Tabs.tsx";
 import { Button, Card, CardHeader, Delta, EmptyState, StatTile, WinRate } from "../components/ui.tsx";
@@ -20,10 +21,11 @@ import { compact, hours, int, kdaRatio, one, pct } from "../lib/format.ts";
 import { groupSummaries, rollingWinRate, summarize, timeBuckets, type Summary } from "../lib/stats.ts";
 import { lastTab, openingTab, rememberTab } from "../lib/tabs.ts";
 
-type ChampionTab = "overview" | "matchups" | "fights" | "feats";
+type ChampionTab = "overview" | "performance" | "matchups" | "fights" | "feats";
 
 const TABS: { key: ChampionTab; icon: LucideIcon }[] = [
   { key: "overview", icon: LayoutDashboard },
+  { key: "performance", icon: Gauge },
   { key: "matchups", icon: Swords },
   { key: "fights", icon: Crosshair },
   { key: "feats", icon: Medal },
@@ -127,6 +129,7 @@ export function ChampionDetail() {
                 <RecentGames id={id} query={query} search={search} accounts={byPuuid} />
               </>
             )}
+            {tab.key === "performance" && <ChampionPerformance key={id} championId={id} query={toApiQuery(filters, { champions: [] })} accounts={byPuuid} search={search} />}
             {tab.key === "matchups" && <Matchups rows={rows} />}
             {tab.key === "fights" && <Fights id={id} query={query} />}
             {tab.key === "feats" && <ChampionFeats query={query} search={search} />}
@@ -139,6 +142,7 @@ export function ChampionDetail() {
 
 /** What a tab looks like before its data. */
 function TabSkeleton({ tab }: { tab: ChampionTab }) {
+  if (tab === "performance") return <PerformanceSkeleton />;
   if (tab === "matchups") return <ListSkeleton rows={16} />;
   if (tab === "feats") return <ListSkeleton rows={20} />;
   if (tab === "fights") {

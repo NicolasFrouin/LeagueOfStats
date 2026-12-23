@@ -93,12 +93,23 @@ export const participants = sqliteTable(
     questRole: text("quest_role"),
     questDone: integer("quest_done", { mode: "boolean" }),
     questAt: integer("quest_at"),
+    /** To turrets and epic monsters. These three are null in games stored before they were extracted. */
+    objectiveDamage: integer("objective_damage"),
+    /** Seconds enemies spent under this player's crowd control, as Riot weighs it. */
+    ccTime: integer("cc_time"),
+    /** Heals and shields given to allies. */
+    healShield: integer("heal_shield"),
     /** What the recap adds up (pings, casts, multikills…). Empty for games stored before they were extracted. */
     extras: text("extras", { mode: "json" }).$type<ParticipantExtras>().notNull().default({}),
     /** What the champion page adds up: feats, and damage by ability around kills and deaths. Empty for games stored before. */
     feats: text("feats", { mode: "json" }).$type<ParticipantFeats>().notNull().default({}),
   },
-  (t) => [primaryKey({ columns: [t.matchId, t.participantId] }), index("participants_puuid_idx").on(t.puuid)],
+  (t) => [
+    primaryKey({ columns: [t.matchId, t.participantId] }),
+    index("participants_puuid_idx").on(t.puuid),
+    // Everyone who played a role, or a champion in it: what a game is compared with.
+    index("participants_role_idx").on(t.position, t.championId),
+  ],
 );
 
 export const teams = sqliteTable(

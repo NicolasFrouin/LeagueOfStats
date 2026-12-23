@@ -95,7 +95,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   their lead over the lane opponent at 10 and 15 minutes, their feats in that game beside the best
   player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
-  A game is split in tabs: **Overview** (gold, lane and scoreboards), **Map** (kills, deaths and
+  A game is split in tabs: **Overview** (gold, lane and scoreboards), **Performance** (below), **Map** (kills, deaths and
   objectives, on Summoner's Rift), **Player** (feats, kills, deaths, build and runes) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
@@ -107,11 +107,18 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   what hurt the most before your deaths: enemy abilities, enemy champions, or kinds of damage. Both
   need timelines; about a fifth of the damage is items, runes and hits Riot leaves unnamed, shown as
   such. Season milestone and grades sit beside the mastery.
+- **Performance**, a tab of each champion and each game: a grade from S+ to D- overall and for combat,
+  income and map control, a radar, and each measure next to the other players' (same role, or same
+  champion once 20 of their games are stored). On a champion, every measure is a curve over the last 10,
+  20 or 50 games: click a point to pin its game. On a game, any of the ten players can be graded, next to
+  their usual game when they are followed. Riot's API gives neither grades nor averages, so both come
+  from the games stored here: a grade says how many of the others' games were beaten, and B is an
+  average one. Only full Summoner's Rift games count: ranked, draft and blind.
 - **Feats**: the same over every champion, with the accounts side by side (per game, in total or their
   best game) and your nemeses, the enemy champions that kill you the most, in all or per game against
   them. Point at a feat (or tap it) for what Riot counts under it. Older games lack some counts: they
   are left out of the averages instead of counting as zero.
-- **Ranked**: rank per account, LP over time, LP per game.
+- **Ranked**: rank and crest per account, LP over time, LP per game.
 - **Activity**: a calendar of the year, sessions, win rate by game of the session (tilt), win rate
   after a win or a loss.
 - **Teammates**: who you play with and your win rate together, champions you meet.

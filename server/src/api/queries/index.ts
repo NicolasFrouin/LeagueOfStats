@@ -4,6 +4,7 @@ export * from "./feats.ts";
 export * from "./games.ts";
 export * from "./map.ts";
 export * from "./match.ts";
+export * from "./performance.ts";
 export * from "./ranked.ts";
 export * from "./recap.ts";
 export * from "./teammates.ts";

@@ -6,6 +6,10 @@ import { lpDeltas } from "../../ranked.ts";
 import type { MatchDto, ParticipantDto, TimelineDto } from "../../riot/types.ts";
 import type { Row } from "./rows.ts";
 
+/** Whether one of these accounts was in the game: the others' games are nobody's business. */
+export const playedBy = (db: Db, matchId: string, puuids: Set<string>) =>
+  (db.$client.query("SELECT puuid FROM participants WHERE match_id = ?").all(matchId) as Row[]).some((r) => puuids.has(r.puuid));
+
 export function matchDetail(db: Db, matchId: string, colors: Map<string, string>): MatchDetailDto | null {
   const m = db.$client.query("SELECT * FROM matches WHERE match_id = ?").get(matchId) as Row | null;
   if (!m) return null;

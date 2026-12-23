@@ -1,19 +1,20 @@
-import { SUMMONERS_RIFT, type ParticipantDetail } from "@los/shared";
+import { gradeOf, SUMMONERS_RIFT, type ParticipantDetail } from "@los/shared";
 import clsx from "clsx";
-import { ArrowLeft, CircleUser, LayoutDashboard, Map as MapIcon, Scale } from "lucide-react";
+import { ArrowLeft, CircleUser, Gauge, LayoutDashboard, Map as MapIcon, Scale } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Link, Navigate, useLocation, useParams, type To } from "react-router";
 import { TooltipBox } from "../../charts/kit.tsx";
 import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
 import { DamageByTypeChart, GoldDiffChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
 import { MultikillBadge } from "../../components/Multikills.tsx";
+import { GamePerformance } from "../../components/Performance.tsx";
 import { RunePage } from "../../components/runes.tsx";
 import { Bone, ChartSkeleton, ListSkeleton, Loading } from "../../components/Skeleton.tsx";
 import { Tabs, type TabDef } from "../../components/Tabs.tsx";
 import { Card, CardHeader, Delta, EmptyState, Result } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
-import { useMatch, useStatic } from "../../lib/api.ts";
+import { useMatch, useMatchPerformance, useStatic } from "../../lib/api.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct, signed } from "../../lib/format.ts";
@@ -26,7 +27,7 @@ import { PlayerPicker } from "./PlayerPicker.tsx";
 import { Scoreboard, TEAM_OBJECTIVES } from "./Scoreboard.tsx";
 import { SkillOrder } from "./SkillOrder.tsx";
 
-type MatchTab = "overview" | "map" | "player" | "compare";
+type MatchTab = "overview" | "performance" | "map" | "player" | "compare";
 
 /**
  * One game: whose game it shows stays at the top, over the tabs. Each tab has its own address; a link to the game alone
@@ -55,11 +56,13 @@ export function MatchDetail() {
   const timeline = m.timeline;
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
   const onRift = m.mapId === SUMMONERS_RIFT;
+  // Swiftplay and URF are on the Rift too, but give gold and levels at another pace.
+  const graded = onRift && m.gameMode === "CLASSIC" && !m.remake && m.participants.some((p) => p.position);
   // Focus team first, everywhere players are listed.
   const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
 
   const define = (key: MatchTab, icon: TabDef["icon"]): TabDef<MatchTab> => ({ key, icon, label: t.match.tabs[key], pathname: `/matches/${matchId}/${key}` });
-  const tabs = [define("overview", LayoutDashboard), ...(onRift && timeline ? [define("map", MapIcon)] : []), define("player", CircleUser), define("compare", Scale)];
+  const tabs = [define("overview", LayoutDashboard), ...(graded ? [define("performance", Gauge)] : []), ...(onRift && timeline ? [define("map", MapIcon)] : []), define("player", CircleUser), define("compare", Scale)];
   const tab = tabs.find((x) => x.key === asked);
   if (!tab) {
     const key = openingTab(tabs.map((x) => x.key), lastTab("match"));
@@ -141,6 +144,7 @@ export function MatchDetail() {
             </div>
           </div>
           <div className="ml-auto flex flex-wrap gap-x-6 gap-y-2 text-sm max-sm:ml-0">
+            {graded && <GradeFact matchId={matchId} participantId={focus.participantId} to={{ pathname: `/matches/${matchId}/performance`, search: location.search }} />}
             <Fact label={t.common.kda} value={`${focus.kills} / ${focus.deaths} / ${focus.assists}`} sub={t.match.ratio(kdaRatio(focus.kills, focus.deaths, focus.assists))} />
             <Fact label={t.common.cs} value={int(focus.cs)} sub={`${one(focus.cs / (m.duration / 60))} ${t.common.perMinute}`} />
             <Fact label={t.common.damage} value={compact(focus.damage)} sub={t.match.killPart(pct(focus.kp))} />
@@ -206,6 +210,8 @@ export function MatchDetail() {
             {!onRift && !!timeline?.objectives.length && objectives}
           </>
         )}
+
+        {tab.key === "performance" && <GamePerformance matchId={matchId} participantId={focus.participantId} name={name(focus)} championId={focus.championId} />}
 
         {tab.key === "map" && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -311,6 +317,31 @@ function MatchLoading() {
 function questGap(t: ReturnType<typeof useT>, mine: number | null, theirs: number | null) {
   if (mine === null || theirs === null) return undefined;
   return t.quest.vsOpponent(clock(Math.abs(mine - theirs) / 1000), mine <= theirs);
+}
+
+/** The game's grade among the same role's, with the way to what it is made of. */
+function GradeFact({ matchId, participantId, to }: { matchId: string; participantId: number; to: To }) {
+  const t = useT();
+  const { data } = useMatchPerformance(matchId, true);
+  const game = data?.find((p) => p.participantId === participantId);
+  const score = game?.standing.role?.overall;
+  const usual = game?.usual?.standing.role?.overall;
+  if (data && typeof score !== "number") return null;
+  return (
+    <Fact
+      label={t.performance.grade}
+      value={
+        typeof score === "number" ? (
+          <Link to={to} replace onClick={() => rememberTab("match", "performance")} title={t.performance.notRiot} className="hover:underline">
+            {gradeOf(score)}
+          </Link>
+        ) : (
+          "–"
+        )
+      }
+      sub={typeof usual === "number" ? t.performance.usually(gradeOf(usual)) : undefined}
+    />
+  );
 }
 
 function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
