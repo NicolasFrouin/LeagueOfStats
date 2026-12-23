@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { BarList } from "../charts/BarList.tsx";
 import { RuneIcon } from "../components/icons.tsx";
+import { RuneAverages } from "../components/RuneAverages.tsx";
 import { RuneRow } from "../components/runes.tsx";
 import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
 import { Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
@@ -8,17 +9,19 @@ import { useT } from "../i18n/index.tsx";
 import { useAccounts, useRuneGames, useStatic } from "../lib/api.ts";
 import { useFilters } from "../lib/filters.ts";
 import { int, pct } from "../lib/format.ts";
-import { runeSummary, type Tally } from "../lib/runes.ts";
+import { runeAverages, runeSummary, type Tally } from "../lib/runes.ts";
 import { NoAccounts } from "./Dashboard.tsx";
 
-/** Rune stats over the filter bar's slice: keystones, tree pairs, whole pages, minor runes and stat shards. */
+/** Rune stats over the filter bar's slice: keystones, whole pages, what each rune does per game, tree pairs, minor runes and stat shards. */
 export function Runes() {
   const t = useT();
-  const { apiQuery } = useFilters();
+  const { apiQuery, search } = useFilters();
   const accounts = useAccounts();
   const games = useRuneGames(apiQuery);
   const { data: statics } = useStatic();
   const s = useMemo(() => runeSummary(games.data ?? []), [games.data]);
+  const averages = useMemo(() => runeAverages(games.data ?? [], statics?.runes ?? {}), [games.data, statics]);
+  const keystones = new Set(s.keystones.map((k) => k.id));
   const name = (id: number) => statics?.runes[id]?.name ?? t.icons.rune;
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
@@ -96,6 +99,11 @@ export function Runes() {
                 ))}
               </ul>
             </Card>
+          </div>
+
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            <RuneAverages title={t.runes.keystonesDo} rows={averages.filter((r) => keystones.has(r.id))} search={search} />
+            <RuneAverages title={t.runes.runesDo} rows={averages.filter((r) => !keystones.has(r.id))} search={search} />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">

@@ -134,8 +134,9 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Items**: the finished items you build (how often, win rate, when), your first item, boots and
   starting items, how fast you finish your 1st, 2nd and 3rd item, and win rate by first item timing.
   Arena is left out; purchase times need a timeline.
-- **Runes**: keystones (how often, win rate), your most used rune pages, trees, every other rune and
-  the stat shards of each row. Arena is left out.
+- **Runes**: keystones (how often, win rate), your most used rune pages, what each rune does per game
+  (healing, damage, time to fill a Legend rune…) with your best game, trees, every other rune and the
+  stat shards of each row. Arena is left out.
 - **Recap**: a year in numbers: games, hours, win rate, games per month, top champions, records
   (each opens its game), streaks, totals, main role, favourite hour and day, pings by type (Riot
   counts them since 2023), vision and wards on Summoner's Rift, abilities cast and the ones you cast

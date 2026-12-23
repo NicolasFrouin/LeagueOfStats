@@ -26,14 +26,14 @@ export function RuneRow({ runes, shards, size = 22 }: { runes: number[]; shards:
 
 /**
  * A whole rune page as the client's end of game has it: each rune with what it did, tree by tree, then the shards. `vars`
- * are the numbers Riot keeps for each rune.
+ * are the numbers Riot keeps for each rune, in the same order.
  */
-export function RunePage({ primaryStyle, subStyle, runes, shards, vars }: { primaryStyle: number; subStyle: number; runes: number[]; shards: number[]; vars: Record<number, number[]> }) {
+export function RunePage({ primaryStyle, subStyle, runes, shards, vars }: { primaryStyle: number; subStyle: number; runes: number[]; shards: number[]; vars: number[][] }) {
   const t = useT();
   const { data } = useStatic();
   const name = (id: number) => data?.runes[id]?.name ?? "";
   const line = (id: number, keystone: boolean) => {
-    const results = runeResults(id, data?.runes[id]?.stats, vars[id]);
+    const results = runeResults(id, data?.runes[id]?.stats, vars[runes.indexOf(id)]);
     return (
       <li key={id} className="flex items-center gap-3 border-t border-line py-2">
         <span className="flex w-10 shrink-0 justify-center">

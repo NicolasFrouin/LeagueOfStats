@@ -49,7 +49,7 @@ export function runeGames(db: Db, f: Filters): RuneGameDto[] {
   const where = whereSql(f);
   const rows = db.$client
     .query(
-      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.keystone, p.primary_style, p.sub_style, p.runes, p.shards
+      `SELECT p.match_id, p.puuid, p.champion_id, p.win, p.keystone, p.primary_style, p.sub_style, p.runes, p.rune_vars, p.shards
        FROM participants p JOIN matches m ON m.match_id = p.match_id
        WHERE ${where.sql} AND m.game_mode != 'CHERRY' AND p.keystone > 0 ORDER BY m.game_start DESC`,
     )
@@ -63,6 +63,7 @@ export function runeGames(db: Db, f: Filters): RuneGameDto[] {
     primaryStyle: r.primary_style,
     subStyle: r.sub_style,
     runes: JSON.parse(r.runes),
+    runeVars: JSON.parse(r.rune_vars),
     shards: JSON.parse(r.shards ?? "[]"),
   }));
 }

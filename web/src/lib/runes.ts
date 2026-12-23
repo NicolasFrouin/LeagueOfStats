@@ -1,5 +1,5 @@
-import type { RuneGameDto, RuneStat } from "@los/shared";
-import { int } from "./format.ts";
+import type { RuneGameDto, RuneStat, StaticDataDto } from "@los/shared";
+import { clock, int, one } from "./format.ts";
 
 export interface Tally {
   key: string;
@@ -73,19 +73,82 @@ export interface RuneResult {
   value: string | null;
 }
 
+/** "{1}:{2}" is minutes and seconds, "{1}:{2}{3}" has the seconds digit by digit. */
+const isTime = (value: string) => /^\{1\}:\{2\}(\{3\})?$/.test(value);
+const secondsOf = (value: string, [minutes = 0, a = 0, b = 0]: number[]) => minutes * 60 + (value.endsWith("{3}") ? a * 10 + b : a);
+const used = (value: string) => [...value.matchAll(/\{([123])\}/g)].map(([, n]) => Number(n) - 1);
+const fill = (value: string, write: (index: number) => string) => value.replace(/\{([123])\}/g, (_, n) => write(Number(n) - 1));
+
+/** Riot's counters overflow now and then: a negative one says nothing. */
+const readable = (value: string, vars: number[] | undefined): vars is number[] => !!vars?.length && used(value).every((i) => (vars[i] ?? 0) >= 0);
+
+function write(id: number, value: string, vars: number[]): string | null {
+  if (!isTime(value)) return fill(value, (i) => int(vars[i] ?? 0));
+  const seconds = secondsOf(value, vars);
+  return MOMENTS.has(id) && !seconds ? null : clock(seconds);
+}
+
 /** What a rune did in a game, line by line. */
 export function runeResults(id: number, stats: RuneStat[] | undefined, vars: number[] | undefined): RuneResult[] {
-  if (!stats || !vars) return [];
-  return stats.flatMap(({ label, value }): RuneResult[] => {
-    const at = (n: string) => vars[Number(n) - 1] ?? 0;
-    // Riot's counters overflow now and then: a negative one says nothing.
-    if ([...value.matchAll(/\{([123])\}/g)].some(([, n]) => at(n) < 0)) return [];
-    // "{1}:{2}" is minutes and seconds, "{1}:{2}{3}" has the seconds digit by digit.
-    if (/^\{1\}:\{2\}(\{3\})?$/.test(value)) {
-      const seconds = value.endsWith("{3}") ? vars[1] * 10 + vars[2] : vars[1];
-      if (MOMENTS.has(id) && vars[0] === 0 && seconds === 0) return [{ label, value: null }];
-      return [{ label, value: `${vars[0]}:${String(seconds).padStart(2, "0")}` }];
-    }
-    return [{ label, value: value.replace(/\{([123])\}/g, (_, n) => int(at(n))) }];
-  });
+  return (stats ?? []).filter(({ value }) => readable(value, vars)).map(({ label, value }) => ({ label, value: write(id, value, vars!) }));
+}
+
+export interface RuneAverage {
+  label: string;
+  /** Per game with the rune; for a moment, per game where it came. Null when it never did. */
+  average: string | null;
+  /** The share of games where a moment came; null for what every game has. */
+  reached: number | null;
+  /** The largest, or the earliest moment. */
+  best: { value: string; matchId: string; puuid: string } | null;
+}
+
+export interface RuneAverages {
+  id: number;
+  games: number;
+  lines: RuneAverage[];
+}
+
+/** 14.3 stacks, but 1,040 health. */
+const mean = (total: number, n: number) => {
+  const v = total / n;
+  return v < 100 && !Number.isInteger(v) ? one(v) : int(v);
+};
+
+/** What each rune does per game, the most played first; runes nothing is counted for are left out. */
+export function runeAverages(games: RuneGameDto[], runes: StaticDataDto["runes"]): RuneAverages[] {
+  const played = new Map<number, { vars: number[]; game: RuneGameDto }[]>();
+  for (const game of games) {
+    game.runes.forEach((id, i) => {
+      if (!game.runeVars[i]?.length) return;
+      if (!played.has(id)) played.set(id, []);
+      played.get(id)!.push({ vars: game.runeVars[i], game });
+    });
+  }
+  return [...played]
+    .map(([id, all]) => ({
+      id,
+      games: all.length,
+      lines: (runes[id]?.stats ?? []).flatMap(({ label, value }): RuneAverage[] => {
+        const known = all.filter((x) => readable(value, x.vars));
+        if (!known.length) return [];
+        const time = isTime(value);
+        const moment = time && MOMENTS.has(id);
+        const size = (vars: number[]) => (time ? secondsOf(value, vars) : (vars[used(value)[0]] ?? 0));
+        const came = moment ? known.filter((x) => size(x.vars) > 0) : known;
+        if (!came.length) return [{ label, average: null, reached: 0, best: null }];
+        const top = came.reduce((best, x) => ((moment ? size(x.vars) < size(best.vars) : size(x.vars) > size(best.vars)) ? x : best));
+        const total = (i: number) => came.reduce((sum, x) => sum + (x.vars[i] ?? 0), 0);
+        return [
+          {
+            label,
+            average: time ? clock(Math.round(came.reduce((sum, x) => sum + size(x.vars), 0) / came.length)) : fill(value, (i) => mean(total(i), came.length)),
+            reached: moment ? came.length / known.length : null,
+            best: { value: write(id, value, top.vars)!, matchId: top.game.matchId, puuid: top.game.puuid },
+          },
+        ];
+      }),
+    }))
+    .filter((r) => r.lines.length)
+    .sort((a, b) => b.games - a.games);
 }

@@ -135,6 +135,8 @@ export interface RuneGameDto {
   subStyle: number;
   /** Primary tree runes (keystone first), then the two secondary ones. */
   runes: number[];
+  /** The up to three numbers Riot keeps for each of them, in the same order; what they count is in the static data. */
+  runeVars: number[][];
   shards: number[];
 }
 
@@ -352,8 +354,8 @@ export interface ParticipantDetail {
   primaryStyle: number;
   subStyle: number;
   runes: number[];
-  /** The three numbers Riot keeps for each rune, by rune; what they count is in the static data. */
-  runeVars: Record<number, number[]>;
+  /** The up to three numbers Riot keeps for each of `runes`, in the same order; what they count is in the static data. */
+  runeVars: number[][];
   /** Offense, flex and defense stat shards; empty when unknown. */
   shards: number[];
   roleBoundItem: number;

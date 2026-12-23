@@ -45,7 +45,7 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     primaryStyle: p.primary_style,
     subStyle: p.sub_style,
     runes: JSON.parse(p.runes),
-    runeVars: runeVars(raw.get(p.participant_id)),
+    runeVars: JSON.parse(p.rune_vars),
     shards: JSON.parse(p.shards ?? "[]"),
     roleBoundItem: p.role_bound_item ?? 0,
     questRole: (p.quest_role as QuestRole | null) ?? null,
@@ -100,15 +100,6 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
 }
 
 /** The listed end-of-game stats of one player; older games may lack some. */
-/** Read from the stored game each time: nothing sums them up. */
-function runeVars(p: ParticipantDto | undefined): Record<number, number[]> {
-  const vars: Record<number, number[]> = {};
-  for (const s of (p?.perks?.styles ?? []).flatMap((style) => style.selections)) {
-    if (s.var1 !== undefined) vars[s.perk] = [s.var1, s.var2 ?? 0, s.var3 ?? 0];
-  }
-  return vars;
-}
-
 function statsOf(p: ParticipantDto | undefined): Partial<Record<ParticipantStatKey, number>> {
   const stats: Partial<Record<ParticipantStatKey, number>> = {};
   if (!p) return stats;

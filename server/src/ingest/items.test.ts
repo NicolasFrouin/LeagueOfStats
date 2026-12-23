@@ -86,7 +86,7 @@ describe("runes", () => {
     const players = Array.from({ length: 10 }, (_, i) => participant(i + 1));
     players[0].perks = {
       styles: [
-        { description: "primaryStyle", style: 8000, selections: [{ perk: 8010 }, { perk: 9111 }, { perk: 9104 }, { perk: 8299 }] },
+        { description: "primaryStyle", style: 8000, selections: [{ perk: 8010, var1: 404, var2: 0, var3: 0 }, { perk: 9111, var1: 2037, var2: 580, var3: 0 }, { perk: 9104, var1: 0, var2: 0, var3: 0 }, { perk: 8299 }] },
         { description: "subStyle", style: 8400, selections: [{ perk: 8444 }, { perk: 8242 }] },
       ],
       statPerks: { offense: 5005, flex: 5008, defense: 5011 },
@@ -94,6 +94,7 @@ describe("runes", () => {
     storeMatch(db, match({}, players));
     const [game] = runeGames(db, parseFilters({}, ["puuid-1"]));
     expect(game).toMatchObject({ keystone: 8010, primaryStyle: 8000, subStyle: 8400, runes: [8010, 9111, 9104, 8299, 8444, 8242], shards: [5005, 5008, 5011] });
-    expect(matchDetail(db, "EUW1_1", new Map())!.participants[0].shards).toEqual([5005, 5008, 5011]);
+    expect(game.runeVars).toEqual([[404], [2037, 580], [0], [], [], []]);
+    expect(matchDetail(db, "EUW1_1", new Map())!.participants[0]).toMatchObject({ shards: [5005, 5008, 5011], runeVars: game.runeVars });
   });
 });

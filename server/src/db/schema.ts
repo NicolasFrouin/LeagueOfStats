@@ -84,6 +84,8 @@ export const participants = sqliteTable(
     runes: text("runes", { mode: "json" }).$type<number[]>().notNull(),
     /** Stat shards: offense, flex, defense. Empty for games stored before they were extracted. */
     shards: text("shards", { mode: "json" }).$type<number[]>().notNull().default([]),
+    /** The up to three numbers Riot keeps for each of `runes`, in the same order. */
+    runeVars: text("rune_vars", { mode: "json" }).$type<number[][]>().notNull().default([]),
     opponentParticipantId: integer("opponent_participant_id"),
     gold10: integer("gold10"),
     cs10: integer("cs10"),

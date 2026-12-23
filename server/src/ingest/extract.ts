@@ -83,6 +83,8 @@ function frameAt(timeline: TimelineDto | undefined, minute: number) {
 }
 
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+/** A rune's numbers, without the zeros it ends with; empty when Riot sent none. */
+const varsOf = (s: { var1?: number; var2?: number; var3?: number }) => (s.var1 === undefined ? [] : s.var3 ? [s.var1, s.var2 ?? 0, s.var3] : s.var2 ? [s.var1, s.var2] : [s.var1]);
 /** Null when Riot sent neither. */
 const sum = (a: unknown, b: unknown) => (num(a) === undefined && num(b) === undefined ? null : (num(a) ?? 0) + (num(b) ?? 0));
 const diff = (a: unknown, b: unknown) => {
@@ -158,6 +160,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
     const f15 = at15?.participantFrames[String(p.participantId)];
     const primary = p.perks?.styles?.find((s) => s.description === "primaryStyle") ?? p.perks?.styles?.[0];
     const sub = p.perks?.styles?.find((s) => s.description === "subStyle") ?? p.perks?.styles?.[1];
+    const selections = [...(primary?.selections ?? []), ...(sub?.selections ?? [])];
     const kills = teamKills.get(p.teamId) ?? 0;
     const teamTotal = teamDamage.get(p.teamId) ?? 0;
 
@@ -196,7 +199,8 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       keystone: primary?.selections?.[0]?.perk ?? 0,
       primaryStyle: primary?.style ?? 0,
       subStyle: sub?.style ?? 0,
-      runes: [...(primary?.selections ?? []), ...(sub?.selections ?? [])].map((s) => s.perk),
+      runes: selections.map((s) => s.perk),
+      runeVars: selections.map(varsOf),
       shards: p.perks?.statPerks ? [p.perks.statPerks.offense, p.perks.statPerks.flex, p.perks.statPerks.defense] : [],
       opponentParticipantId: opponents.length === 1 ? opponents[0].participantId : null,
       gold10: f10?.totalGold ?? null,

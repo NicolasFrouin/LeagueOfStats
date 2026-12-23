@@ -1,0 +1,1 @@
+ALTER TABLE `participants` ADD `rune_vars` text DEFAULT '[]' NOT NULL;
