@@ -2,6 +2,7 @@ import type { AccountDto } from "@los/shared";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { LpChart } from "../charts/time.tsx";
+import { GameIcon, rankCrest } from "../components/gameIcons.tsx";
 import { ChampionIcon } from "../components/icons.tsx";
 import { ChartSkeleton, ListSkeleton, PageLoading, TilesSkeleton } from "../components/Skeleton.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Result, Segmented, StatTile } from "../components/ui.tsx";
@@ -72,18 +73,21 @@ export function Ranked() {
                 <AccountDot color={a.color} />
                 {a.gameName}#{a.tagLine}
               </div>
-              {entry ? (
-                <>
-                  <div className="mt-1 text-2xl font-semibold">
-                    {rankName(t, entry.tier, entry.division)} <span className="text-ink-2">· {t.common.lpValue(entry.lp)}</span>
+              <div className="mt-1 flex items-center gap-3">
+                <GameIcon src={rankCrest(entry?.tier ?? null)} size={48} />
+                {entry ? (
+                  <div className="min-w-0">
+                    <div className="text-2xl font-semibold">
+                      {rankName(t, entry.tier, entry.division)} <span className="text-ink-2">· {t.common.lpValue(entry.lp)}</span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-ink-2">
+                      {t.common.record(entry.wins, entry.losses)} · {pct(entry.wins / Math.max(1, entry.wins + entry.losses))} · {t.ranked.read(timeAgo(entry.takenAt))}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-xs text-ink-2">
-                    {t.common.record(entry.wins, entry.losses)} · {pct(entry.wins / Math.max(1, entry.wins + entry.losses))} · {t.ranked.read(timeAgo(entry.takenAt))}
-                  </div>
-                </>
-              ) : (
-                <div className="mt-1 text-sm text-ink-3">{t.ranked.unranked(queueLabel)}</div>
-              )}
+                ) : (
+                  <div className="text-sm text-ink-3">{t.ranked.unranked(queueLabel)}</div>
+                )}
+              </div>
             </Card>
           );
         })}

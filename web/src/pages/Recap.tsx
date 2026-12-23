@@ -5,7 +5,7 @@ import { PingsCard, VisionCard } from "../charts/game.tsx";
 import { LegendItem } from "../charts/kit.tsx";
 import { MonthsChart } from "../charts/recap.tsx";
 import { Fact, Tile } from "../components/facts.tsx";
-import { GAME_ICONS, GameIcon, type GameIconName } from "../components/gameIcons.tsx";
+import { GAME_ICONS, GameIcon, rankCrest, type GameIconName } from "../components/gameIcons.tsx";
 import { ChampionIcon, ItemIcon } from "../components/icons.tsx";
 import { ChartSkeleton, ListSkeleton, Loading, PageLoading, RowsSkeleton, TilesSkeleton } from "../components/Skeleton.tsx";
 import { AccountDot, Card, CardHeader, Delta, EmptyState, PageTitle, Select, StatTile, WinRate } from "../components/ui.tsx";
@@ -235,8 +235,10 @@ export function Recap() {
                     {account!.gameName}#{account!.tagLine}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-ink">
+                    <GameIcon src={rankCrest(first!.tier)} size={18} className="self-center" />
                     <span className="text-ink-2">{ladderName(t, first!.value)}</span>
                     <span aria-hidden>→</span>
+                    <GameIcon src={rankCrest(last!.tier)} size={18} className="self-center" />
                     <span className="font-semibold">{ladderName(t, last!.value)}</span>
                     <Delta value={last!.value - first!.value} suffix={` ${t.common.lp}`} />
                   </div>

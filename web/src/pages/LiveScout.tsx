@@ -1,6 +1,7 @@
-import { ladderValue, type LiveRankDto, type LiveScoutPlayerDto, type ScoutHistory } from "@los/shared";
+import { ladderParts, ladderValue, type LiveRankDto, type LiveScoutPlayerDto, type ScoutHistory } from "@los/shared";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { GameIcon, rankCrest } from "../components/gameIcons.tsx";
 import { ChampionIcon, RuneIcon, SpellIcon } from "../components/icons.tsx";
 import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
 import { AccountDot, Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
@@ -88,7 +89,14 @@ export function LiveScout() {
                   <span className="text-xs font-normal text-ink-3">{teamId === 100 ? t.scout.blue : t.scout.red}</span>
                 </span>
               }
-              subtitle={average !== null ? t.scout.average(ladderName(t, Math.round(average), { withLp: false }), ranked.length) : undefined}
+              subtitle={
+                average !== null ? (
+                  <span className="flex items-center gap-1.5">
+                    <GameIcon src={rankCrest(ladderParts(average).tier)} size={18} />
+                    {t.scout.average(ladderName(t, Math.round(average), { withLp: false }), ranked.length)}
+                  </span>
+                ) : undefined
+              }
               actions={
                 bans.length > 0 && (
                   <span className="flex items-center gap-1 text-xs text-ink-3">
@@ -179,17 +187,23 @@ function PlayerRow({ player: p, self, ally, color }: { player: LiveScoutPlayerDt
             –
           </span>
         ) : rank ? (
-          <>
-            <div className="text-ink">
-              {rankName(t, rank.tier, rank.division)} <span className="text-ink-2">· {t.common.lpValue(rank.lp)}</span>
+          <div className="flex items-center gap-2">
+            <GameIcon src={rankCrest(rank.tier)} size={28} />
+            <div>
+              <div className="text-ink">
+                {rankName(t, rank.tier, rank.division)} <span className="text-ink-2">· {t.common.lpValue(rank.lp)}</span>
+              </div>
+              <div className="text-xs text-ink-2">
+                {rank.queueType === "RANKED_FLEX_SR" && `${t.scout.flex} · `}
+                {t.common.record(rank.wins, rank.losses)} · {pct(rank.wins / Math.max(1, rank.wins + rank.losses))}
+              </div>
             </div>
-            <div className="text-xs text-ink-2">
-              {rank.queueType === "RANKED_FLEX_SR" && `${t.scout.flex} · `}
-              {t.common.record(rank.wins, rank.losses)} · {pct(rank.wins / Math.max(1, rank.wins + rank.losses))}
-            </div>
-          </>
+          </div>
         ) : (
-          <span className="text-ink-3">{t.scout.unranked}</span>
+          <span className="flex items-center gap-2 text-ink-3">
+            <GameIcon src={rankCrest(null)} size={28} />
+            {t.scout.unranked}
+          </span>
         )}
       </td>
       <td className="px-3">

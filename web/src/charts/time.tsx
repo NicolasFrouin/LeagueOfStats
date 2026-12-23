@@ -1,13 +1,14 @@
-import { tierTicks, TIERS, type RankHistoryPoint } from "@los/shared";
+import { ladderParts, tierTicks, TIERS, type RankHistoryPoint } from "@los/shared";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { TooltipContentProps } from "recharts";
+import { GameIcon, rankCrest } from "../components/gameIcons.tsx";
 import { accountColor, Segmented } from "../components/ui.tsx";
 import { ladderName, rankName, useT } from "../i18n/index.tsx";
 import { date, dateTime, hours, int, pct, shortDate } from "../lib/format.ts";
 import { usePeriodZoom } from "../lib/filters.ts";
 import type { TimeBucket } from "../lib/stats.ts";
-import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
+import { activeDot, axisProps, axisTick, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
 
 /** Bar path with a 4px rounded data-end and a square baseline. */
 function barPath(x: number, y: number, w: number, h: number, rounded: boolean) {
@@ -160,6 +161,29 @@ export interface LpSeries {
   points: RankHistoryPoint[];
 }
 
+/** A rank on the axis: its name, then its crest. */
+function RankTick({ x = 0, y = 0, payload, name }: { x?: number; y?: number; payload?: { value: number }; name: (value: number) => string }) {
+  if (!payload) return null;
+  const label = name(payload.value);
+  return (
+    <g>
+      <text x={x - 20} y={y} dy="0.32em" textAnchor="end" {...axisTick}>
+        {label}
+      </text>
+      <image href={rankCrest(ladderParts(payload.value).tier)} x={x - 16} y={y - 8} width={16} height={16} aria-hidden />
+    </g>
+  );
+}
+
+function RankValue({ tier, name }: { tier: string; name: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <GameIcon src={rankCrest(tier)} size={18} />
+      {name}
+    </span>
+  );
+}
+
 export function LpChart({ series, height = 260, title, stale }: { series: LpSeries[]; height?: number; title?: string; stale?: boolean }) {
   const t = useT();
   const { data, min, max } = useMemo(() => {
@@ -210,7 +234,7 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} {...axisProps} tickFormatter={(time) => shortDate(time)} minTickGap={36} />
           {drag && <ReferenceArea x1={data[drag.lo].t} x2={data[drag.hi].t} {...zoomArea} />}
-          <YAxis {...yAxisProps} width={72} domain={padded} ticks={ticks.length > 1 ? ticks : undefined} tickFormatter={narrow ? divisionName : tierName} />
+          <YAxis {...yAxisProps} width={92} domain={padded} ticks={ticks.length > 1 ? ticks : undefined} tick={<RankTick name={narrow ? divisionName : tierName} />} />
           <Tooltip
             cursor={cursorLine}
             content={(p: TooltipContentProps) => {
@@ -219,7 +243,7 @@ export function LpChart({ series, height = 260, title, stale }: { series: LpSeri
               const rows = series.flatMap((s) => {
                 const point = points.get(`${s.puuid}:${time}`);
                 return point
-                  ? [{ key: s.puuid, color: accountColor(s.color), label: series.length > 1 ? s.name : t.common.record(point.wins, point.losses), value: ladderName(t, point.value) }]
+                  ? [{ key: s.puuid, color: accountColor(s.color), label: series.length > 1 ? s.name : t.common.record(point.wins, point.losses), value: <RankValue tier={point.tier} name={ladderName(t, point.value)} /> }]
                   : [];
               });
               return rows.length ? <TooltipBox title={dateTime(time)} rows={rows} /> : null;

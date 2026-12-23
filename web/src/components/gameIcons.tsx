@@ -81,6 +81,10 @@ const STAT_ICONS: Partial<Record<ParticipantStatKey, string>> = {
 
 export const statIcon = (key: ParticipantStatKey) => STAT_ICONS[key] ?? null;
 
+/** A tier's crest, as the client draws it beside a rank; null is unranked. */
+export const rankCrest = (tier: string | null) =>
+  `${COMMUNITY_DRAGON}/16.24/plugins/rcp-fe-lol-static-assets/global/default/images/ranked-mini-crests/${(tier ?? "unranked").toLowerCase()}.svg`;
+
 /**
  * A small piece of game art beside a label that already says what it is, so screen readers skip it.
  * When CommunityDragon is unreachable it keeps its room, empty, so rows still line up.
