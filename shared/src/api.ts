@@ -405,6 +405,8 @@ export interface MatchDetailDto {
   matchId: string;
   queueId: number;
   gameMode: string;
+  /** Riot's map number; 11 is Summoner's Rift, which Swiftplay and URF use too. */
+  mapId: number;
   start: number;
   duration: number;
   patch: string;

@@ -396,8 +396,6 @@ export const fr: Messages = {
     minions: "sbires",
     noObjectives: "Aucun objectif enregistré",
     killsAndDeaths: (name) => `Kills et morts de ${name}`,
-    noMap: "Pas de carte pour ce mode",
-    noMapBody: "Les positions sont tracées sur la Faille de l'invocateur uniquement.",
     killed: (champion) => `a tué ${champion}`,
     killedBy: (champion) => `tué par ${champion}`,
     towerOrMonster: "une tourelle ou un monstre",

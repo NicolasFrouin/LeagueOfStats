@@ -1,4 +1,4 @@
-import { PINGS, QUEUE_GROUPS, type GameRow, type Ping, type RecapGameDto } from "@los/shared";
+import { PINGS, QUEUE_GROUPS, SUMMONERS_RIFT, type GameRow, type Ping, type RecapGameDto } from "@los/shared";
 import { distinctGames, groupSummaries, streaks, summarize, type Summary } from "./stats.ts";
 
 export interface RecordGame {
@@ -111,7 +111,6 @@ export function recap(all: GameRow[], year: number): Recap {
   };
 }
 
-const SUMMONERS_RIFT = 11;
 const EARLY_SURRENDER_SECONDS = 20 * 60;
 
 /** Vision counters, in the order the vision card lists them. */

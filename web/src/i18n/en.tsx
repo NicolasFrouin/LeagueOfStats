@@ -405,8 +405,6 @@ export const en = {
     minions: "minions",
     noObjectives: "No objectives recorded",
     killsAndDeaths: (name: string) => `${name}'s kills and deaths`,
-    noMap: "No map for this mode",
-    noMapBody: "Kill positions are drawn on Summoner's Rift only.",
     killed: (champion: string) => `killed ${champion}`,
     killedBy: (champion: string) => `killed by ${champion}`,
     towerOrMonster: "a tower or monster",

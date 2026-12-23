@@ -64,6 +64,7 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
     matchId,
     queueId: m.queue_id,
     gameMode: m.game_mode,
+    mapId: m.map_id,
     start: m.game_start,
     duration: m.game_duration,
     patch: m.patch,

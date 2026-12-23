@@ -1,4 +1,4 @@
-import type { ParticipantDetail } from "@los/shared";
+import { SUMMONERS_RIFT, type ParticipantDetail } from "@los/shared";
 import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -44,7 +44,7 @@ export function MatchDetail() {
   const teams = [...m.teams].sort((a, b) => (a.teamId === focus.teamId ? -1 : b.teamId === focus.teamId ? 1 : 0));
   const timeline = m.timeline;
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
-  const onRift = m.gameMode === "CLASSIC";
+  const onRift = m.mapId === SUMMONERS_RIFT;
   // Focus team first, everywhere players are listed.
   const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
 
@@ -86,6 +86,19 @@ export function MatchDetail() {
       },
     ];
   });
+
+  const objectives = timeline && (
+    <Objectives
+      objectives={timeline.objectives}
+      focusTeam={focus.teamId}
+      participants={m.participants}
+      mappable={onRift}
+      active={hoveredObjective ?? pinnedObjective}
+      pinned={pinnedObjective}
+      onHover={setHoveredObjective}
+      onPin={setPinnedObjective}
+    />
+  );
 
   return (
     <div className="space-y-4">
@@ -170,25 +183,10 @@ export function MatchDetail() {
         />
       ))}
 
-      {timeline && (
+      {onRift && objectives && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {onRift ? (
-            <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
-          ) : (
-            <Card>
-              <EmptyState title={t.match.noMap}>{t.match.noMapBody}</EmptyState>
-            </Card>
-          )}
-          <Objectives
-            objectives={timeline.objectives}
-            focusTeam={focus.teamId}
-            participants={m.participants}
-            mappable={onRift}
-            active={hoveredObjective ?? pinnedObjective}
-            pinned={pinnedObjective}
-            onHover={setHoveredObjective}
-            onPin={setPinnedObjective}
-          />
+          <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
+          {objectives}
         </div>
       )}
 
@@ -227,6 +225,8 @@ export function MatchDetail() {
             <GameKills focus={focus} />
             <GameDeaths focus={focus} />
             {hasDamageTypes && <DamageByTypeChart rows={damageRows} />}
+            {/* No map to put them beside: ARAM's towers; Arena has none at all. */}
+            {!onRift && timeline.objectives.length > 0 && objectives}
           </div>
         </div>
       )}

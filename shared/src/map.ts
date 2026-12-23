@@ -1,3 +1,6 @@
+/** Riot's number for the map; ARAM and Arena have their own. */
+export const SUMMONERS_RIFT = 11;
+
 /** Summoner's Rift in game units, as the minimap image covers it. */
 export const MAP_BOUNDS = { minX: -120, minY: -120, maxX: 14870, maxY: 14980 };
 /** The map is drawn on a square this many units wide; its zones are measured in the same units. */
