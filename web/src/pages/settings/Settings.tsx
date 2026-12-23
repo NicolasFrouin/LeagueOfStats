@@ -1,7 +1,6 @@
-import clsx from "clsx";
-import { CircleUser, Gamepad2, Inbox, Send, Server, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { Navigate, NavLink, useLocation, useParams } from "react-router";
+import { CircleUser, Gamepad2, Inbox, Send, Server, ShieldCheck, UserPlus, Users } from "lucide-react";
+import { Navigate, useLocation, useParams } from "react-router";
+import { Tabs, type TabDef } from "../../components/Tabs.tsx";
 import { Card, CardHeader, PageTitle, Spinner } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
 import { useAccounts, useCan, useMe, useStatus } from "../../lib/api.ts";
@@ -14,12 +13,6 @@ import { ServerStatus } from "./ServerTab.tsx";
 import { UsersSettings } from "./UsersTab.tsx";
 
 type Tab = "accounts" | "requests" | "users" | "invite" | "permissions" | "server" | "profile";
-
-interface TabDef {
-  key: Tab;
-  icon: LucideIcon;
-  count?: number;
-}
 
 /**
  * Settings, one tab per subject, each at its own address (/settings/users…) so a reload or a link keeps it. Only
@@ -40,14 +33,16 @@ export function Settings() {
   const writable = !s.demo;
   const canEdit = isAdmin && writable;
   const list = accounts.data ?? [];
-  const tabs: TabDef[] = [{ key: "accounts", icon: Gamepad2 }];
-  if (canEdit) tabs.push({ key: "requests", icon: Inbox, count: s.followRequests });
-  else if (writable && can("requestFollow")) tabs.push({ key: "requests", icon: Send });
-  if (canEdit) tabs.push({ key: "users", icon: Users }, { key: "permissions", icon: ShieldCheck });
-  else if (writable && can("invite")) tabs.push({ key: "invite", icon: UserPlus });
-  if (canEdit) tabs.push({ key: "server", icon: Server });
-  tabs.push({ key: "profile", icon: CircleUser });
-  if (!tabs.some((x) => x.key === tab)) return <Navigate to={{ pathname: "/settings", search }} replace />;
+  const define = (key: Tab, icon: TabDef["icon"], badge?: TabDef["badge"]): TabDef<Tab> => ({ key, icon, badge, label: t.settings.tabs[key], pathname: key === "accounts" ? "/settings" : `/settings/${key}` });
+  const tabs = [define("accounts", Gamepad2)];
+  if (canEdit) tabs.push(define("requests", Inbox, { count: s.followRequests, label: t.requests.waiting(s.followRequests) }));
+  else if (writable && can("requestFollow")) tabs.push(define("requests", Send));
+  if (canEdit) tabs.push(define("users", Users), define("permissions", ShieldCheck));
+  else if (writable && can("invite")) tabs.push(define("invite", UserPlus));
+  if (canEdit) tabs.push(define("server", Server));
+  tabs.push(define("profile", CircleUser));
+  const open = tabs.find((x) => x.key === tab);
+  if (!open) return <Navigate to={{ pathname: "/settings", search }} replace />;
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -60,7 +55,7 @@ export function Settings() {
         </Card>
       )}
 
-      <SettingsTabs tabs={tabs} active={tab} />
+      <Tabs label={t.settings.sections} tabs={tabs} active={open.key} />
 
       {tab === "accounts" && <AccountsTab isAdmin={isAdmin} writable={writable} />}
       {tab === "requests" && (canEdit ? <FollowRequestsAdmin /> : <AskToFollow allowed={can("requestFollow")} />)}
@@ -88,45 +83,5 @@ export function Settings() {
         </>
       )}
     </div>
-  );
-}
-
-/** The tab bar: it stays in reach while a long tab scrolls, and on a narrow screen it scrolls to the open tab. */
-function SettingsTabs({ tabs, active }: { tabs: TabDef[]; active: string }) {
-  const t = useT();
-  const { search } = useLocation();
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const link = row.current?.querySelector<HTMLElement>("[aria-current=page]");
-    if (link && row.current) row.current.scrollLeft = link.offsetLeft - (row.current.clientWidth - link.offsetWidth) / 2;
-  }, [active]);
-
-  return (
-    <nav aria-label={t.settings.sections} className="sticky top-0 z-10 -mt-2 border-b border-line bg-page/90 backdrop-blur">
-      <div ref={row} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tabs.map(({ key, icon: Icon, count }) => (
-          <NavLink
-            key={key}
-            to={{ pathname: key === "accounts" ? "/settings" : `/settings/${key}`, search }}
-            end
-            className={({ isActive }) =>
-              clsx(
-                "relative flex shrink-0 items-center gap-2 px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
-                isActive ? "font-medium text-ink after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "text-ink-2 hover:text-ink",
-              )
-            }
-          >
-            <Icon size={15} aria-hidden />
-            {t.settings.tabs[key]}
-            {!!count && (
-              <span className="tnum rounded-full bg-accent px-1.5 text-[11px] leading-[18px] font-semibold text-white">
-                {count}
-                <span className="sr-only"> {t.requests.waiting(count)}</span>
-              </span>
-            )}
-          </NavLink>
-        ))}
-      </div>
-    </nav>
   );
 }

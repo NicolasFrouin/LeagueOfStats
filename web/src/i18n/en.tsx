@@ -380,6 +380,9 @@ export const en = {
   },
 
   match: {
+    sections: "Game sections",
+    tabs: { overview: "Overview", map: "Map", player: "Player", compare: "Compare" },
+    pickPlayer: "Player shown",
     notFound: "Match not found",
     notFoundBody: "It may not be fetched yet.",
     patch: (patch: string) => `patch ${patch}`,

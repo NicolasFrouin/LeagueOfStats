@@ -371,6 +371,9 @@ export const fr: Messages = {
   },
 
   match: {
+    sections: "Sections de la partie",
+    tabs: { overview: "Aperçu", map: "Carte", player: "Joueur", compare: "Comparer" },
+    pickPlayer: "Joueur affiché",
     notFound: "Partie introuvable",
     notFoundBody: "Elle n'a peut-être pas encore été récupérée.",
     patch: (patch) => `patch ${patch}`,
