@@ -374,7 +374,7 @@ export const fr: Messages = {
 
   match: {
     sections: "Sections de la partie",
-    tabs: { overview: "Aperçu", performance: "Performance", map: "Carte", player: "Joueur", compare: "Comparer" },
+    tabs: { overview: "Aperçu", performance: "Performance", player: "Joueur", compare: "Comparer" },
     pickPlayer: "Joueur affiché",
     notFound: "Partie introuvable",
     notFoundBody: "Elle n'a peut-être pas encore été récupérée.",
@@ -389,7 +389,7 @@ export const fr: Messages = {
     skillOrder: "Ordre des compétences",
     skillOrderSubtitle: "Compétence améliorée à chaque niveau du champion",
     objectives: "Objectifs",
-    objectivesSubtitle: "Monstres épiques et bâtiments, dans l'ordre. Pointez-en un pour le voir sur la carte",
+    objectivesSubtitle: "Dans l'ordre. Pointez-en un pour voir son moment sur la carte",
     building: (type, lane, tower) => {
       const where = lane ? ({ TOP_LANE: "top", MID_LANE: "mid", BOT_LANE: "bot" } as Record<string, string>)[lane] : undefined;
       if (tower === "NEXUS_TURRET") return "Tourelle du Nexus";
@@ -400,9 +400,6 @@ export const fr: Messages = {
     lastHit: (name) => `Dernier coup : ${name}`,
     minions: "sbires",
     noObjectives: "Aucun objectif enregistré",
-    killsAndDeaths: (name) => `Kills et morts de ${name}`,
-    killed: (champion) => `a tué ${champion}`,
-    killedBy: (champion) => `tué par ${champion}`,
     towerOrMonster: "une tourelle ou un monstre",
     kills: (n) => count(n, "kill", "kills"),
     pings: (name) => `Signaux de ${name}`,
@@ -500,8 +497,6 @@ export const fr: Messages = {
   overview: {
     strip: (team) => `${team} : kills et objectifs`,
     slider: "Minute montrée sur la carte",
-    more: (n) => `et ${n} de plus`,
-    killed: (killer, victim) => `${killer} a tué ${victim}`,
     mapTitle: { kills: "Kills des champions", buildings: "Bâtiments détruits" },
     show: "Sur la carte",
     buildings: "Bâtiments",
@@ -513,7 +508,7 @@ export const fr: Messages = {
     faded: "Estompés : debout",
     standing: "Pas détruit",
     destroyedBy: (team) => `Détruits par : ${team.toLowerCase()}`,
-    assisted: (names) => `Assists : ${names}`,
+    assists: "Assists",
     time: "Temps",
     killer: "Tueur",
     victim: "Victime",

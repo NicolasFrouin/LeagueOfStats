@@ -9,12 +9,9 @@ import { useMinuteZoom } from "./match.tsx";
 /** Something a team did, under the minute whose gold it counts in. */
 export interface GameEvent {
   key: string;
-  t: number;
   minute: number;
   /** Done by the shown player's team. */
   ally: boolean;
-  /** What happened, for the chart's tooltip. */
-  line: ReactNode;
 }
 
 /** The minute the charts of a game show: the one under the pointer, else the one kept by a click; null is the whole game. */
@@ -36,9 +33,6 @@ const LEFT = 48;
 const RIGHT = 12;
 const across = (share: number) => `calc(${LEFT}px + (100% - ${LEFT + RIGHT}px) * ${share})`;
 
-/** Lines of a minute told in the tooltip; a big fight has more. */
-const TOLD = 8;
-
 /**
  * Gold lead of the given team over time: above zero in the diverging blue, below in red. With `events`, a strip per team
  * under it has a dot for each minute with kills or objectives, larger for more, and pointing anywhere sets the minute the
@@ -49,6 +43,7 @@ export function GoldDiffChart({
   team,
   duration,
   events,
+  story,
   minute,
   hint = null,
   className,
@@ -58,6 +53,8 @@ export function GoldDiffChart({
   /** In seconds: the last point is the end of the game rather than a full minute. */
   duration: number;
   events?: GameEvent[];
+  /** What happened in a minute, told under its gold in the tooltip. */
+  story?: (minute: number) => ReactNode;
   minute: GameMinute;
   /** A minute to mark without showing it, such as the one of the kill under the pointer on the map. */
   hint?: number | null;
@@ -115,16 +112,14 @@ export function GoldDiffChart({
   const tooltip = () => {
     if (!tip) return null;
     const diff = lead(tip.minute);
-    const told = of(tip.minute);
     return (
       <PointerTip x={tip.x} y={tip.y} right={tip.right}>
         <TooltipBox
           title={time(tip.minute)}
           rows={[
             { key: "gold", color: sign(diff), label: diff >= 0 ? t.charts.goldAhead : t.charts.goldBehind, value: signed(diff) },
-            ...told.slice(0, TOLD).map((e) => ({ key: e.key, color: sign(e.ally ? 1 : -1), shape: "square" as const, label: e.line, value: clock(e.t / 1000) })),
           ]}
-          footer={told.length > TOLD ? t.overview.more(told.length - TOLD) : undefined}
+          footer={events && of(tip.minute).length > 0 ? story?.(tip.minute) : undefined}
         />
       </PointerTip>
     );

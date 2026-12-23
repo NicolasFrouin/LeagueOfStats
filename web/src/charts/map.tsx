@@ -15,15 +15,6 @@ export interface MapPoint {
   tooltip: ReactNode;
 }
 
-/** A place to point out on the map, such as the objective under the pointer in the match page's list. */
-export interface MapHighlight {
-  x: number;
-  y: number;
-  label: string;
-  /** Taken by the focused player's team: drawn in the same blue as the list's dot, red otherwise. */
-  ally: boolean;
-}
-
 /** From this many points, the map starts grouped in zones; a single game stays as points. */
 const GROUP_FROM = 60;
 const VIEW_KEY = "los.mapView";
@@ -62,7 +53,6 @@ export function MapPlot({
   title,
   subtitle,
   stale,
-  highlight,
 }: {
   points: MapPoint[];
   zones?: HexBin[];
@@ -70,7 +60,6 @@ export function MapPlot({
   title?: string;
   subtitle?: ReactNode;
   stale?: boolean;
-  highlight?: MapHighlight | null;
 }) {
   const t = useT();
   const [show, setShow] = useState<"both" | "kill" | "death">("both");
@@ -205,65 +194,46 @@ export function MapPlot({
       <div className="mx-auto w-full max-w-[520px] px-2">
         <svg viewBox={`0 0 ${size} ${size}`} className="block w-full rounded-lg" role="img" aria-label={title ?? t.charts.mapTitle}>
           <image href={MAP_IMAGE} width={size} height={size} opacity={0.55} />
-          <g opacity={highlight ? 0.3 : 1}>
-            {view === "zones"
-              ? zones.map((z) => {
-                  const total = z.kills + z.deaths;
-                  const fill = show === "both" ? zoneColor(z.kills, z.deaths) : show === "kill" ? "var(--s1)" : "var(--s2)";
-                  return (
-                    <g key={z.key} onPointerMove={(e: PointerEvent) => tip.show(e, zoneTip(z))} onPointerLeave={tip.hide}>
-                      <path d={hexPath(z.x, z.y, MAP_HEX_RADIUS)} fill="transparent" />
-                      <path
-                        d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
-                        fill={fill}
-                        stroke="var(--surface)"
-                        strokeWidth={1.5}
-                        opacity={0.6 + 0.35 * Math.sqrt(total / maxZone)}
-                      />
-                    </g>
-                  );
-                })
-              : visible.map((p) => {
-                  const { cx, cy } = toSvg(p.x, p.y);
-                  const handlers = {
-                    onPointerMove: (e: PointerEvent) => tip.show(e, p.tooltip),
-                    onPointerLeave: tip.hide,
-                  };
-                  return p.kind === "kill" ? (
-                    <g key={p.key} {...handlers}>
-                      <circle cx={cx} cy={cy} r={12} fill="transparent" />
-                      <circle cx={cx} cy={cy} r={dense ? 3.5 : 5} fill="var(--s1)" stroke="var(--surface)" strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
-                    </g>
-                  ) : (
-                    <g key={p.key} {...handlers} opacity={dense ? 0.75 : 1}>
-                      <circle cx={cx} cy={cy} r={12} fill="transparent" />
-                      <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--surface)" strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
-                      <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--s2)" strokeWidth={dense ? 2 : 2.5} strokeLinecap="round" />
-                    </g>
-                  );
-                })}
-          </g>
-          {highlight && <HighlightMark {...highlight} {...toSvg(highlight.x, highlight.y)} size={size} />}
+          {view === "zones"
+            ? zones.map((z) => {
+                const total = z.kills + z.deaths;
+                const fill = show === "both" ? zoneColor(z.kills, z.deaths) : show === "kill" ? "var(--s1)" : "var(--s2)";
+                return (
+                  <g key={z.key} onPointerMove={(e: PointerEvent) => tip.show(e, zoneTip(z))} onPointerLeave={tip.hide}>
+                    <path d={hexPath(z.x, z.y, MAP_HEX_RADIUS)} fill="transparent" />
+                    <path
+                      d={hexPath(z.x, z.y, MAP_HEX_RADIUS * (0.4 + 0.55 * Math.sqrt(total / maxZone)))}
+                      fill={fill}
+                      stroke="var(--surface)"
+                      strokeWidth={1.5}
+                      opacity={0.6 + 0.35 * Math.sqrt(total / maxZone)}
+                    />
+                  </g>
+                );
+              })
+            : visible.map((p) => {
+                const { cx, cy } = toSvg(p.x, p.y);
+                const handlers = {
+                  onPointerMove: (e: PointerEvent) => tip.show(e, p.tooltip),
+                  onPointerLeave: tip.hide,
+                };
+                return p.kind === "kill" ? (
+                  <g key={p.key} {...handlers}>
+                    <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                    <circle cx={cx} cy={cy} r={dense ? 3.5 : 5} fill="var(--s1)" stroke="var(--surface)" strokeWidth={dense ? 1 : 2} opacity={dense ? 0.75 : 1} />
+                  </g>
+                ) : (
+                  <g key={p.key} {...handlers} opacity={dense ? 0.75 : 1}>
+                    <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                    <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--surface)" strokeWidth={dense ? 3.5 : 5} strokeLinecap="round" />
+                    <path d={`M${cx - 4},${cy - 4} L${cx + 4},${cy + 4} M${cx + 4},${cy - 4} L${cx - 4},${cy + 4}`} stroke="var(--s2)" strokeWidth={dense ? 2 : 2.5} strokeLinecap="round" />
+                  </g>
+                );
+              })}
         </svg>
       </div>
       {tip.node}
     </ChartCard>
-  );
-}
-
-function HighlightMark({ cx, cy, label, ally, size }: { cx: number; cy: number; label: string; ally: boolean; size: number }) {
-  const color = ally ? "var(--div-pos)" : "var(--div-neg)";
-  const labelY = cy < 44 ? cy + 34 : cy - 26;
-  const labelX = Math.max(70, Math.min(size - 70, cx));
-  return (
-    <g pointerEvents="none">
-      <circle cx={cx} cy={cy} r={15} fill="none" stroke="var(--surface)" strokeWidth={6} />
-      <circle cx={cx} cy={cy} r={15} fill="none" stroke={color} strokeWidth={2.5} />
-      <circle cx={cx} cy={cy} r={5} fill={color} stroke="var(--surface)" strokeWidth={2} />
-      <text x={labelX} y={labelY} textAnchor="middle" fontSize={14} fontWeight={600} fill="var(--ink)" stroke="var(--surface)" strokeWidth={4} paintOrder="stroke" strokeLinejoin="round">
-        {label}
-      </text>
-    </g>
   );
 }
 

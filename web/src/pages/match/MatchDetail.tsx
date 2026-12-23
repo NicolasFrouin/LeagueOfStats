@@ -1,10 +1,8 @@
 import { gradeOf, SUMMONERS_RIFT, type ParticipantDetail } from "@los/shared";
 import clsx from "clsx";
-import { ArrowLeft, CircleUser, Gauge, LayoutDashboard, Map as MapIcon, Scale } from "lucide-react";
+import { ArrowLeft, CircleUser, Gauge, LayoutDashboard, Scale } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams, type To } from "react-router";
-import { TooltipBox } from "../../charts/kit.tsx";
-import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
 import { DamageByTypeChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
 import { MultikillBadge } from "../../components/Multikills.tsx";
@@ -24,12 +22,11 @@ import { AllStats } from "./AllStats.tsx";
 import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
 import { GameOverview } from "./GameOverview.tsx";
 import { MatchPings } from "./MatchPings.tsx";
-import { objectiveLabel, Objectives } from "./Objectives.tsx";
 import { PlayerPicker } from "./PlayerPicker.tsx";
 import { Scoreboard, TEAM_OBJECTIVES } from "./Scoreboard.tsx";
 import { SkillOrder } from "./SkillOrder.tsx";
 
-type MatchTab = "overview" | "performance" | "map" | "player" | "compare";
+type MatchTab = "overview" | "performance" | "player" | "compare";
 
 /**
  * One game: whose game it shows stays at the top, over the tabs. Each tab has its own address; a link to the game alone
@@ -43,8 +40,6 @@ export function MatchDetail() {
   const match = useMatch(matchId);
   const { data: statics } = useStatic();
   const [focusId, setFocusId] = useState<number | null>(null);
-  const [hoveredObjective, setHoveredObjective] = useState<number | null>(null);
-  const [pinnedObjective, setPinnedObjective] = useState<number | null>(null);
   // Picking an account in the sidebar takes over from the player clicked on the page.
   useEffect(() => setFocusId(null), [matchId, player, filters.accounts]);
 
@@ -57,26 +52,18 @@ export function MatchDetail() {
   const teams = [...m.teams].sort((a, b) => (a.teamId === focus.teamId ? -1 : b.teamId === focus.teamId ? 1 : 0));
   const timeline = m.timeline;
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
-  const onRift = m.mapId === SUMMONERS_RIFT;
-  const gameMap = GAME_MAPS[m.mapId] ?? null;
   // Swiftplay and URF are on the Rift too, but give gold and levels at another pace.
-  const graded = onRift && m.gameMode === "CLASSIC" && !m.remake && m.participants.some((p) => p.position);
+  const graded = m.mapId === SUMMONERS_RIFT && m.gameMode === "CLASSIC" && !m.remake && m.participants.some((p) => p.position);
   // Focus team first, everywhere players are listed.
   const players = [...m.participants].sort((a, b) => (a.teamId === b.teamId ? 0 : a.teamId === focus.teamId ? -1 : 1));
 
   const define = (key: MatchTab, icon: TabDef["icon"]): TabDef<MatchTab> => ({ key, icon, label: t.match.tabs[key], pathname: `/matches/${matchId}/${key}` });
-  const tabs = [define("overview", LayoutDashboard), ...(graded ? [define("performance", Gauge)] : []), ...(onRift && timeline ? [define("map", MapIcon)] : []), define("player", CircleUser), define("compare", Scale)];
+  const tabs = [define("overview", LayoutDashboard), ...(graded ? [define("performance", Gauge)] : []), define("player", CircleUser), define("compare", Scale)];
   const tab = tabs.find((x) => x.key === asked);
   if (!tab) {
     const key = openingTab(tabs.map((x) => x.key), lastTab("match"));
     return <Navigate to={{ pathname: `/matches/${matchId}/${key}`, search: location.search }} replace />;
   }
-
-  const shown = timeline?.objectives[hoveredObjective ?? pinnedObjective ?? -1];
-  const highlight: MapHighlight | null =
-    shown && shown.x !== null && shown.y !== null
-      ? { x: shown.x, y: shown.y, label: `${objectiveLabel(t, shown)} · ${clock(shown.t / 1000)}`, ally: shown.teamId === focus.teamId }
-      : null;
 
   const damageRows: DamageRow[] = players.map((p, i) => ({
     key: String(p.participantId),
@@ -93,36 +80,6 @@ export function MatchDetail() {
     taken: [p.stats.physicalDamageTaken ?? 0, p.stats.magicDamageTaken ?? 0, p.stats.trueDamageTaken ?? 0],
   }));
   const hasDamageTypes = damageRows.some((r) => r.dealt.some((v) => v > 0));
-
-  const mapPoints: MapPoint[] = (timeline?.kills ?? []).flatMap((k, i) => {
-    const kind = k.killer === focus.participantId ? "kill" : k.victim === focus.participantId ? "death" : null;
-    if (!kind) return [];
-    const other = m.participants.find((p) => p.participantId === (kind === "kill" ? k.victim : k.killer));
-    const label =
-      kind === "kill" ? t.match.killed(other ? championName(statics, other.championId) : "?") : t.match.killedBy(other ? championName(statics, other.championId) : t.match.towerOrMonster);
-    return [
-      {
-        key: String(i),
-        x: k.x,
-        y: k.y,
-        kind,
-        tooltip: <TooltipBox title={mapTime(k.t)} rows={[{ key: "k", label, value: kind === "kill" ? t.common.kill : t.common.death }]} />,
-      },
-    ];
-  });
-
-  const objectives = timeline && (
-    <Objectives
-      objectives={timeline.objectives}
-      focusTeam={focus.teamId}
-      participants={m.participants}
-      mappable={onRift}
-      active={hoveredObjective ?? pinnedObjective}
-      pinned={pinnedObjective}
-      onHover={setHoveredObjective}
-      onPin={setPinnedObjective}
-    />
-  );
 
   return (
     <div className="space-y-4">
@@ -180,15 +137,14 @@ export function MatchDetail() {
         {tab.key === "overview" && (
           <>
             {timeline ? (
-              <div className={clsx("grid gap-4 [&>*]:min-w-0", !gameMap && "xl:grid-cols-2")}>
-                <GameOverview key={matchId} timeline={timeline} duration={m.duration} players={players} focusTeam={focus.teamId} map={gameMap} teams={m.gameMode !== "CHERRY"} />
+              <GameOverview key={matchId} timeline={timeline} duration={m.duration} players={players} focusTeam={focus.teamId} map={GAME_MAPS[m.mapId] ?? null} teams={m.gameMode !== "CHERRY"}>
                 <LaneChart
                   me={timeline.frames[focus.participantId] ?? []}
                   opponent={opponent ? (timeline.frames[opponent.participantId] ?? null) : null}
                   meLabel={championName(statics, focus.championId)}
                   opponentLabel={opponent ? championName(statics, opponent.championId) : ""}
                 />
-              </div>
+              </GameOverview>
             ) : (
               <Card>
                 <EmptyState title={t.match.noTimeline}>{t.match.noTimelineBody}</EmptyState>
@@ -208,20 +164,10 @@ export function MatchDetail() {
                 remake={m.remake}
               />
             ))}
-
-            {/* No map to put them beside: ARAM's towers. Arena has none at all. */}
-            {!onRift && !!timeline?.objectives.length && objectives}
           </>
         )}
 
         {tab.key === "performance" && <GamePerformance matchId={matchId} participantId={focus.participantId} name={name(focus)} championId={focus.championId} />}
-
-        {tab.key === "map" && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <MapPlot points={mapPoints} title={t.match.killsAndDeaths(name(focus))} highlight={highlight} />
-            {objectives}
-          </div>
-        )}
 
         {tab.key === "player" && (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">

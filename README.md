@@ -89,20 +89,23 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   against them, and your record with or against each champion.
 - **Matches** and **match detail**: scoreboard (with each team's towers, dragons, grubs, heralds and
   barons as icons), team gold lead, you against your lane opponent,
-  build order, skill order, rune page, pings (the player's by type, and every player's total), objectives (each tower and inhibitor by name; point at one to see it
-  on the map), kill map, damage by type, and every end-of-game stat of the ten players. A badge
+  build order, skill order, rune page, pings (the player's by type, and every player's total),
+  objectives (each tower and inhibitor by name), kill map, damage by type, and every end-of-game
+  stat of the ten players. A badge
   gives each player's biggest multikill in the game, in the list too. The player shown also has
   their lead over the lane opponent at 10 and 15 minutes, their feats in that game beside the best
   player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
-  A game is split in tabs: **Overview** (the client's overview, lane and scoreboards), **Performance** (below), **Map** (kills, deaths and
-  objectives, on Summoner's Rift), **Player** (feats, kills, deaths, build and runes) and **Compare**
+  A game is split in tabs: **Overview** (the client's overview, lane and scoreboards), **Performance**
+  (below), **Player** (feats, kills, deaths, build and runes) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
   The overview draws a game as the client does, on Summoner's Rift and in ARAM: the team gold lead,
   a strip per team with its kills and objectives, and the map with every champion kill or every
   building destroyed. The map follows the pointer on the chart: it shows what had happened by that
-  minute, with that minute's own events standing out. A click, a tap or the arrow keys keep a minute;
+  minute, with that minute's own events standing out, and the chart tells who took what in portraits
+  and icons. The list of objectives follows too, and pointing at one shows its moment on the map.
+  A click, a tap or the arrow keys keep a minute;
   picking champions keeps only their kills and deaths. Your team is always blue, as in the game.
 - **Champions**: sortable stats per champion; each champion has its own page with your average lead
   over the lane opponent (CS, gold and XP at 10 minutes, gold at 15), lane matchups, and its

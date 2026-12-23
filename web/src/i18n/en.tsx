@@ -383,7 +383,7 @@ export const en = {
 
   match: {
     sections: "Game sections",
-    tabs: { overview: "Overview", performance: "Performance", map: "Map", player: "Player", compare: "Compare" },
+    tabs: { overview: "Overview", performance: "Performance", player: "Player", compare: "Compare" },
     pickPlayer: "Player shown",
     notFound: "Match not found",
     notFoundBody: "It may not be fetched yet.",
@@ -398,7 +398,7 @@ export const en = {
     skillOrder: "Skill order",
     skillOrderSubtitle: "Ability leveled at each champion level",
     objectives: "Objectives",
-    objectivesSubtitle: "Epic monsters and buildings, in order. Point at one to find it on the map",
+    objectivesSubtitle: "In order. Point at one to see its moment on the map",
     building: (type: string, lane: string | null, tower: string | null) => {
       const where = lane ? ({ TOP_LANE: "Top", MID_LANE: "Mid", BOT_LANE: "Bot" } as Record<string, string>)[lane] : undefined;
       if (tower === "NEXUS_TURRET") return "Nexus tower";
@@ -409,9 +409,6 @@ export const en = {
     lastHit: (name: string) => `Last hit: ${name}`,
     minions: "minions",
     noObjectives: "No objectives recorded",
-    killsAndDeaths: (name: string) => `${name}'s kills and deaths`,
-    killed: (champion: string) => `killed ${champion}`,
-    killedBy: (champion: string) => `killed by ${champion}`,
     towerOrMonster: "a tower or monster",
     kills: (n: number) => count(n, "kill", "kills"),
     pings: (name: string) => `${name}'s pings`,
@@ -512,8 +509,6 @@ export const en = {
   overview: {
     strip: (team: string) => `${team}: kills and objectives`,
     slider: "Minute shown on the map",
-    more: (n: number) => `and ${n} more`,
-    killed: (killer: string, victim: string) => `${killer} killed ${victim}`,
     mapTitle: { kills: "Champion kills", buildings: "Buildings destroyed" },
     show: "Shown on the map",
     buildings: "Buildings",
@@ -525,7 +520,7 @@ export const en = {
     faded: "Faded: standing",
     standing: "Not destroyed",
     destroyedBy: (team: string) => `${team} destroyed`,
-    assisted: (names: string) => `Assists: ${names}`,
+    assists: "Assists",
     time: "Time",
     killer: "Killer",
     victim: "Victim",

@@ -92,6 +92,9 @@ export const GAME_MAPS: Partial<Record<number, GameMap>> = {
 /** A building's icon in the client: teal for one side, red for the other. */
 export const buildingIcon = (type: BuildingSpot["type"], blue: boolean) => `${CLIENT}/${type === "TOWER_BUILDING" ? "tower" : "inhibitor"}_building_${blue ? "blue" : "red"}.png`;
 
+/** The client's stand-in for a champion when minions finish a building. */
+export const minionIcon = (blue: boolean) => `${CLIENT}/minion-${blue ? 100 : 200}.jpg`;
+
 /** Where a position falls on the image, as shares of its width and height from the top left. */
 export const onMap = (map: GameMap, x: number, y: number) => ({
   left: (x - map.min.x) / (map.max.x - map.min.x),
