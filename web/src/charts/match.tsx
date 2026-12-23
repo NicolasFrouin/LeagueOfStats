@@ -1,13 +1,13 @@
 import clsx from "clsx";
-import { useId, useState, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
+import { useState, type ReactNode } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
 import { Segmented } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { compact, int, signed } from "../lib/format.ts";
 import { activeDot, axisProps, ChartCard, cursorLine, gridProps, LegendItem, TooltipBox, useHoverTip, useZoomDrag, yAxisProps, zoomArea } from "./kit.tsx";
 
 /** Zooming a match chart only narrows that chart, to the minutes dragged across. */
-function useMinuteZoom<T extends { minute: number }>(all: T[]) {
+export function useMinuteZoom<T extends { minute: number }>(all: T[]) {
   const [range, setRange] = useState<[number, number] | null>(null);
   const data = range ? all.filter((d) => d.minute >= range[0] && d.minute <= range[1]) : all;
   const { drag, handlers } = useZoomDrag((lo, hi) => setRange([data[lo].minute, data[hi].minute]));
@@ -18,66 +18,6 @@ function useMinuteZoom<T extends { minute: number }>(all: T[]) {
     handlers,
     area: drag && <ReferenceArea x1={data[drag.lo].minute} x2={data[drag.hi].minute} {...zoomArea} />,
   };
-}
-
-/** Gold lead of the given team over time: above zero in the diverging blue, below in red. */
-export function GoldDiffChart({ points, team }: { points: { minute: number; diff: number }[]; team: number }) {
-  const t = useT();
-  const id = useId().replace(/:/g, "");
-  const all = points.map((p) => ({ minute: p.minute, diff: team === 100 ? p.diff : -p.diff }));
-  const final = all.at(-1)?.diff ?? 0;
-  const { data, domain, zoom, handlers, area } = useMinuteZoom(all);
-  const max = Math.max(0, ...data.map((d) => d.diff));
-  const min = Math.min(0, ...data.map((d) => d.diff));
-  const offset = max - min === 0 ? 0.5 : max / (max - min);
-
-  return (
-    <ChartCard
-      title={t.charts.goldTitle}
-      subtitle={t.charts.goldSubtitle(signed(final))}
-      legend={
-        <>
-          <LegendItem color="var(--div-pos)" label={t.charts.ahead} />
-          <LegendItem color="var(--div-neg)" label={t.charts.behind} />
-        </>
-      }
-      table={{ columns: [t.common.minute, t.charts.goldLead], rows: all.map((d) => [d.minute, signed(d.diff)]) }}
-      zoom={zoom}
-    >
-      <ResponsiveContainer width="100%" height={220}>
-        <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} {...handlers}>
-          <defs>
-            <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset={0} stopColor="var(--div-pos)" stopOpacity={0.14} />
-              <stop offset={offset} stopColor="var(--div-pos)" stopOpacity={0.14} />
-              <stop offset={offset} stopColor="var(--div-neg)" stopOpacity={0.14} />
-              <stop offset={1} stopColor="var(--div-neg)" stopOpacity={0.14} />
-            </linearGradient>
-            <linearGradient id={`stroke-${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset={0} stopColor="var(--div-pos)" />
-              <stop offset={offset} stopColor="var(--div-pos)" />
-              <stop offset={offset} stopColor="var(--div-neg)" />
-              <stop offset={1} stopColor="var(--div-neg)" />
-            </linearGradient>
-          </defs>
-          <CartesianGrid {...gridProps} />
-          <XAxis dataKey="minute" type="number" domain={domain} allowDataOverflow {...axisProps} tickFormatter={(m) => `${m}'`} />
-          <YAxis {...yAxisProps} width={48} tickFormatter={(v) => compact(v)} />
-          <ReferenceLine y={0} stroke="var(--axis)" />
-          {area}
-          <Tooltip
-            cursor={cursorLine}
-            content={(p: TooltipContentProps) => {
-              const d = p.payload?.[0]?.payload as { minute: number; diff: number } | undefined;
-              if (!p.active || !d) return null;
-              return <TooltipBox title={t.charts.minuteN(d.minute)} rows={[{ key: "d", color: d.diff >= 0 ? "var(--div-pos)" : "var(--div-neg)", label: d.diff >= 0 ? t.charts.goldAhead : t.charts.goldBehind, value: signed(d.diff) }]} />;
-            }}
-          />
-          <Area type="monotone" dataKey="diff" stroke={`url(#stroke-${id})`} strokeWidth={2} fill={`url(#fill-${id})`} activeDot={activeDot} isAnimationActive={false} baseValue={0} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </ChartCard>
-  );
 }
 
 type Frame = { minute: number; gold: number; cs: number; xp: number; level: number };

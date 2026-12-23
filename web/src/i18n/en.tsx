@@ -508,6 +508,35 @@ export const en = {
     seasonHint: "This season's mastery milestone, and the grades counting towards the next one. Read from Riot once a day.",
   },
 
+  /** The client's overview: gold, kills and objectives over time, beside the map. */
+  overview: {
+    strip: (team: string) => `${team}: kills and objectives`,
+    slider: "Minute shown on the map",
+    more: (n: number) => `and ${n} more`,
+    killed: (killer: string, victim: string) => `${killer} killed ${victim}`,
+    mapTitle: { kills: "Champion kills", buildings: "Buildings destroyed" },
+    show: "Shown on the map",
+    buildings: "Buildings",
+    teamKills: (team: string, n: number) => `${team}: ${count(n, "kill", "kills")}`,
+    killsOf: (name: string, n: number) => `${name}: ${count(n, "kill", "kills")}`,
+    deathsOf: (name: string, n: number) => `${name}: ${count(n, "death", "deaths")}`,
+    yours: "Yours, lost",
+    theirs: "Enemy's, lost",
+    faded: "Faded: standing",
+    standing: "Not destroyed",
+    destroyedBy: (team: string) => `${team} destroyed`,
+    assisted: (names: string) => `Assists: ${names}`,
+    time: "Time",
+    killer: "Killer",
+    victim: "Victim",
+    building: "Building",
+    lostBy: "Lost by",
+    only: (name: string) => `Only ${name}'s kills and deaths`,
+    wholeGame: "Back to the whole game",
+    pickHint: "Pick champions to see only their kills and deaths.",
+    followHint: "The map follows the pointer on the gold chart. Click the chart to keep a minute.",
+  },
+
   performance: {
     groups: { combat: "Combat", income: "Income", map: "Map control" },
     names: {

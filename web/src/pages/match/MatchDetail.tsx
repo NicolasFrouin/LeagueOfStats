@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams, type To } from "react-router";
 import { TooltipBox } from "../../charts/kit.tsx";
 import { MapPlot, mapTime, type MapHighlight, type MapPoint } from "../../charts/map.tsx";
-import { DamageByTypeChart, GoldDiffChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
+import { DamageByTypeChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
 import { MultikillBadge } from "../../components/Multikills.tsx";
 import { GamePerformance } from "../../components/Performance.tsx";
@@ -16,11 +16,13 @@ import { Card, CardHeader, Delta, EmptyState, Result } from "../../components/ui
 import { useT } from "../../i18n/index.tsx";
 import { useMatch, useMatchPerformance, useStatic } from "../../lib/api.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
+import { GAME_MAPS } from "../../lib/gameMaps.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct, signed } from "../../lib/format.ts";
 import { lastTab, openingTab, rememberTab } from "../../lib/tabs.ts";
 import { AllStats } from "./AllStats.tsx";
 import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
+import { GameOverview } from "./GameOverview.tsx";
 import { MatchPings } from "./MatchPings.tsx";
 import { objectiveLabel, Objectives } from "./Objectives.tsx";
 import { PlayerPicker } from "./PlayerPicker.tsx";
@@ -56,6 +58,7 @@ export function MatchDetail() {
   const timeline = m.timeline;
   const name = (p: ParticipantDetail) => `${p.gameName || championName(statics, p.championId)}`;
   const onRift = m.mapId === SUMMONERS_RIFT;
+  const gameMap = GAME_MAPS[m.mapId] ?? null;
   // Swiftplay and URF are on the Rift too, but give gold and levels at another pace.
   const graded = onRift && m.gameMode === "CLASSIC" && !m.remake && m.participants.some((p) => p.position);
   // Focus team first, everywhere players are listed.
@@ -177,8 +180,8 @@ export function MatchDetail() {
         {tab.key === "overview" && (
           <>
             {timeline ? (
-              <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-                <GoldDiffChart points={timeline.goldDiff} team={focus.teamId} />
+              <div className={clsx("grid gap-4 [&>*]:min-w-0", !gameMap && "xl:grid-cols-2")}>
+                <GameOverview key={matchId} timeline={timeline} duration={m.duration} players={players} focusTeam={focus.teamId} map={gameMap} teams={m.gameMode !== "CHERRY"} />
                 <LaneChart
                   me={timeline.frames[focus.participantId] ?? []}
                   opponent={opponent ? (timeline.frames[opponent.participantId] ?? null) : null}
@@ -303,9 +306,9 @@ function MatchLoading() {
         </div>
       </Card>
       <Bone className="h-8 w-80 max-w-full" />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <ChartSkeleton height={314} />
-        <ChartSkeleton height={314} />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <ChartSkeleton height={540} />
+        <Card className="max-lg:hidden">{null}</Card>
       </div>
       <ListSkeleton rows={6} />
       <ListSkeleton rows={6} />

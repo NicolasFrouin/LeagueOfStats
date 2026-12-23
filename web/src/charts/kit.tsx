@@ -126,7 +126,7 @@ export function ChartCard({
   const t = useT();
   const chart =
     zoom && !showTable ? (
-      <div className="cursor-crosshair select-none" onDoubleClick={zoom.reset}>
+      <div className="h-full cursor-crosshair select-none" onDoubleClick={zoom.reset}>
         {children}
       </div>
     ) : (
@@ -235,18 +235,21 @@ export function useHoverTip() {
   return { show, showAt, hide, node };
 }
 
-/** Above and right of the pointer; below or left of it when that side would leave the window. Measured on every move. */
-export function PointerTip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+/**
+ * Above and right of the pointer; below or left of it when that side would leave the window, or go past `right` (what is
+ * there changes with the pointer and must stay in sight). Measured on every move.
+ */
+export function PointerTip({ x, y, right = window.innerWidth - 8, children }: { x: number; y: number; right?: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const { offsetWidth: w, offsetHeight: h } = el;
-    const left = x + 12 + w <= window.innerWidth - 8 ? x + 12 : Math.max(8, x - 12 - w);
+    const left = x + 12 + w <= right ? x + 12 : Math.max(8, x - 12 - w);
     const top = y - 12 - h >= 8 ? y - 12 - h : Math.min(y + 16, window.innerHeight - h - 8);
     setPlace((p) => (p && p.left === left && p.top === top ? p : { left, top }));
-  }, [x, y, children]);
+  }, [x, y, right, children]);
   return (
     <div ref={ref} className="pointer-events-none fixed z-50" style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? undefined : "hidden" }}>
       {children}

@@ -95,10 +95,15 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   their lead over the lane opponent at 10 and 15 minutes, their feats in that game beside the best
   player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
-  A game is split in tabs: **Overview** (gold, lane and scoreboards), **Performance** (below), **Map** (kills, deaths and
+  A game is split in tabs: **Overview** (the client's overview, lane and scoreboards), **Performance** (below), **Map** (kills, deaths and
   objectives, on Summoner's Rift), **Player** (feats, kills, deaths, build and runes) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
+  The overview draws a game as the client does, on Summoner's Rift and in ARAM: the team gold lead,
+  a strip per team with its kills and objectives, and the map with every champion kill or every
+  building destroyed. The map follows the pointer on the chart: it shows what had happened by that
+  minute, with that minute's own events standing out. A click, a tap or the arrow keys keep a minute;
+  picking champions keeps only their kills and deaths. Your team is always blue, as in the game.
 - **Champions**: sortable stats per champion; each champion has its own page with your average lead
   over the lane opponent (CS, gold and XP at 10 minutes, gold at 15), lane matchups, and its
   **feats**: 35 things counted in the spirit of the Eternals (which Riot's API does not give), with the
