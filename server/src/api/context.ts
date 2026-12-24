@@ -5,7 +5,9 @@ import { setCookie } from "hono/cookie";
 import { can, SESSION_DAYS, visiblePuuids } from "../auth/users.ts";
 import type { Db } from "../db/client.ts";
 import { accounts } from "../db/schema.ts";
-import type { RiotClient } from "../riot/client.ts";
+import { demoLookup } from "../demo/live.ts";
+import { Scout } from "../live/scout.ts";
+import { RiotApiError, RiotAuthError, type RiotClient } from "../riot/client.ts";
 import type { StaticData } from "../riot/ddragon.ts";
 import type { SyncEngine } from "../sync/engine.ts";
 
@@ -33,6 +35,13 @@ export const DEMO_USER: UserDto = { id: 0, username: "demo", role: "admin", perm
 
 export const refused = (error: string, code: ApiErrorBody["code"]): ApiErrorBody => ({ error, code });
 
+/** Says why Riot did not answer; any other error goes on. */
+export const riotFailed = (c: Context<Env>, error: unknown) => {
+  if (error instanceof RiotAuthError) return c.json(refused(error.message, error.code), 502);
+  if (error instanceof RiotApiError) return c.json({ ...refused(error.message, "riotError"), params: { message: error.message } }, 502);
+  throw error;
+};
+
 /** What was sent, or {} when it is not a JSON object. */
 export const body = async <T,>(c: Context<Env>) => {
   const json: unknown = await c.req.json().catch(() => null);
@@ -56,13 +65,14 @@ export const startSession = (c: Context<Env>, token: string) =>
 
 /** The helpers that need the app's parts, handed to each route file along with them. */
 export function createContext(deps: Deps) {
-  const { db, demo } = deps;
+  const { db, demo, riot } = deps;
+  const scout = new Scout(db, demo ? demoLookup : riot);
   const listAccounts = () => db.select().from(accounts).orderBy(asc(accounts.addedAt)).all();
   const visible = (c: Context<Env>) => visiblePuuids(db, c.get("user"));
   const writable = async (c: Context<Env>, next: Next) => {
     if (demo) return c.json(refused("The demo cannot be changed.", "demoReadOnly"), 400);
     await next();
   };
-  return { ...deps, listAccounts, visible, writable };
+  return { ...deps, scout, listAccounts, visible, writable };
 }
 export type AppContext = ReturnType<typeof createContext>;

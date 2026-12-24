@@ -12,17 +12,19 @@ import { Bone, ChartSkeleton, ListSkeleton, Loading } from "../../components/Ske
 import { Tabs, type TabDef } from "../../components/Tabs.tsx";
 import { Card, CardHeader, Delta, EmptyState, Result } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.tsx";
-import { useMatch, useMatchPerformance, useStatic } from "../../lib/api.ts";
+import { useMatch, useMatchPerformance, useRanksToday, useStatic } from "../../lib/api.ts";
 import { averageOfOthers, isArena, teamsByPlace } from "../../lib/arena.ts";
 import { championName, queueName } from "../../lib/ddragon.ts";
 import { GAME_MAPS } from "../../lib/gameMaps.ts";
 import { openingPlayer, useFilters } from "../../lib/filters.ts";
 import { clock, compact, dateTime, int, kdaRatio, one, pct, signed } from "../../lib/format.ts";
+import { rankedQueueOf } from "../../lib/ranks.ts";
 import { lastTab, openingTab, rememberTab } from "../../lib/tabs.ts";
 import { AllStats } from "./AllStats.tsx";
 import { ArenaStandings, GameAugments } from "./ArenaStandings.tsx";
 import { GameDeaths, GameFeats, GameKills } from "./GameFeats.tsx";
 import { GameOverview } from "./GameOverview.tsx";
+import { GameRanksNote } from "./GameRanks.tsx";
 import { MatchPings } from "./MatchPings.tsx";
 import { PlayerPicker } from "./PlayerPicker.tsx";
 import { Scoreboard, TEAM_OBJECTIVES } from "./Scoreboard.tsx";
@@ -40,6 +42,7 @@ export function MatchDetail() {
   const location = useLocation();
   const { search, filters, player } = useFilters();
   const match = useMatch(matchId);
+  const ranksToday = useRanksToday(matchId);
   const { data: statics } = useStatic();
   const [focusId, setFocusId] = useState<number | null>(null);
   // Picking an account in the sidebar takes over from the player clicked on the page.
@@ -184,6 +187,7 @@ export function MatchDetail() {
               </Card>
             )}
 
+            <GameRanksNote match={m} today={ranksToday} />
             {teams.map((team) => (
               <Scoreboard
                 key={team.teamId}
@@ -195,6 +199,8 @@ export function MatchDetail() {
                 patch={m.patch}
                 duration={m.duration}
                 remake={m.remake}
+                ranks={m.ranks ?? ranksToday.data ?? null}
+                queue={rankedQueueOf(m.queueId)}
               />
             ))}
           </>

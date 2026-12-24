@@ -850,6 +850,19 @@ export const en = {
     scout: "Scout the game",
   },
 
+  /** The ranks of a game's players: read just after it, or today's. */
+  ranks: {
+    unranked: "Unranked",
+    unknown: "Rank unavailable",
+    average: (rank: string) => `Average ${rank}`,
+    rankedOf: (ranked: number, players: number) => `${ranked} of ${players} ranked`,
+    readAfter: (queue: string) => `${queue} ranks, read right after the game.`,
+    readLater: (queue: string, delay: string) => `${queue} ranks, read ${delay} after the game.`,
+    readToday: (queue: string, played: string) => `${queue} ranks today. They may have been different when the game was played, on ${played}.`,
+    button: "Ranks today",
+    asking: "Asking Riot…",
+    note: "Riot does not tell past ranks: this shows the ones the players have now.",
+  },
   scout: {
     title: "Live game",
     over: "This game is over",
@@ -865,11 +878,8 @@ export const en = {
     historyHint: "Games your accounts already played with or against this player",
     recordHint: "The scouted account's games on this champion, with it in the team, or against it",
     bot: "Bot",
-    unranked: "Unranked",
-    rankUnknown: "Rank unavailable",
     hidden: "Hidden",
     hiddenHint: "Riot hides this player's account: no rank, mastery or history",
-    flex: "Flex",
     points: (points: string) => `${points} pts`,
     level: (level: number) => `level ${level}`,
     firstTime: "First time on it",
@@ -1059,7 +1069,7 @@ export const en = {
       invite: "Invite people, sharing the accounts they see themselves. Taking it away cancels their unused links.",
       changeColor: "Change the color of the accounts they see, unless the admin locked it.",
       sync: "Check for new games right away.",
-      liveScout: "Open the scout of a live game: the ten players' ranks, mastery and history.",
+      liveScout: "Open the scout of a live game (the ten players' ranks, mastery and history), and ask for today's ranks on a past one.",
     },
     toggle: (permission: string, name: string) => `${permission}: ${name}`,
     newMembers: (list: string) => `New members start with: ${list}.`,
@@ -1105,6 +1115,7 @@ export const en = {
     userNotFound: () => "This user no longer exists.",
     inviteInvalid: () => "This link expired or was already used. Ask the admin for a new one.",
     notInGame: () => "This account is not in a game right now.",
+    riotBusy: () => "Riot's limit is nearly reached: try again in a minute or two.",
   } satisfies Record<ErrorCode, (params: Record<string, string | number>) => string>,
 
   runes: {

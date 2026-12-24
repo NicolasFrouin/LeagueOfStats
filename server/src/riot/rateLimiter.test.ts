@@ -58,6 +58,22 @@ describe("RateLimiter", () => {
     expect(clock.now()).toBe(start);
   });
 
+  test("tells whether some calls fit while leaving a share to the others", async () => {
+    const clock = fakeClock();
+    const limiter = new RateLimiter(clock.now, clock.sleep);
+    expect(limiter.hasRoom("euw1", 80, 0.8)).toBe(true);
+    expect(limiter.hasRoom("euw1", 81, 0.8)).toBe(false);
+    for (let i = 0; i < 71; i++) await limiter.acquire("euw1");
+    expect(limiter.hasRoom("euw1", 10, 0.8)).toBe(false);
+    expect(limiter.hasRoom("euw1", 9, 0.8)).toBe(true);
+    // Another server has its own limit.
+    expect(limiter.hasRoom("na1", 10, 0.8)).toBe(true);
+    await clock.sleep(121_000);
+    expect(limiter.hasRoom("euw1", 10, 0.8)).toBe(true);
+    limiter.block("euw1", 5000);
+    expect(limiter.hasRoom("euw1", 1, 0.8)).toBe(false);
+  });
+
   test("holds every call after a 429 until Retry-After has passed", async () => {
     const clock = fakeClock();
     const limiter = new RateLimiter(clock.now, clock.sleep);

@@ -8,6 +8,7 @@ import { rmSync } from "node:fs";
 import { openDb } from "../db/client.ts";
 import { accounts, mastery } from "../db/schema.ts";
 import { env } from "../env.ts";
+import { saveGameRank } from "../ingest/gameRanks.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { markExtracted } from "../ingest/upgrade.ts";
 import { recordRank } from "../ranked.ts";
@@ -791,6 +792,18 @@ async function main() {
             afterMatch: true,
             now: start + durationS * 1000 + 60_000,
           });
+        }
+      }
+      // Only the last two months: older games show the button that asks for today's ranks.
+      const end = start + durationS * 1000;
+      if (end > now - 60 * 86_400_000) {
+        for (const { puuid } of participantsDto) {
+          const own = plan.players.find((p) => p.puuid === puuid);
+          const h = Number(Bun.hash(`${matchId}:${puuid}`) % 1000n);
+          const r = fromLadder(own?.ladder ?? lead.ladder - 180 + Math.floor(h * 0.36));
+          const unranked = !own && h % 9 === 0;
+          const entry = { queueType: queueId === 420 ? "RANKED_SOLO_5x5" : "RANKED_FLEX_SR", tier: r.tier, rank: r.rank, leaguePoints: r.lp, hotStreak: false };
+          saveGameRank(db, matchId, puuid, unranked ? [] : [{ ...entry, wins: own?.wins ?? 20 + (h % 90), losses: own?.losses ?? 20 + (h % 83) }], end + 180_000);
         }
       }
     }

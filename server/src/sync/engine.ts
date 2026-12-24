@@ -1,10 +1,12 @@
-import { isPlatform, PALETTE_COLORS, parseRiotId, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
+import { PALETTE_COLORS, parseRiotId, PLATFORMS, RANKED_QUEUE_TYPES, type ErrorCode, type LiveGameDto, type Platform } from "@los/shared";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { accounts, mastery, masterySnapshots, matches, matchQueue, participants } from "../db/schema.ts";
+import { endedLately, gamesMissingRanks, saveGameRank } from "../ingest/gameRanks.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { recordRank } from "../ranked.ts";
 import { RiotApiError, RiotAuthError, type RiotClient } from "../riot/client.ts";
+import { platformOfMatch } from "../riot/platform.ts";
 import type { ChampionMasteryDto, CurrentGameInfo } from "../riot/types.ts";
 
 const RANK_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -12,6 +14,7 @@ const DAILY_MS = 24 * 60 * 60 * 1000;
 const AUTH_PAUSE_MS = 5 * 60 * 1000;
 const IDLE_MS = 15_000;
 const MAX_ATTEMPTS = 3;
+const RANKS_RETRY_MS = 10 * 60 * 1000;
 
 type Account = typeof accounts.$inferSelect;
 
@@ -24,11 +27,6 @@ export class UserError extends Error {
   ) {
     super(message);
   }
-}
-
-function platformOfMatch(matchId: string): Platform | null {
-  const prefix = matchId.split("_")[0]?.toLowerCase() ?? "";
-  return isPlatform(prefix) ? prefix : null;
 }
 
 export function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
@@ -59,7 +57,7 @@ export function toLiveGame(puuid: string, game: CurrentGameInfo): LiveGameDto {
 /**
  * Two loops sharing one rate limiter:
  * - poll: every POLL_INTERVAL, per account: live game, new match ids, rank every 6h, mastery daily;
- * - worker: drains the match queue (new games first), then pages back through history.
+ * - worker: drains the match queue (new games first, then their players' ranks), then pages back through history.
  */
 export class SyncEngine {
   readonly live = new Map<string, LiveGameDto>();
@@ -67,6 +65,8 @@ export class SyncEngine {
   lastErrorCode: ErrorCode | null = null;
   private pausedUntil = 0;
   private sleepers = new Set<() => void>();
+  /** Games some of whose players' ranks could not be read, and when to try again. */
+  private rankRetries = new Map<string, { attempts: number; at: number }>();
   private stopped = false;
 
   constructor(
@@ -257,6 +257,12 @@ export class SyncEngine {
           .where(eq(matchQueue.status, "pending"))
           .orderBy(asc(matchQueue.priority), asc(sql`rowid`))
           .get();
+        if (next?.priority === 0) {
+          await this.fetchMatch(next);
+          continue;
+        }
+        // Before the old games, which can wait: a rank read later is no longer the one the game was played at.
+        if (await this.readGameRanks()) continue;
         if (next) {
           await this.fetchMatch(next);
           continue;
@@ -288,7 +294,7 @@ export class SyncEngine {
       setStatus("done");
 
       const isRanked = String(rows.match.queueId) in RANKED_QUEUE_TYPES;
-      if (item.priority === 0 && isRanked && !rows.match.isRemake) await this.snapshotRankAfter(rows.participants.map((p) => p.puuid));
+      if (item.priority === 0 && isRanked && !rows.match.isRemake) await this.snapshotRankAfter(rows.match, rows.participants.map((p) => p.puuid));
     } catch (error) {
       if (error instanceof RiotAuthError) throw error;
       const retry = item.attempts + 1 < MAX_ATTEMPTS && !(error instanceof RiotApiError && error.status === 400);
@@ -297,13 +303,43 @@ export class SyncEngine {
     }
   }
 
-  private async snapshotRankAfter(puuids: string[]) {
+  private async snapshotRankAfter(match: { matchId: string; gameStart: number; gameDuration: number }, puuids: string[]) {
     const tracked = this.db.select().from(accounts).where(inArray(accounts.puuid, puuids)).all();
     for (const account of tracked) {
       const entries = await this.riot.leagueEntries(account.platform as Platform, account.puuid);
       recordRank(this.db, account.puuid, entries, { afterMatch: true });
+      if (endedLately(match)) saveGameRank(this.db, match.matchId, account.puuid, entries);
       this.db.update(accounts).set({ lastRankAt: Date.now() }).where(eq(accounts.puuid, account.puuid)).run();
     }
+  }
+
+  /**
+   * Reads the ranks still missing in the latest ranked game that just ended. Going by what is missing rather than by the
+   * game just fetched, a restart or a failure in between loses nothing. Returns false when no game waits for them.
+   */
+  private async readGameRanks(): Promise<boolean> {
+    const now = Date.now();
+    const game = gamesMissingRanks(this.db, now).find(({ matchId }) => {
+      const retry = this.rankRetries.get(matchId);
+      return !retry || (retry.attempts < MAX_ATTEMPTS && retry.at <= now);
+    });
+    const platform = game && platformOfMatch(game.matchId);
+    if (!platform) return false;
+    let failure: unknown;
+    for (const puuid of game.puuids) {
+      try {
+        saveGameRank(this.db, game.matchId, puuid, await this.riot.leagueEntries(platform, puuid));
+      } catch (error) {
+        if (error instanceof RiotAuthError) throw error;
+        failure = error;
+      }
+    }
+    if (failure) {
+      const attempts = (this.rankRetries.get(game.matchId)?.attempts ?? 0) + 1;
+      this.rankRetries.set(game.matchId, { attempts, at: Date.now() + RANKS_RETRY_MS });
+      console.error(`[sync] some ranks of ${game.matchId} could not be read (try ${attempts} of ${MAX_ATTEMPTS}): ${failure}`);
+    } else this.rankRetries.delete(game.matchId);
+    return true;
   }
 
   /** Queues one more page (100 ids) of an account's older games. Returns false when every account is done. */

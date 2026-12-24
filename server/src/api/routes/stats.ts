@@ -1,6 +1,7 @@
 import { POSITIONS } from "@los/shared";
 import type { Hono } from "hono";
-import type { AppContext, Env } from "../context.ts";
+import { platformOfMatch } from "../../riot/platform.ts";
+import { allowed, refused, riotFailed, type AppContext, type Env } from "../context.ts";
 import { parseFilters } from "../filters.ts";
 import * as q from "../queries/index.ts";
 
@@ -11,7 +12,7 @@ const whole = (value: string | undefined, fallback: number, min: number, max: nu
 };
 
 /** Every stats page, over the filters and limited to the accounts the person may see. */
-export function statsRoutes(api: Hono<Env>, { db, staticData, listAccounts, visible }: AppContext) {
+export function statsRoutes(api: Hono<Env>, { db, staticData, scout, listAccounts, visible }: AppContext) {
   api.get("/games", (c) => c.json(q.games(db, parseFilters(c.req.query(), visible(c)))));
 
   api.get("/matches", (c) => {
@@ -35,6 +36,19 @@ export function statsRoutes(api: Hono<Env>, { db, staticData, listAccounts, visi
     const matchId = c.req.param("matchId");
     if (!q.playedBy(db, matchId, seen)) return c.json({ error: "Match not found" }, 404);
     return c.json(q.matchPerformance(db, matchId, seen));
+  });
+
+  /** The players' ranks today, for a game played before they were saved. It asks Riot, so it goes with the live scout. */
+  api.get("/matches/:matchId/ranks", allowed("liveScout"), async (c) => {
+    const matchId = c.req.param("matchId") ?? "";
+    const platform = platformOfMatch(matchId);
+    if (!platform || !q.playedBy(db, matchId, new Set(visible(c)))) return c.json({ error: "Match not found" }, 404);
+    try {
+      const ranks = await scout.ranksNow(platform, q.playersOf(db, matchId));
+      return ranks ? c.json(ranks) : c.json(refused("Riot's limit is nearly reached: try again in a minute or two.", "riotBusy"), 429);
+    } catch (error) {
+      return riotFailed(c, error);
+    }
   });
 
   /** A champion's last games, graded: `champion` is one id here, `position` the role to look at. */

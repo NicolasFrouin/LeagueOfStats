@@ -1,5 +1,5 @@
 import { blob, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { ParticipantExtras, ParticipantFeats } from "@los/shared";
+import type { ParticipantExtras, ParticipantFeats, PlayerRank } from "@los/shared";
 
 export const accounts = sqliteTable("accounts", {
   puuid: text("puuid").primaryKey(),
@@ -208,6 +208,22 @@ export const rankSnapshots = sqliteTable(
     lastMatchId: text("last_match_id"),
   },
   (t) => [index("rank_snapshots_puuid_idx").on(t.puuid, t.queueType, t.takenAt)],
+);
+
+/**
+ * Everyone's ranks as read just after a ranked game. Riot never tells a past rank, so these rows cannot be made again:
+ * they are not rebuilt from `matches` like the other tables about a game.
+ */
+export const gameRanks = sqliteTable(
+  "game_ranks",
+  {
+    matchId: text("match_id").notNull(),
+    puuid: text("puuid").notNull(),
+    /** Solo/Duo and Flex; [] is an unranked player. */
+    ranks: text("ranks", { mode: "json" }).$type<PlayerRank[]>().notNull(),
+    takenAt: integer("taken_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.puuid] })],
 );
 
 export const mastery = sqliteTable(

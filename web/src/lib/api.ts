@@ -21,6 +21,7 @@ import type {
   ErrorCode,
   GameRow,
   FeatsDto,
+  GameRanksDto,
   ChampionSpellsDto,
   ItemDetailsDto,
   LiveGameDto,
@@ -37,6 +38,7 @@ import type {
   StatusDto,
   TeammatesDto,
 } from "@los/shared";
+import { RANKED_QUEUE_TYPES } from "@los/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useI18n } from "../i18n/index.tsx";
 
@@ -162,8 +164,21 @@ export const useChampionPerformance = (championId: number, query: string, positi
     ...filtered,
   });
 
+/** The ranks of a game that just ended are read a moment after it is stored: look again until they are there. */
+const awaitsRanks = (m: MatchDetailDto | undefined) =>
+  !!m && m.queueId in RANKED_QUEUE_TYPES && !m.remake && Object.keys(m.ranks?.players ?? {}).length < m.participants.length && Date.now() - (m.start + m.duration * 1000) < 60 * 60_000;
+
 export const useMatch = (matchId: string) =>
-  useQuery({ queryKey: ["match", matchId], queryFn: () => api<MatchDetailDto>(`/matches/${matchId}`), staleTime: Infinity });
+  useQuery({
+    queryKey: ["match", matchId],
+    queryFn: () => api<MatchDetailDto>(`/matches/${matchId}`),
+    staleTime: Infinity,
+    refetchInterval: (query) => (awaitsRanks(query.state.data) ? 30_000 : false),
+  });
+
+/** The players' ranks today: only asked for on a click (`refetch`), then kept while the server would answer the same. */
+export const useRanksToday = (matchId: string) =>
+  useQuery({ queryKey: ["ranks-today", matchId], queryFn: () => api<GameRanksDto>(`/matches/${matchId}/ranks`), enabled: false, retry: false, gcTime: 15 * 60_000 });
 
 const PAGE = 20;
 export const useMatchList = (query: string) =>

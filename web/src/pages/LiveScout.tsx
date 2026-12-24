@@ -1,19 +1,17 @@
-import { ladderParts, ladderValue, type LiveRankDto, type LiveScoutPlayerDto, type ScoutHistory } from "@los/shared";
+import type { LiveScoutPlayerDto, ScoutHistory } from "@los/shared";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { GameIcon, rankCrest } from "../components/gameIcons.tsx";
 import { ChampionIcon, RuneIcon, SpellIcon } from "../components/icons.tsx";
+import { AverageRank, RankCell } from "../components/ranks.tsx";
 import { ListSkeleton, PageLoading } from "../components/Skeleton.tsx";
 import { AccountDot, Card, CardHeader, EmptyState, PageTitle, WinRate } from "../components/ui.tsx";
-import { ladderName, rankName, useT } from "../i18n/index.tsx";
+import { useT } from "../i18n/index.tsx";
 import { ApiError, useAccounts, useLiveScout, useStatic } from "../lib/api.ts";
 import { isArena } from "../lib/arena.ts";
 import { championName, queueName } from "../lib/ddragon.ts";
 import { useFilters } from "../lib/filters.ts";
 import { clock, compact, pct, timeAgo } from "../lib/format.ts";
-
-const solo = (ranks: LiveRankDto[] | null) => ranks?.find((r) => r.queueType === "RANKED_SOLO_5x5");
-const flex = (ranks: LiveRankDto[] | null) => ranks?.find((r) => r.queueType === "RANKED_FLEX_SR");
+import { averageRank } from "../lib/ranks.ts";
 
 /** Who is in one of your accounts' game right now: ranks, mastery, and what you already know about them. */
 export function LiveScout() {
@@ -78,8 +76,7 @@ export function LiveScout() {
 
       {teams.map((teamId) => {
         const members = players.filter((p) => teamId === null || p.teamId === teamId);
-        const ranked = members.map((p) => solo(p.ranks)).filter((r): r is LiveRankDto => !!r);
-        const average = ranked.length ? ranked.reduce((s, r) => s + ladderValue(r.tier, r.division, r.lp), 0) / ranked.length : null;
+        const average = averageRank(members.map((p) => p.ranks), "RANKED_SOLO_5x5");
         const bans = game.bans.filter((b) => teamId === null || b.teamId === teamId);
         return (
           <Card key={teamId}>
@@ -98,14 +95,7 @@ export function LiveScout() {
                   </span>
                 )
               }
-              subtitle={
-                average !== null ? (
-                  <span className="flex items-center gap-1.5">
-                    <GameIcon src={rankCrest(ladderParts(average).tier)} size={18} />
-                    {t.scout.average(ladderName(t, Math.round(average), { withLp: false }), ranked.length)}
-                  </span>
-                ) : undefined
-              }
+              subtitle={average ? <AverageRank value={average.value}>{(rank) => t.scout.average(rank, average.ranked)}</AverageRank> : undefined}
               actions={
                 bans.length > 0 && (
                   <span className="flex items-center gap-1 text-xs text-ink-3">
@@ -159,7 +149,6 @@ function PlayerRow({ player: p, self, ally, color }: { player: LiveScoutPlayerDt
   const t = useT();
   const { data: statics } = useStatic();
   const [gameName, tagLine] = p.riotId.split("#");
-  const rank = solo(p.ranks) ?? flex(p.ranks);
 
   return (
     <tr className={self ? "border-b border-line bg-accent-soft last:border-0" : "border-b border-line last:border-0"}>
@@ -191,28 +180,8 @@ function PlayerRow({ player: p, self, ally, color }: { player: LiveScoutPlayerDt
           <span className="text-ink-3" title={t.scout.hiddenHint}>
             {t.scout.hidden}
           </span>
-        ) : p.ranks === null ? (
-          <span className="text-ink-3" title={t.scout.rankUnknown}>
-            –
-          </span>
-        ) : rank ? (
-          <div className="flex items-center gap-2">
-            <GameIcon src={rankCrest(rank.tier)} size={28} />
-            <div>
-              <div className="text-ink">
-                {rankName(t, rank.tier, rank.division)} <span className="text-ink-2">· {t.common.lpValue(rank.lp)}</span>
-              </div>
-              <div className="text-xs text-ink-2">
-                {rank.queueType === "RANKED_FLEX_SR" && `${t.scout.flex} · `}
-                {t.common.record(rank.wins, rank.losses)} · {pct(rank.wins / Math.max(1, rank.wins + rank.losses))}
-              </div>
-            </div>
-          </div>
         ) : (
-          <span className="flex items-center gap-2 text-ink-3">
-            <GameIcon src={rankCrest(null)} size={28} />
-            {t.scout.unranked}
-          </span>
+          <RankCell ranks={p.ranks} queue="RANKED_SOLO_5x5" record />
         )}
       </td>
       <td className="px-3">

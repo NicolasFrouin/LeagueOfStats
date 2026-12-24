@@ -1,14 +1,18 @@
 import { ARENA_MODE, PARTICIPANT_STAT_KEYS, type MatchDetailDto, type ParticipantDetail, type ParticipantExtras, type ParticipantFeats, type ParticipantStatKey, type QuestRole } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { timelineDetail } from "../../ingest/extract.ts";
+import { gameRanks } from "../../ingest/gameRanks.ts";
 import { unpack } from "../../ingest/store.ts";
 import { lpDeltas } from "../../ranked.ts";
 import type { MatchDto, ParticipantDto, TimelineDto } from "../../riot/types.ts";
 import type { Row } from "./rows.ts";
 
+/** Everyone in the game but the bots, which have no account. */
+export const playersOf = (db: Db, matchId: string) =>
+  (db.$client.query("SELECT puuid FROM participants WHERE match_id = ? AND puuid NOT IN ('', 'BOT')").all(matchId) as Row[]).map((r) => r.puuid as string);
+
 /** Whether one of these accounts was in the game: the others' games are nobody's business. */
-export const playedBy = (db: Db, matchId: string, puuids: Set<string>) =>
-  (db.$client.query("SELECT puuid FROM participants WHERE match_id = ?").all(matchId) as Row[]).some((r) => puuids.has(r.puuid));
+export const playedBy = (db: Db, matchId: string, puuids: Set<string>) => playersOf(db, matchId).some((puuid) => puuids.has(puuid));
 
 export function matchDetail(db: Db, matchId: string, colors: Map<string, string>): MatchDetailDto | null {
   const m = db.$client.query("SELECT * FROM matches WHERE match_id = ?").get(matchId) as Row | null;
@@ -102,6 +106,7 @@ export function matchDetail(db: Db, matchId: string, colors: Map<string, string>
       const delta = deltas.get(`${puuid}:${matchId}`);
       return delta === undefined ? [] : [[puuid, delta]];
     })),
+    ranks: gameRanks(db, matchId),
   };
 }
 

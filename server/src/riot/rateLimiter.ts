@@ -71,6 +71,19 @@ export class RateLimiter {
     }
   }
 
+  /**
+   * Whether `calls` more requests would go out without a long wait, using at most `share` of the longest window: what
+   * somebody asks for on a page never takes everything from the sync.
+   */
+  hasRoom(name: string, calls: number, share: number): boolean {
+    const state = this.host(name);
+    const now = this.now();
+    if (state.blockedUntil > now) return false;
+    const longest = state.limits.reduce((a, b) => (b.windowMs > a.windowMs ? b : a));
+    const used = state.sent.filter((t) => t > now - longest.windowMs - SAFETY_MS).length;
+    return used + calls <= longest.count * share;
+  }
+
   setLimits(name: string, limits: Limit[]) {
     this.host(name).limits = limits;
   }

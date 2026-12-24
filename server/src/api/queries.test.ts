@@ -1,6 +1,7 @@
 import { hexbin, MAP_HEX_RADIUS, toMapPixels } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import { openDb } from "../db/client.ts";
+import { saveGameRank } from "../ingest/gameRanks.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { extractedVersion, EXTRACT_VERSION, markExtracted, upgradeExtracted } from "../ingest/upgrade.ts";
 import { arenaMatch, match, participant } from "../test/fixtures.ts";
@@ -124,6 +125,20 @@ describe("matchDetail", () => {
     expect(stats).toMatchObject({ kills: players[0].kills, totalDamageDealtToChampions: 15_000, magicDamageDealtToChampions: 9_000, totalHeal: 1_234, spell4Casts: 12 });
     expect(stats).not.toHaveProperty("notAStat");
     expect(stats).not.toHaveProperty("trueDamageTaken");
+  });
+
+  test("gives the ranks read just after the game, unranked players included, and null when none were", () => {
+    const db = openDb(":memory:");
+    storeMatch(db, match());
+    expect(matchDetail(db, "EUW1_1", new Map())!.ranks).toBeNull();
+    saveGameRank(db, "EUW1_1", "puuid-1", [{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: 54, wins: 3, losses: 2, hotStreak: false }], 10);
+    saveGameRank(db, "EUW1_1", "puuid-2", [], 20);
+    // A later reading says less about the game: the first one stays.
+    saveGameRank(db, "EUW1_1", "puuid-1", [], 30);
+    expect(matchDetail(db, "EUW1_1", new Map())!.ranks).toEqual({
+      takenAt: 20,
+      players: { "puuid-1": [{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", division: "II", lp: 54, wins: 3, losses: 2 }], "puuid-2": [] },
+    });
   });
 
   test("gives each player's multikills and feats, and none for a player Riot sent none for", () => {

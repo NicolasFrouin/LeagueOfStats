@@ -1,20 +1,15 @@
-import { isAccountColor, isPlatform, type AccountDto, type AddAccountRequest, type ApiErrorBody, type Platform, type UpdateAccountRequest } from "@los/shared";
+import { isAccountColor, isPlatform, type AccountDto, type AddAccountRequest, type Platform, type UpdateAccountRequest } from "@los/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { shareAccount } from "../../auth/requests.ts";
 import { can } from "../../auth/users.ts";
 import { accounts } from "../../db/schema.ts";
-import { demoLookup } from "../../demo/live.ts";
-import { Scout } from "../../live/scout.ts";
-import { RiotApiError, RiotAuthError } from "../../riot/client.ts";
-import { admin, allowed, body, refused, type AppContext, type Env } from "../context.ts";
+import { admin, allowed, body, refused, riotFailed, type AppContext, type Env } from "../context.ts";
 
 const NOTE_LENGTH = 2000;
 
 /** The followed accounts a person may see: their settings, syncing, and live games. */
-export function accountRoutes(api: Hono<Env>, { db, riot, engine, demo, listAccounts, visible, writable }: AppContext) {
-  const scout = new Scout(db, demo ? demoLookup : riot);
-
+export function accountRoutes(api: Hono<Env>, { db, engine, scout, listAccounts, visible, writable }: AppContext) {
   api.get("/accounts", (c) => {
     const seen = new Set(visible(c));
     const isAdmin = c.get("user").role === "admin";
@@ -50,11 +45,7 @@ export function accountRoutes(api: Hono<Env>, { db, riot, engine, demo, listAcco
       if (me.role !== "admin") shareAccount(db, me.id, puuid);
       return c.json({ puuid }, 201);
     } catch (error) {
-      if (error instanceof RiotAuthError) return c.json({ error: error.message, code: error.code } satisfies ApiErrorBody, 502);
-      if (error instanceof RiotApiError) {
-        return c.json({ error: error.message, code: "riotError", params: { message: error.message } } satisfies ApiErrorBody, 502);
-      }
-      throw error;
+      return riotFailed(c, error);
     }
   });
 

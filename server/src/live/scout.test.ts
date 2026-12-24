@@ -2,7 +2,7 @@ import type { LiveGameDto } from "@los/shared";
 import { describe, expect, test } from "bun:test";
 import { openDb } from "../db/client.ts";
 import { storeMatch } from "../ingest/store.ts";
-import { RiotAuthError } from "../riot/client.ts";
+import { RiotApiError, RiotAuthError } from "../riot/client.ts";
 import { toLiveGame } from "../sync/engine.ts";
 import { match, participant } from "../test/fixtures.ts";
 import { Scout, type ScoutLookup } from "./scout.ts";
@@ -96,5 +96,51 @@ describe("Scout", () => {
     expect(players.map((p) => p.champion)).toEqual([{ games: 2, wins: 1 }, null, null, null]);
     // What past games say of the player still holds.
     expect(players[1].together.games).toBe(2);
+  });
+
+  describe("ranks today, for a game already played", () => {
+    const gold = [{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: 54, wins: 30, losses: 25, hotStreak: false }];
+
+    test("asks once per player, and leaves out the ones Riot did not answer for", async () => {
+      const calls: string[] = [];
+      const scout = new Scout(
+        seed(),
+        {
+          leagueEntries: async (_platform, puuid) => {
+            calls.push(puuid);
+            if (puuid === "b") throw new RiotApiError("400", 400);
+            return puuid === "a" ? gold : [];
+          },
+          championMastery: async () => null,
+        },
+        () => 5,
+      );
+      const expected = { takenAt: 5, players: { a: [{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", division: "II", lp: 54, wins: 30, losses: 25 }], c: [] } };
+      expect(await scout.ranksNow("euw1", ["a", "b", "c"])).toEqual(expected);
+      expect(await scout.ranksNow("euw1", ["a", "b", "c"])).toEqual(expected);
+      expect(calls).toEqual(["a", "b", "c", "b"]);
+      await expect(scout.ranksNow("euw1", ["b"])).rejects.toThrow("400");
+    });
+
+    test("gives up at once when Riot's limit has no room, counting what other pages are asking", async () => {
+      let answer = () => {};
+      const waiting = new Promise<void>((resolve) => (answer = resolve));
+      const scout = new Scout(seed(), {
+        hasRoom: (_platform, calls) => calls <= 3,
+        leagueEntries: async () => {
+          await waiting;
+          return gold;
+        },
+        championMastery: async () => null,
+      });
+      const first = scout.ranksNow("euw1", ["a", "b"]);
+      expect(await scout.ranksNow("euw1", ["c", "d"])).toBeNull();
+      // Players already asked about cost nothing.
+      const same = scout.ranksNow("euw1", ["a", "b", "c"]);
+      answer();
+      expect(Object.keys((await first)!.players)).toEqual(["a", "b"]);
+      expect(Object.keys((await same)!.players)).toEqual(["a", "b", "c"]);
+      expect(await scout.ranksNow("euw1", ["d", "e", "f"])).not.toBeNull();
+    });
   });
 });

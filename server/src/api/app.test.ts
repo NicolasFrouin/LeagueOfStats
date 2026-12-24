@@ -281,6 +281,19 @@ describe("members", () => {
     expect(await (await scout("puuid-1", member)).json()).toMatchObject({ code: "notInGame" });
   });
 
+  test("today's ranks are only asked for about the games a member may see", async () => {
+    const { app, admin, member } = await adminAndMember();
+    const ranks = (matchId: string, cookie: string) => app.request(`/api/matches/${matchId}/ranks`, { headers: { Cookie: cookie } });
+    // No Riot key here: getting as far as Riot means the game was found.
+    const mine = await ranks("EUW1_1", member);
+    expect(mine.status).toBe(502);
+    expect(await mine.json()).toMatchObject({ code: "keyMissing" });
+    expect((await ranks("EUW1_2", member)).status).toBe(404);
+    expect((await ranks("EUW1_2", admin)).status).toBe(502);
+    expect((await ranks("EUW1_999", admin)).status).toBe(404);
+    expect((await ranks("nowhere", admin)).status).toBe(404);
+  });
+
   test("see only the accounts shared with them, everywhere", async () => {
     const { app, admin, member } = await adminAndMember();
     const get = async (path: string, cookie: string) => (await app.request(path, { headers: { Cookie: cookie } })).json();
@@ -482,6 +495,7 @@ describe("permissions", () => {
     await refused(await app.request("/api/follow-requests", post({ riotId: "Someone#EUW", platform: "euw1" }, member)));
     engine.live.set("puuid-1", toLiveGame("puuid-1", { gameId: 1, gameMode: "CLASSIC", gameStartTime: 0, gameLength: 0, participants: [{ puuid: "puuid-1", championId: 1, teamId: 100 }], bannedChampions: [] }));
     await refused(await app.request("/api/live/puuid-1/scout", { headers: { Cookie: member } }));
+    await refused(await app.request("/api/matches/EUW1_1/ranks", { headers: { Cookie: member } }));
     // Reading is never taken away.
     expect((await app.request("/api/games", { headers: { Cookie: member } })).status).toBe(200);
 

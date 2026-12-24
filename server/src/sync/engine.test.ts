@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { openDb } from "../db/client.ts";
 import { accounts, matchQueue, rankSnapshots } from "../db/schema.ts";
+import { reextractMatch } from "../ingest/store.ts";
 import { RiotClient } from "../riot/client.ts";
 import { match, participant, timeline } from "../test/fixtures.ts";
 import { SyncEngine } from "./engine.ts";
@@ -8,7 +9,10 @@ import { SyncEngine } from "./engine.ts";
 const ME = "puuid-3";
 
 /** A fake Riot API: `history` is the account's match ids, newest first. */
-function fakeRiot(history: string[], { lp = () => 50, season = () => ({}) }: { lp?: () => number; season?: () => object } = {}) {
+function fakeRiot(
+  history: string[],
+  { lp = () => 50, season = () => ({}), start, refuse = () => false }: { lp?: () => number; season?: () => object; start?: (matchId: string) => number; refuse?: (puuid: string) => boolean } = {},
+) {
   const calls: string[] = [];
   let games = 0;
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -23,6 +27,7 @@ function fakeRiot(history: string[], { lp = () => 50, season = () => ({}) }: { l
     if (path.startsWith("/lol/spectator/v5/")) return json({ status: { status_code: 404 } }, 404);
     if (path.startsWith("/lol/champion-mastery/v4/")) return json([{ championId: 3, championLevel: 7, championPoints: 50_000, lastPlayTime: 1, ...season() }]);
     if (path.startsWith("/lol/league/v4/entries/by-puuid/")) {
+      if (refuse(path.split("/").at(-1)!)) return json({}, 400);
       return json([{ queueType: "RANKED_SOLO_5x5", tier: "GOLD", rank: "II", leaguePoints: lp(), wins: 10 + games, losses: 10, hotStreak: false }]);
     }
     if (path.endsWith("/ids")) {
@@ -35,7 +40,7 @@ function fakeRiot(history: string[], { lp = () => 50, season = () => ({}) }: { l
       const [, matchId, isTimeline] = id;
       if (!history.includes(matchId)) return json({}, 404);
       if (isTimeline) return json({ ...timeline(), metadata: { matchId } });
-      const m = match({ gameStartTimestamp: 1_700_000_000_000 + (history.length - history.indexOf(matchId)) * 3_600_000 }, Array.from({ length: 10 }, (_, i) => participant(i + 1)));
+      const m = match({ gameStartTimestamp: start?.(matchId) ?? 1_700_000_000_000 + (history.length - history.indexOf(matchId)) * 3_600_000 }, Array.from({ length: 10 }, (_, i) => participant(i + 1)));
       m.metadata.matchId = matchId;
       return json(m);
     }
@@ -167,6 +172,74 @@ describe("SyncEngine", () => {
     await t.work();
     const { lpDeltas } = await import("../ranked.ts");
     expect(lpDeltas(t.db, [ME]).get(`${ME}:EUW1_2`)).toBe(22);
+  });
+
+  describe("the ranks of a game's players", () => {
+    const HOUR = 3_600_000;
+    const saved = (t: ReturnType<typeof setup>) =>
+      (t.db.$client.query("SELECT match_id || ' ' || puuid AS k FROM game_ranks ORDER BY k").all() as { k: string }[]).map((r) => r.k);
+    const everyone = (matchId: string) => Array.from({ length: 10 }, (_, i) => `${matchId} puuid-${i + 1}`).sort();
+
+    test("are read once for each game that just ended, never for an old one", async () => {
+      // One over for half an hour, one that ended 25 hours ago.
+      const t = setup(["EUW1_2", "EUW1_1"], { start: (id) => Date.now() - (id === "EUW1_2" ? 1 : 25.5) * HOUR });
+      cleanup = t.restore;
+      await t.engine.addAccount("Player3#EUW", "euw1");
+      await t.engine["pollAccount"](t.account());
+      await t.work();
+      // The followed account's rank was read with its LP: it is not asked for again.
+      expect(saved(t)).toEqual([`EUW1_2 ${ME}`]);
+      const before = t.riot.calls.length;
+      expect(await t.engine["readGameRanks"]()).toBe(true);
+      expect(t.riot.calls.length - before).toBe(9);
+      expect(saved(t)).toEqual(everyone("EUW1_2"));
+      expect(await t.engine["readGameRanks"]()).toBe(false);
+      expect(t.riot.calls.length - before).toBe(9);
+    });
+
+    test("that could not be read are tried again later, alone, and not forever", async () => {
+      let refused = true;
+      const t = setup(["EUW1_1"], { start: () => Date.now() - HOUR, refuse: (puuid) => refused && puuid === "puuid-7" });
+      cleanup = t.restore;
+      const log = spyOn(console, "error").mockImplementation(() => {});
+      await t.engine.addAccount("Player3#EUW", "euw1");
+      await t.engine["pollAccount"](t.account());
+      await t.work();
+      expect(await t.engine["readGameRanks"]()).toBe(true);
+      expect(saved(t)).toEqual(everyone("EUW1_1").filter((k) => !k.endsWith("puuid-7")));
+      // Not right away…
+      expect(await t.engine["readGameRanks"]()).toBe(false);
+      const due = () => (t.engine["rankRetries"].get("EUW1_1")!.at = 0);
+      due();
+      const before = t.riot.calls.length;
+      expect(await t.engine["readGameRanks"]()).toBe(true);
+      expect(t.riot.calls.slice(before)).toEqual(["/lol/league/v4/entries/by-puuid/puuid-7"]);
+      due();
+      refused = false;
+      expect(await t.engine["readGameRanks"]()).toBe(true);
+      expect(saved(t)).toEqual(everyone("EUW1_1"));
+
+      // …and three times at most.
+      t.db.$client.run("DELETE FROM game_ranks WHERE puuid = 'puuid-7'");
+      refused = true;
+      for (let i = 0; i < 3; i++) {
+        expect(await t.engine["readGameRanks"]()).toBe(true);
+        due();
+      }
+      expect(await t.engine["readGameRanks"]()).toBe(false);
+      log.mockRestore();
+    });
+
+    test("stay when the stats of stored games are rebuilt", async () => {
+      const t = setup(["EUW1_1"], { start: () => Date.now() - HOUR });
+      cleanup = t.restore;
+      await t.engine.addAccount("Player3#EUW", "euw1");
+      await t.engine["pollAccount"](t.account());
+      await t.work();
+      await t.engine["readGameRanks"]();
+      reextractMatch(t.db, "EUW1_1");
+      expect(saved(t)).toEqual(everyone("EUW1_1"));
+    });
   });
 
   test("marks a match Riot no longer serves as missing instead of retrying forever", async () => {

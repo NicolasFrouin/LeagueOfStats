@@ -85,7 +85,8 @@ export type ErrorCode =
   | "cannotDeleteSelf"
   | "userNotFound"
   | "inviteInvalid"
-  | "notInGame";
+  | "notInGame"
+  | "riotBusy";
 
 export interface ApiErrorBody {
   /** English message, for logs and anything that does not know the code. */
@@ -443,6 +444,14 @@ export interface TimelineDetail {
   skills: Record<number, number[]>;
 }
 
+/** The ranks of a game's players at one moment: just after the game when they were saved then, or now when asked for. */
+export interface GameRanksDto {
+  /** Epoch ms of the last player's answer. */
+  takenAt: number;
+  /** By puuid: Solo/Duo and Flex entries, [] when unranked. A player Riot could not be asked about is missing. */
+  players: Record<string, PlayerRank[]>;
+}
+
 export interface MatchDetailDto {
   matchId: string;
   queueId: number;
@@ -461,6 +470,8 @@ export interface MatchDetailDto {
   participants: ParticipantDetail[];
   timeline: TimelineDetail | null;
   lpDeltas: Record<string, number>;
+  /** Read just after the game; null for the games that were not followed then, since Riot never tells a past rank. */
+  ranks: GameRanksDto | null;
 }
 
 export interface RankEntryDto {
@@ -571,7 +582,8 @@ export interface LiveGameDto {
   bans: { championId: number; teamId: number }[];
 }
 
-export interface LiveRankDto {
+/** A player's rank in one queue, Solo/Duo or Flex. */
+export interface PlayerRank {
   queueType: string;
   tier: string;
   division: string;
@@ -591,7 +603,7 @@ export interface LiveScoutPlayerDto extends LiveParticipantDto {
   /** One of your accounts. */
   tracked: boolean;
   /** Ranked entries (Solo/Duo, Flex); null when Riot could not be asked. */
-  ranks: LiveRankDto[] | null;
+  ranks: PlayerRank[] | null;
   /** Mastery on the champion picked; points 0 means never played; null when Riot could not be asked. */
   mastery: { level: number; points: number; lastPlayTime: number } | null;
   together: ScoutHistory;

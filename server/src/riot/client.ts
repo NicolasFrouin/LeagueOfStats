@@ -44,6 +44,11 @@ export class RiotClient {
     return this.apiKey.length > 0;
   }
 
+  /** Whether Riot can be asked `calls` more things right now while leaving the sync a fifth of the limit. */
+  hasRoom(platform: Platform, calls: number) {
+    return this.limiter.hasRoom(platform, calls, 0.8);
+  }
+
   private async request<T>(host: string, path: string, { allow404 = false } = {}): Promise<T | null> {
     if (!this.configured) throw new RiotAuthError("RIOT_API_KEY is not set", 401, "keyMissing");
     for (let attempt = 0; ; attempt++) {

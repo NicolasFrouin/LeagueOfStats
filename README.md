@@ -68,13 +68,15 @@ Backfilling history costs 2 requests per game (match + timeline), about 1,500 ga
 | Source | Kept |
 | --- | --- |
 | match-v5 matches + timelines | Every game, raw JSON (gzipped) plus extracted stats: KDA, CS, gold, damage, vision, items, every purchase (time, sold or not), runes and stat shards, role quest (the item in its slot, done or not, when), lane opponent, gold/CS/XP at 10 and 15 minutes, kill positions, pings, ability casts, multikills, damage by type, wards (bought, destroyed, guarded) and vision score against the lane opponent, a few challenges (skillshots, scuttles, snowballs, unseen recalls…) |
-| league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game |
+| league-v4 | Rank snapshots after each ranked game (and every 6 h), which gives the LP history and LP per game; the ranks of everyone in a ranked game that just ended (9 requests), kept with it |
 | champion-mastery-v4 | Mastery, once a day |
 | spectator-v5 | The game an account is in right now; scouting it asks league-v4 and champion-mastery-v4 about the ten players (cached 15 minutes, never stored) |
 | Data Dragon | Champion, ability, item, rune and spell names and icons |
 | CommunityDragon | Game art: the maps, and the ping, objective, scuttle crab and augment icons, loaded by the browser; what Arena's augments do and what each rune counts, read once a day by the server |
 
 Riot only gives the *current* rank and mastery, so their history starts the day you start tracking.
+That goes for the other players of a game too: their ranks are read once a ranked game is over (within
+a day at most) and kept, and cannot be found again for older games.
 LP per game is only shown when two snapshots bracket exactly that game; it is never guessed.
 
 ## Pages
@@ -100,6 +102,10 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   (below), **Player** (feats, kills, deaths, build, and what each rune did) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
+  The scoreboards show each player's **rank** and the average of each team, as they were right after
+  a ranked game. For the other games but Arena, and those played before that existed, a button asks Riot for the
+  ranks the players have today (members need the live scout permission; it steps aside when Riot's
+  limit is nearly reached, so the sync always goes on).
   An **Arena** game has its own overview: every small team (six of three today, any size works) in the
   order they finished, with augments instead of runes, and the player's gold next to the others'. Its
   place replaces victory or defeat everywhere, kill participation and teammates count the real team,

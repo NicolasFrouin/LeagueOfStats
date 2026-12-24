@@ -838,6 +838,18 @@ export const fr: Messages = {
     scout: "Analyser la partie",
   },
 
+  ranks: {
+    unranked: "Non classé",
+    unknown: "Rang indisponible",
+    average: (rank) => `Moyenne : ${rank}`,
+    rankedOf: (ranked, players) => `${ranked} sur ${players} classés`,
+    readAfter: (queue) => `Rangs en ${queue}, relevés juste après la partie.`,
+    readLater: (queue, delay) => `Rangs en ${queue}, relevés ${delay} après la partie.`,
+    readToday: (queue, played) => `Rangs actuels en ${queue}. Ils étaient peut-être différents le jour de la partie, le ${played}.`,
+    button: "Rangs actuels",
+    asking: "Demande à Riot…",
+    note: "Riot ne donne pas les rangs passés : ce sont ceux que les joueurs ont maintenant.",
+  },
   scout: {
     title: "Partie en cours",
     over: "Cette partie est terminée",
@@ -853,11 +865,8 @@ export const fr: Messages = {
     historyHint: "Parties que vos comptes ont déjà jouées avec ou contre ce joueur",
     recordHint: "Les parties du compte analysé sur ce champion, avec lui dans l’équipe, ou contre lui",
     bot: "Bot",
-    unranked: "Non classé",
-    rankUnknown: "Rang indisponible",
     hidden: "Masqué",
     hiddenHint: "Riot masque le compte de ce joueur : ni rang, ni maîtrise, ni historique",
-    flex: "Flex",
     points: (points) => `${points} pts`,
     level: (level) => `niv. ${level}`,
     firstTime: "Première fois",
@@ -1047,7 +1056,7 @@ export const fr: Messages = {
       invite: "Inviter des gens, en partageant les comptes qu'il voit lui-même. Retirer cette permission annule ses liens pas encore utilisés.",
       changeColor: "Changer la couleur des comptes qu'il voit, sauf si l'admin l'a verrouillée.",
       sync: "Vérifier tout de suite les nouvelles parties.",
-      liveScout: "Ouvrir l'analyse d'une partie en cours : rang, maîtrise et historique des dix joueurs.",
+      liveScout: "Ouvrir l'analyse d'une partie en cours (rang, maîtrise et historique des dix joueurs), et demander les rangs actuels sur une partie passée.",
     },
     toggle: (permission, name) => `${permission} : ${name}`,
     newMembers: (list) => `Les nouveaux membres commencent avec : ${list}.`,
@@ -1093,6 +1102,7 @@ export const fr: Messages = {
     userNotFound: () => "Cet utilisateur n'existe plus.",
     inviteInvalid: () => "Ce lien a expiré ou a déjà servi. Demandez-en un nouveau à l'admin.",
     notInGame: () => "Ce compte n'est pas en partie en ce moment.",
+    riotBusy: () => "La limite de Riot est presque atteinte : réessayez dans une minute ou deux.",
   },
 
   runes: {
