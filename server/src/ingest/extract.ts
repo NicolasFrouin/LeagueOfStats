@@ -1,7 +1,8 @@
-import { PINGS, type ParticipantExtras, type Ping, type TimelineDetail } from "@los/shared";
+import { ARENA_MODE, PINGS, type ParticipantExtras, type Ping, type TimelineDetail } from "@los/shared";
 import type { itemBuys, killEvents, matches, participants, teams } from "../db/schema.ts";
 import type { MatchDto, ParticipantDto, TimelineDto, TimelineEventDto } from "../riot/types.ts";
 import { damageAroundKills, featsOf, teamOf } from "./feats.ts";
+import { itemDamage } from "./itemDamage.ts";
 import { questOf } from "./quests.ts";
 
 type MatchRow = Omit<typeof matches.$inferInsert, "raw" | "timelineRaw" | "fetchedAt">;
@@ -174,6 +175,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
   const at15 = frameAt(timeline, 15);
   const events = timeline ? timeline.info.frames.flatMap((f) => f.events) : null;
   const damage = events ? damageAroundKills(info.participants, events) : null;
+  const byItem = events && info.gameMode !== ARENA_MODE ? itemDamage(info.participants, events, patchOf(info.gameVersion)) : null;
 
   const rows: ParticipantRow[] = info.participants.map((p) => {
     const position = positionOf(p);
@@ -242,7 +244,7 @@ export function extract(match: MatchDto, timeline?: TimelineDto): Extracted {
       ccTime: num(p.timeCCingOthers) ?? null,
       healShield: sum(p.totalHealsOnTeammates, p.totalDamageShieldedOnTeammates),
       extras: extrasOf(p, opponents.length === 1 ? opponents[0] : undefined),
-      feats: featsOf(p, damage?.get(p.participantId)),
+      feats: featsOf(p, { ...damage?.get(p.participantId), items: byItem?.get(p.participantId) }),
     };
   });
 

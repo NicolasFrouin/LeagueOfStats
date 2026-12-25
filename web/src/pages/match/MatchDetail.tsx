@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams, type To } from "react-router";
 import { DamageByTypeChart, LaneChart, type DamageRow } from "../../charts/match.tsx";
 import { ChampionIcon, ItemIcon } from "../../components/icons.tsx";
+import { GameItemDamage } from "../../components/ItemImpact.tsx";
 import { MultikillBadge } from "../../components/Multikills.tsx";
 import { GamePerformance } from "../../components/Performance.tsx";
 import { RunePage } from "../../components/runes.tsx";
@@ -239,6 +240,7 @@ export function MatchDetail() {
               {timeline && (
                 <>
                   <GameKills focus={focus} />
+                  <GameItemDamage name={name(focus)} items={focus.feats.items ?? []} />
                   <GameDeaths focus={focus} />
                 </>
               )}

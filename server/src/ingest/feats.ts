@@ -138,7 +138,7 @@ function countsOf(p: ParticipantDto): Partial<Record<Feat, number>> {
 }
 
 /** What a game adds to a player's champion: only what Riot sent, so old games do not count as zeros. */
-export function featsOf(p: ParticipantDto, damage: Pick<ParticipantFeats, "kills" | "assists" | "deaths"> | undefined): ParticipantFeats {
+export function featsOf(p: ParticipantDto, damage: Pick<ParticipantFeats, "kills" | "assists" | "deaths" | "items"> | undefined): ParticipantFeats {
   const counts = countsOf(p);
   const form = p.championTransform;
   const feats: ParticipantFeats = {

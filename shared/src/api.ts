@@ -125,6 +125,19 @@ export interface ItemGameDto {
   buys: [number, number][] | null;
 }
 
+/** An item's damage around the kills of the filtered games, as far as it can be told (see ItemDamage). */
+export interface ItemDamageDto {
+  itemId: number;
+  /** Games with at least one kill or assist while holding it. */
+  games: number;
+  /** Kills and assists while holding it, and those where its damage could be told apart. */
+  held: number;
+  told: number;
+  /** Over the latter: its damage, and the player's whole damage to the champion killed. */
+  damage: number;
+  of: number;
+}
+
 /** One tracked player's runes in one game, for the rune stats. */
 export interface RuneGameDto {
   matchId: string;

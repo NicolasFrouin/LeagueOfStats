@@ -46,6 +46,12 @@ export interface TakedownDamage {
   damage: number[];
 }
 
+/**
+ * What an item dealt to the champions killed, as far as it can be told: [item, kills and assists with it held, those where
+ * its damage could be told apart, its damage in them, the player's whole damage in them].
+ */
+export type ItemDamage = [itemId: number, held: number, told: number, damage: number, of: number];
+
 /** What one player's game adds to their champion's feats. A count is missing when Riot did not send it. */
 export interface ParticipantFeats {
   counts?: Partial<Record<Feat, number>>;
@@ -55,6 +61,8 @@ export interface ParticipantFeats {
   assists?: TakedownDamage;
   /** Damage taken before each death: [enemy champion (0 for none), index in DAMAGE_SOURCES, damage]. */
   deaths?: { n: number; damage: [number, number, number][] };
+  /** An estimate: Riot does not say what items deal. Missing in Arena and in games older than the measure. */
+  items?: ItemDamage[];
 }
 
 /** A stat over the filtered games: its sum, the games Riot sent it for, and the best of them (the newest, on a tie). */

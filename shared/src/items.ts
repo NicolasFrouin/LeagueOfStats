@@ -27,3 +27,20 @@ export function itemKind(id: number, item: DDragonItemFields, all: Record<string
   const buildsInto = (item.into ?? []).some((next) => all[next]?.gold.purchasable !== false);
   return item.gold.total >= LEGENDARY_GOLD && !buildsInto ? "legendary" : "component";
 }
+
+/**
+ * The items whose active Riot names in the damage before a kill, and that name. Only the active is counted for them: what
+ * else they deal, such as the Hydras' splash, has no name.
+ */
+export const ITEM_ACTIVES: Readonly<Record<number, string>> = {
+  3074: "3074active",
+  3077: "3077active",
+  3107: "itemredemption",
+  3146: "hextechgunbladespell",
+  3152: "3152active",
+  6630: "6630active",
+  6631: "6631active",
+  6671: "6671cast",
+  6693: "6693active",
+  6698: "6698active",
+};

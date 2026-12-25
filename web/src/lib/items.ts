@@ -65,6 +65,10 @@ function firstOf(buys: [number, number][], keep: (id: number) => boolean) {
   return [...seen.entries()];
 }
 
+/** The finished items of a game, sold ones included; without a timeline, those left at the end. */
+export const builtItems = (g: ItemGameDto, kindOf: (itemId: number) => ItemKind | undefined) =>
+  new Set((g.buys ? g.buys.map(([id]) => id) : g.items).filter((id) => kindOf(id) === "legendary"));
+
 /**
  * Item stats over one player-game per row: two tracked accounts in the same game each count with their own build.
  * Without a timeline, a game still counts its final inventory, but has no times, order or starting items.

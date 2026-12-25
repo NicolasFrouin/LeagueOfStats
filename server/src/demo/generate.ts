@@ -9,6 +9,8 @@ import { openDb } from "../db/client.ts";
 import { accounts, mastery } from "../db/schema.ts";
 import { env } from "../env.ts";
 import { saveGameRank } from "../ingest/gameRanks.ts";
+import { CHANNELS } from "../ingest/itemDamage.ts";
+import { MEASURED } from "../ingest/itemDamageTable.ts";
 import { storeMatch } from "../ingest/store.ts";
 import { markExtracted } from "../ingest/upgrade.ts";
 import { recordRank } from "../ranked.ts";
@@ -97,6 +99,24 @@ function killStyle(championId: number, role: string) {
   return { attack: (role === "BOTTOM" ? 3.2 : 0.7) * taste(0), passive: 0.35 * taste(1), q: 1.5 * taste(2), w: 0.7 * taste(3), e: 0.8 * taste(4), r: 1.1 * taste(5) };
 }
 
+/** Minute the n-th of a player's items is bought. */
+const boughtAt = (n: number) => 6 + n * 6;
+const itemsOf = (p: ParticipantDto) => [p.roleBoundItem && p.roleBoundItem > 2055 ? p.roleBoundItem : 0, p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean);
+
+/** What the items held deal, unnamed as in Riot's timelines. */
+function itemHits(p: ParticipantDto, minute: number): VictimDamageDto[] {
+  const held = itemsOf(p).filter((_, i) => boughtAt(i) < minute);
+  return held.flatMap((id) =>
+    CHANNELS.flatMap((channel) => {
+      const weight = MEASURED.channels[channel].items[id]?.weight;
+      if (!weight) return [];
+      const [, slot, basic, type] = channel.match(/^(-?\d)(b?)(.)$/)!;
+      const amount = Math.round(weight * (0.4 + featRand() * 1.2));
+      return [{ type: "OTHER", participantId: p.participantId, basic: !!basic, spellName: "", spellSlot: Number(slot), physicalDamage: type === "P" ? amount : 0, magicDamage: type === "M" ? amount : 0, trueDamage: type === "T" ? amount : 0 }];
+    }),
+  );
+}
+
 /** One attacker's part in a kill, as Riot lists it: a few entries, item burns filed under the Q's slot. */
 function damageOf(p: ParticipantDto, role: string, amount: number): VictimDamageDto[] {
   const key = p.championName.toLowerCase();
@@ -109,7 +129,6 @@ function damageOf(p: ParticipantDto, role: string, amount: number): VictimDamage
     [`${key}e`, 2, false, style.e],
     [`${key}r`, 3, false, featRand() < 0.7 ? style.r : 0],
     ["burning", 0, false, 0.5],
-    ["", -1, false, 0.5],
     ["summonerdot", 4, false, featRand() < 0.06 ? 0.4 : 0],
   ];
   const weights = parts.map(([, , , w]) => w * (0.3 + featRand() * 1.4));
@@ -689,7 +708,7 @@ async function main() {
         const share = allies.length ? 0.6 : 1;
         const received = enemies.flatMap((e) => {
           const part = e === killer ? share : allies.includes(e.participantId) ? (1 - share) / allies.length : 0;
-          return part ? damageOf(e, roleOf.get(e.participantId)!, health * part) : [];
+          return part ? [...damageOf(e, roleOf.get(e.participantId)!, health * part), ...itemHits(e, t / 60_000)] : [];
         });
         if (!aram && featRand() < 0.12) received.push({ type: "TOWER", participantId: 0, basic: true, spellName: "turretbasicattack", spellSlot: 46, physicalDamage: fint(150, 600), magicDamage: 0, trueDamage: 0 });
         killEvents.push({
@@ -738,10 +757,8 @@ async function main() {
           const questItem = { TOP: 1200, JUNGLE: 1204, MIDDLE: 1201, BOTTOM: 1202, UTILITY: 3866 }[roleOf.get(p.participantId)!];
           events.push({ type: "ITEM_DESTROYED", timestamp: qa, participantId: p.participantId, itemId: questItem });
         }
-        const boots = p.roleBoundItem && p.roleBoundItem > 2055 ? p.roleBoundItem : 0;
-        const finalItems = [boots, p.item0, p.item1, p.item2, p.item3, p.item4, p.item5].filter(Boolean);
-        finalItems.forEach((itemId, i) => {
-          if (minute === Math.min(minutes, 6 + i * 6)) events.push({ type: "ITEM_PURCHASED", timestamp: windowStart + int(0, 59_000), participantId: p.participantId, itemId });
+        itemsOf(p).forEach((itemId, i) => {
+          if (minute === Math.min(minutes, boughtAt(i))) events.push({ type: "ITEM_PURCHASED", timestamp: windowStart + int(0, 59_000), participantId: p.participantId, itemId });
         });
       }
       if (!aram && [7, 13, 19, 25, 31].includes(minute)) {

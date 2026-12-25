@@ -1,4 +1,4 @@
-import type { ItemGameDto, RuneGameDto } from "@los/shared";
+import type { ItemDamage, ItemDamageDto, ItemGameDto, RuneGameDto } from "@los/shared";
 import type { Db } from "../../db/client.ts";
 import { whereSql, type Filters } from "../filters.ts";
 import type { Row } from "./rows.ts";
@@ -42,6 +42,25 @@ export function itemGames(db: Db, f: Filters, keep: (itemId: number, t: number) 
     items: JSON.parse(r.items),
     buys: r.has_timeline ? (buys.get(`${r.match_id}:${r.participant_id}`) ?? []) : null,
   }));
+}
+
+/** What each item dealt around the kills of the filtered games, the most held first. */
+export function itemDamageTotals(db: Db, f: Filters): ItemDamageDto[] {
+  const where = whereSql(f);
+  const rows = db.$client
+    .query(
+      `SELECT json_extract(p.feats, '$.items') AS items FROM participants p JOIN matches m ON m.match_id = p.match_id
+       WHERE ${where.sql} AND json_extract(p.feats, '$.items') IS NOT NULL`,
+    )
+    .all(...where.params) as { items: string }[];
+  const totals = new Map<number, ItemDamageDto>();
+  for (const row of rows) {
+    for (const [itemId, held, told, damage, of] of JSON.parse(row.items) as ItemDamage[]) {
+      const sum = totals.get(itemId) ?? { itemId, games: 0, held: 0, told: 0, damage: 0, of: 0 };
+      totals.set(itemId, { itemId, games: sum.games + 1, held: sum.held + held, told: sum.told + told, damage: sum.damage + damage, of: sum.of + of });
+    }
+  }
+  return [...totals.values()].sort((a, b) => b.held - a.held);
 }
 
 /** Runes of the tracked players' games, newest first; Arena has augments instead and is left out. */

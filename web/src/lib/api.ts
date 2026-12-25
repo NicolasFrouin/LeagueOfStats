@@ -3,6 +3,7 @@ import type {
   Credentials,
   InviteDto,
   InviteInfoDto,
+  ItemDamageDto,
   ItemGameDto,
   RuneGameDto,
   RecapGameDto,
@@ -142,6 +143,9 @@ export const useTeammates = (query: string) =>
 
 export const useItemGames = (query: string) =>
   useQuery({ queryKey: ["item-games", query], queryFn: () => api<ItemGameDto[]>(withQuery("/items", query)), ...filtered });
+
+export const useItemDamage = (query: string) =>
+  useQuery({ queryKey: ["item-damage", query], queryFn: () => api<ItemDamageDto[]>(withQuery("/items/damage", query)), ...filtered });
 
 export const useRuneGames = (query: string) =>
   useQuery({ queryKey: ["rune-games", query], queryFn: () => api<RuneGameDto[]>(withQuery("/runes", query)), ...filtered });

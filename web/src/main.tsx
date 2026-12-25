@@ -57,7 +57,7 @@ createRoot(document.getElementById("root")!).render(
                 <Route path="ranked" element={<Ranked />} />
                 <Route path="activity" element={<Activity />} />
                 <Route path="teammates" element={<Teammates />} />
-                <Route path="items" element={<Items />} />
+                <Route path="items/:tab?" element={<Items />} />
                 <Route path="runes" element={<Runes />} />
                 <Route path="feats" element={<Feats />} />
                 <Route path="recap" element={<Recap />} />

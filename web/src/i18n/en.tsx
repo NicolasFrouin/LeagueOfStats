@@ -518,7 +518,7 @@ export const en = {
 
   champion: {
     sections: "Champion sections",
-    tabs: { overview: "Overview", performance: "Performance", matchups: "Matchups", fights: "Fights", feats: "Feats" },
+    tabs: { overview: "Overview", performance: "Performance", matchups: "Matchups", fights: "Fights", items: "Items", feats: "Feats" },
     back: "Champions",
     mastery: (points: string, level: number) => `Mastery ${points} points · level ${level}`,
     noMastery: "No mastery data",
@@ -1301,6 +1301,34 @@ export const en = {
     detail: (wr: string, at: string | null) => (at ? `${wr} WR · ${at}` : `${wr} WR`),
     empty: "No items in this slice",
     emptyBody: "Item stats come from Summoner's Rift and ARAM games; times and order need a timeline.",
+    sections: "Item sections",
+    tabs: { builds: "Builds", impact: "Impact" },
+  },
+
+  impact: {
+    noteTitle: "These are approximations",
+    note: "Riot doesn't send what an item does in a game. Everything here is worked out from what it does send: read it as a trend, not as exact numbers.",
+    sort: "Order",
+    damagePerMin: "Damage/min",
+    versus: (value: string) => `vs ${value}`,
+    compareTitle: "With and without each item",
+    compareSubtitle: "Your games with the item next to similar ones without it: same player, champion and mode, and as many finished items",
+    compared: (games: string, others: string) => `${games} with, ${others} without`,
+    luck: "≈ means the gap is small enough to be luck. Even a clear one doesn't prove the item is the reason: a build also depends on how the game is going and who you face.",
+    noComparison: "Not enough similar games",
+    noComparisonBody: "An item needs at least 8 games with it, and 8 similar ones without it.",
+    killsTitle: "Damage by item in your kills",
+    killsSubtitle: "Average damage to the champion killed, and its share of yours, over kills and assists",
+    perKill: "Per kill",
+    toldOf: (told: string, held: string) => `${told} of ${held} kills`,
+    gameToldOf: (told: string, held: string) => `on ${told} of ${held}`,
+    activeOnly: "Active only",
+    untold: "Never alone enough to be told apart:",
+    how: "Riot lists the damage before each kill, but leaves most items without a name. An item only counts in the kills where little else could explain that damage: their number is under its name.",
+    noKills: "Nothing to measure here",
+    noKillsBody: "It takes kills with an item whose damage can be told apart, in games with a timeline.",
+    gameTitle: (name: string) => `Damage by item: ${name}`,
+    gameSubtitle: "An estimate, and not the whole game: only the kills and assists where an item's damage can be told apart",
   },
 
   item: {

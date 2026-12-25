@@ -78,6 +78,8 @@ export function statsRoutes(api: Hono<Env>, { db, staticData, scout, listAccount
     return c.json(q.itemGames(db, parseFilters(c.req.query(), visible(c)), keep));
   });
 
+  api.get("/items/damage", (c) => c.json(q.itemDamageTotals(db, parseFilters(c.req.query(), visible(c)))));
+
   api.get("/runes", (c) => c.json(q.runeGames(db, parseFilters(c.req.query(), visible(c)))));
   api.get("/recap", (c) => c.json(q.recapGames(db, parseFilters(c.req.query(), visible(c)))));
 

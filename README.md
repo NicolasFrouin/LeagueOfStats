@@ -99,7 +99,7 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
   player's, what their kills were made of, and what killed them. Pointing
   at an item (or tapping it) shows what it did on that game's patch.
   A game is split in tabs: **Overview** (the client's overview, lane and scoreboards), **Performance**
-  (below), **Player** (feats, kills, deaths, build, and what each rune did) and **Compare**
+  (below), **Player** (feats, kills, deaths, build, and what each rune did, what each item dealt in kills) and **Compare**
   (damage, pings and all stats). The players at the top choose whose game they show, and the next
   game opens on the same tab. A champion's page works the same way.
   The scoreboards show each player's **rank** and the average of each team, as they were right after
@@ -144,6 +144,11 @@ LP per game is only shown when two snapshots bracket exactly that game; it is ne
 - **Items**: the finished items you build (how often, win rate, when), your first item, boots and
   starting items, how fast you finish your 1st, 2nd and 3rd item, and win rate by first item timing.
   Arena is left out; purchase times need a timeline.
+  Its **Impact** tab, also on each champion's page, is made of approximations: Riot does not send what
+  an item does. It compares your games with an item to similar ones without it (same player, champion,
+  mode and number of finished items), and marks with ≈ the gaps luck can explain. It also estimates the
+  damage each item deals in your kills, and so does each game's Player tab: Riot leaves most of that
+  damage unnamed, so an item only counts in the kills where little else its owner had could explain it.
 - **Runes**: keystones (how often, win rate), your most used rune pages, what each rune does per game
   (healing, damage, time to fill a Legend rune…) with your best game, trees, every other rune and the
   stat shards of each row. Arena is left out.
@@ -261,6 +266,11 @@ The raw match and timeline JSON is the source of truth. To compute something new
 already have, change `server/src/ingest/extract.ts` and raise `EXTRACT_VERSION` in
 `server/src/ingest/upgrade.ts`: on its next start the server rebuilds the stats of every stored game
 in the background. `bun run --filter './server' reextract` does the same by hand.
+
+The items' damage in kills relies on a table measured over stored games,
+`server/src/ingest/itemDamageTable.ts`. When a season brings new items, wait for a few hundred games
+with them, run `bun run --filter './server' measure-items`, and raise `EXTRACT_VERSION`. Until then,
+fights with an unknown item have no estimate.
 
 To change the database schema, edit `server/src/db/schema.ts` and run `bun run db:generate`;
 migrations apply when the server starts.

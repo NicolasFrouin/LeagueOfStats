@@ -506,7 +506,7 @@ export const fr: Messages = {
 
   champion: {
     sections: "Sections du champion",
-    tabs: { overview: "Aperçu", performance: "Performance", matchups: "Face-à-face", fights: "Combats", feats: "Exploits" },
+    tabs: { overview: "Aperçu", performance: "Performance", matchups: "Face-à-face", fights: "Combats", items: "Objets", feats: "Exploits" },
     back: "Champions",
     mastery: (points, level) => `Maîtrise ${points} points · niveau ${level}`,
     noMastery: "Pas de données de maîtrise",
@@ -1288,6 +1288,34 @@ export const fr: Messages = {
     detail: (wr, at) => (at ? `${wr} V · ${at}` : `${wr} V`),
     empty: "Aucun objet sur cette sélection",
     emptyBody: "Les stats d'objets viennent de la Faille et de l'ARAM ; les heures et l'ordre demandent une timeline.",
+    sections: "Sections des objets",
+    tabs: { builds: "Builds", impact: "Impact" },
+  },
+
+  impact: {
+    noteTitle: "Ce sont des approximations",
+    note: "Riot n'envoie pas ce que fait un objet dans une partie. Tout ici est déduit de ce qu'il envoie : à lire comme une tendance, pas comme des chiffres exacts.",
+    sort: "Ordre",
+    damagePerMin: "Dégâts/min",
+    versus: (value) => `contre ${value}`,
+    compareTitle: "Avec et sans chaque objet",
+    compareSubtitle: "Vos parties avec l'objet à côté de parties semblables sans lui : même joueur, même champion, même mode et autant d'objets terminés",
+    compared: (games, others) => `${games} avec, ${others} sans`,
+    luck: "≈ signale un écart assez petit pour être dû au hasard. Même un écart net ne prouve pas que l'objet en est la cause : un build dépend aussi du déroulement de la partie et des adversaires.",
+    noComparison: "Pas assez de parties semblables",
+    noComparisonBody: "Il faut au moins 8 parties avec un objet, et 8 semblables sans lui.",
+    killsTitle: "Les dégâts de vos objets dans vos kills",
+    killsSubtitle: "Dégâts moyens au champion tué, et leur part des vôtres, sur les kills et assistances",
+    perKill: "Par kill",
+    toldOf: (told, held) => `${told} kills sur ${held}`,
+    gameToldOf: (told, held) => `${told} sur ${held}`,
+    activeOnly: "Actif seulement",
+    untold: "Jamais assez seuls pour être distingués :",
+    how: "Riot liste les dégâts avant chaque kill, mais laisse la plupart des objets sans nom. Un objet ne compte que dans les kills où presque rien d'autre ne peut expliquer ces dégâts : leur nombre est sous son nom.",
+    noKills: "Rien à mesurer ici",
+    noKillsBody: "Il faut des kills avec un objet dont les dégâts se distinguent, dans des parties avec timeline.",
+    gameTitle: (name) => `Dégâts par objet : ${name}`,
+    gameSubtitle: "Une estimation, et pas sur toute la partie : seulement les kills et assistances où les dégâts d'un objet se distinguent",
   },
 
   item: {

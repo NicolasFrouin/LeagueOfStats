@@ -1,8 +1,12 @@
+import { Hammer, Scale } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useParams } from "react-router";
 import { BarList } from "../charts/BarList.tsx";
 import { FirstItemTimingChart } from "../charts/items.tsx";
 import { ItemIcon } from "../components/icons.tsx";
-import { ListSkeleton, PageLoading, TilesSkeleton } from "../components/Skeleton.tsx";
+import { ItemImpact } from "../components/ItemImpact.tsx";
+import { LineSkeleton, ListSkeleton, Loading, TilesSkeleton } from "../components/Skeleton.tsx";
+import { Tabs, type TabDef } from "../components/Tabs.tsx";
 import { Button, Card, CardHeader, EmptyState, PageTitle, Segmented, StatTile, WinRate } from "../components/ui.tsx";
 import { useT } from "../i18n/index.tsx";
 import { useAccounts, useItemGames, useStatic } from "../lib/api.ts";
@@ -15,8 +19,12 @@ import { NoAccounts } from "./Dashboard.tsx";
 const MIN_GAMES = 5;
 const ROWS = 12;
 
+type ItemsTab = "builds" | "impact";
+
+/** What gets built, then what it seems to change. */
 export function Items() {
   const t = useT();
+  const { tab: asked } = useParams();
   const { apiQuery } = useFilters();
   const accounts = useAccounts();
   const games = useItemGames(apiQuery);
@@ -28,17 +36,12 @@ export function Items() {
   const name = (id: number) => statics?.items[id]?.name ?? t.icons.item(id);
 
   if (accounts.data && !accounts.data.length) return <NoAccounts />;
-  if (!games.data) {
-    return (
-      <PageLoading title={t.items.title}>
-        <TilesSkeleton count={4} className="grid-cols-2 lg:grid-cols-4" />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
-          <ListSkeleton rows={12} />
-          <ListSkeleton rows={8} className="self-start" />
-        </div>
-      </PageLoading>
-    );
-  }
+
+  const tabs: TabDef<ItemsTab>[] = [
+    { key: "builds", label: t.items.tabs.builds, icon: Hammer, pathname: "/items" },
+    { key: "impact", label: t.items.tabs.impact, icon: Scale, pathname: "/items/impact" },
+  ];
+  const tab: ItemsTab = asked === "impact" ? "impact" : "builds";
 
   const label = (id: number) => (
     <span className="flex min-w-0 items-center gap-2">
@@ -60,12 +63,24 @@ export function Items() {
 
   return (
     <div className="space-y-4">
-      <PageTitle title={t.items.title} subtitle={t.items.subtitle(s.games, s.timed)} />
+      <PageTitle title={t.items.title} subtitle={games.data ? t.items.subtitle(s.games, s.timed) : <LineSkeleton />} />
+      {/* The filter bar already holds the top of the page. */}
+      <Tabs label={t.items.sections} tabs={tabs} active={tab} sticky={false} replace />
 
-      {!s.built.length ? (
+      {!games.data ? (
+        <Loading>
+          <TilesSkeleton count={4} className="grid-cols-2 lg:grid-cols-4" />
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+            <ListSkeleton rows={12} />
+            <ListSkeleton rows={8} className="self-start" />
+          </div>
+        </Loading>
+      ) : !s.built.length ? (
         <Card>
           <EmptyState title={t.items.empty}>{t.items.emptyBody}</EmptyState>
         </Card>
+      ) : tab === "impact" ? (
+        <ItemImpact query={apiQuery} />
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

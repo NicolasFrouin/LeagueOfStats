@@ -9,6 +9,7 @@
     "demo": "DEMO=1 bun src/demo/generate.ts && DEMO=1 bun src/index.ts",
     "db:generate": "drizzle-kit generate",
     "reextract": "bun src/scripts/reextract.ts",
+    "measure-items": "bun src/scripts/measure-items.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
